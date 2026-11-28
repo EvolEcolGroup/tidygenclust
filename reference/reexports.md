@@ -14,5 +14,6 @@ to see their documentation.
 
 - tidypopgen:
 
+  [`gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html),
   [`scale_fill_distruct()`](https://evolecolgroup.github.io/tidypopgen/reference/scale_fill_distruct.html),
   [`theme_distruct()`](https://evolecolgroup.github.io/tidypopgen/reference/theme_distruct.html)

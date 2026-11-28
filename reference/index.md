@@ -42,15 +42,18 @@ Optional tools, installed in the conda environment `ctidygenclust`
 
   Print version of the optional tools installed by `tidygenclust`
 
-### fastmixture
+### ADMIXTURE
 
-- [`tgc_fastmixture_install()`](https://evolecolgroup.github.io/tidygenclust/reference/tgc_fastmixture_install.md)
+[`gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html)
+is re-exported from tidypopgen, where it is documented.
+
+- [`tgc_admixture_install()`](https://evolecolgroup.github.io/tidygenclust/reference/tgc_admixture_install.md)
   :
 
-  Add `fastmixture` to the conda environment of `tidygenclust`
+  Add `ADMIXTURE` to the conda environment of `tidygenclust`
 
-- [`gt_fastmixture()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_fastmixture.md)
-  : fastmixture algorithm for population genetics clustering
+- [`gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html)
+  : Run ADMIXTURE from R (from tidypopgen)
 
 ### ADAMIXTURE
 
@@ -62,15 +65,15 @@ Optional tools, installed in the conda environment `ctidygenclust`
 - [`gt_adamixture()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_adamixture.md)
   : ADAMIXTURE algorithm for population genetics clustering
 
-### ADMIXTURE
+### fastmixture
 
-The ADMIXTURE binary is run by
-[`tidypopgen::gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html).
-
-- [`tgc_admixture_install()`](https://evolecolgroup.github.io/tidygenclust/reference/tgc_admixture_install.md)
+- [`tgc_fastmixture_install()`](https://evolecolgroup.github.io/tidygenclust/reference/tgc_fastmixture_install.md)
   :
 
-  Add `ADMIXTURE` to the conda environment of `tidygenclust`
+  Add `fastmixture` to the conda environment of `tidygenclust`
+
+- [`gt_fastmixture()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_fastmixture.md)
+  : fastmixture algorithm for population genetics clustering
 
 ## Example data
 

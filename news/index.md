@@ -52,6 +52,10 @@
   starts from the SVD (of the posterior dosages under the emMAF allele
   frequencies, with `svd_power` power iterations) are available;
   `use_imputed` is not.
+- [`gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html),
+  which runs ADMIXTURE, is re-exported from tidypopgen, so it can be
+  called as
+  [`tidygenclust::gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html)
 - New
   [`gt_adamixture()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_adamixture.md):
   ancestry estimation with the python package ADAMIXTURE
