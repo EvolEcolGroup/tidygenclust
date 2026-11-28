@@ -37,7 +37,8 @@ reference:
   - gt_adamixture
 - subtitle: ADMIXTURE
   desc: >
-    The ADMIXTURE binary is run by `tidypopgen::gt_admixture()`.
+    The ADMIXTURE binary is run by `gt_admixture()`, re-exported from
+    tidypopgen.
 - contents:
   - tgc_admixture_install
 

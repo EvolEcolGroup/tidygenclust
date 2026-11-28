@@ -38,6 +38,8 @@
   likelihoods) and starts from the SVD (of the posterior dosages under the
   emMAF allele frequencies, with `svd_power` power iterations) are
   available; `use_imputed` is not.
+* `gt_admixture()`, which runs ADMIXTURE, is re-exported from tidypopgen,
+  so it can be called as `tidygenclust::gt_admixture()`
 * New `gt_adamixture()`: ancestry estimation with the python package
   ADAMIXTURE (Saurina-i-Ricos, Mas Montserrat & Ioannidis 2026), run with
   `reticulate` like `gt_fastmixture()`, on a `gen_tibble` (including subsets)
