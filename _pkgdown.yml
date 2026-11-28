@@ -27,20 +27,20 @@ reference:
 - contents:
   - tgc_tools_install
   - tgc_tools_version
-- subtitle: fastmixture
+- subtitle: ADMIXTURE
+  desc: >
+    `gt_admixture()` is re-exported from tidypopgen, where it is documented.
 - contents:
-  - tgc_fastmixture_install
-  - gt_fastmixture
+  - tgc_admixture_install
+  - tidypopgen::gt_admixture
 - subtitle: ADAMIXTURE
 - contents:
   - tgc_adamixture_install
   - gt_adamixture
-- subtitle: ADMIXTURE
-  desc: >
-    The ADMIXTURE binary is run by `gt_admixture()`, re-exported from
-    tidypopgen.
+- subtitle: fastmixture
 - contents:
-  - tgc_admixture_install
+  - tgc_fastmixture_install
+  - gt_fastmixture
 
 - title: Example data
 - contents:
