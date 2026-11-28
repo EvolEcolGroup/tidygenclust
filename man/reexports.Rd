@@ -8,6 +8,7 @@
 \alias{autoplot}
 \alias{theme_distruct}
 \alias{scale_fill_distruct}
+\alias{gt_admixture}
 \title{Objects exported from other packages}
 \keyword{internal}
 \description{
@@ -19,6 +20,6 @@ below to see their documentation.
 
   \item{ggplot2}{\code{\link[ggplot2:autoplot]{autoplot()}}}
 
-  \item{tidypopgen}{\code{\link[tidypopgen:scale_fill_distruct]{scale_fill_distruct()}}, \code{\link[tidypopgen:theme_distruct]{theme_distruct()}}}
+  \item{tidypopgen}{\code{\link[tidypopgen:gt_admixture]{gt_admixture()}}, \code{\link[tidypopgen:scale_fill_distruct]{scale_fill_distruct()}}, \code{\link[tidypopgen:theme_distruct]{theme_distruct()}}}
 }}
 
