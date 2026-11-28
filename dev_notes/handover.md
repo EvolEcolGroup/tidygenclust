@@ -7,6 +7,9 @@ behaviour found by R-hub's m1-san (#50), Joan Saurina as author, the R-hub
 workflow (#48) and `cran-comments.md` (#52, #53). Checks: `--as-cran`
 locally, win-builder (1 note: new submission, spelling), R-hub linux,
 m1-san, macos-arm64 and windows (all OK), CI green.
+PR #54 (re-export of `tidypopgen::gt_admixture()`, no version bump) is
+open into `dev`: the first step of moving the ADMIXTURE wrapper into
+tidygenclust (`admixture_move.md`).
 `summary.md` first. History is in `progress.md`; designs are in the topic
 documents listed in `README.md`.
 
@@ -14,12 +17,13 @@ documents listed in `README.md`.
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
+| `reexport_gt_admixture` | PR #54: re-exports `tidypopgen::gt_admixture()` (Phase 1 of `admixture_move.md`); no version bump (Andrea) | `dev` | yes | no: open |
 | `hgdp_plots` | Eirlys's HGDP plotting script (Jan 2025); `dev` has her later version (June 2025) | old `dev` | yes | no: kept until some runs are redone (Andrea, 28 Nov) |
 | `cran_submission` | `main` at the R-hub run (rhub_check needs a branch) | `main` | yes | delete after the submission |
 | `windows` | Ondra's experimental Windows support through WSL2 (`R/wsl_backend.R`, `vignettes/windows.Rmd`, a CI workflow, tests; Oct 2026); its adamixture commits are in `dev` (#30) | `dev` (June) | yes | no PR |
 
 `main` and `dev` have the same tree (0.2.0; `main` has extra merge
-commits).
+commits); merging #54 into `dev` makes them differ.
 
 Deleted 28 Nov (Andrea's go-ahead): `ccr-fd217561-izn297` and
 `adamixture-1.9.6-benchmark` (origin; the first is in `dev` through #41,
@@ -34,7 +38,17 @@ Nov: see `progress.md`.
 
 ## Next tasks
 
-### 1. **P2** [andrea] submit 0.2.0 to CRAN
+### 1. **P2** [review] PR #54: re-export `gt_admixture()`
+
+- Branch `reexport_gt_admixture`, one commit (70d8b3f) plus these notes:
+  the re-export in `R/tidygenclust-package.R`, `NAMESPACE`,
+  `man/reexports.Rd`, a NEWS item under 0.2.0, the pkgdown index entry.
+  No version bump (Andrea's request), so it can ship in 0.2.0: to do so,
+  merge it into `dev` and bring `dev` into `main` before submitting (task 2).
+- Checked: identical to tidypopgen's object, no masking message when both
+  packages are attached; CI runs the tests and `R CMD check`.
+
+### 2. **P2** [andrea] submit 0.2.0 to CRAN
 
 - `devtools::submit_cran()` from `main` (the examples, #45-#47, are on `main`);
   `cran-comments.md` is ready. Then delete the branch `cran_submission`.
@@ -42,7 +56,19 @@ Nov: see `progress.md`.
   bump `dev` to 0.2.0.9000 (re-add `Remotes: EvolEcolGroup/tidypopgen@dev`
   only if `dev` needs unreleased tidypopgen).
 
-### 2. **P3** [cleanup] the article's data on manica01
+### 3. **P3** [claude] move `gt_admixture()` into tidygenclust (Phase 2)
+
+- Read `admixture_move.md`. First, in tidypopgen, export a helper for the
+  autosome filter (`.gt_autosomes_only()`), and rewrite `.group_of_rows()`
+  in tidygenclust. Then copy `gt_admixture()` and `admixture_loci_order()`
+  (tidypopgen `R/gt_admixture.R`) and their tests into tidygenclust, drop
+  the re-export, and require that tidypopgen version. Done when a
+  tidygenclust release carries its own copy; only then does tidypopgen
+  deprecate its copy (`deprecate_warn()`, code kept, no forwarding).
+- Settle on the way: autosomes only in `gt_radmix()` too, and one behaviour
+  for several grouping variables.
+
+### 4. **P3** [cleanup] the article's data on manica01
 
 - `~/project_temp/claude/tidygenclust/stream/` (about 75 GB: builds,
   benchmark data, the article's `mid/` and `large/`): delete when Andrea

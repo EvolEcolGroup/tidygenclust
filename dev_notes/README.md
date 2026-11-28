@@ -43,6 +43,9 @@ Notes for developers and Claude sessions. Start with `summary.md` and
 
 ## Package-wide
 
+- `admixture_move.md`: the plan to move `gt_admixture()` from tidypopgen
+  into tidygenclust (re-export in #54, then the move, then the deprecation
+  in tidypopgen), and what must change in each package.
 - `paper_methods_text.md`: text for the paper on how `gt_radmix()` and
   `gt_clumppling()` work and compare with the programs they replace, with
   the sources of each statement and a sentence crediting the ported code.
