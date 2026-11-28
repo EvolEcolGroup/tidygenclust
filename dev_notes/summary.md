@@ -9,7 +9,7 @@ paragraph, status and next steps are copied into the issue
 
 tidygenclust: `gt_radmix()`, the native implementation of ADMIXTURE's method (port, speed-ups, consolidation), and its extension to genotype likelihoods. Earlier log of the likelihoods: dramanica/claude_jobs#12.
 
-**Status (2026-11-28).** 0.2.0 is on `main` and `dev`, ready for Andrea to submit to CRAN: examples added (#45-#47), undefined behaviour found by R-hub's m1-san fixed (#50), Joan Saurina as author, `cran-comments.md` written (#52, #53). Local `--as-cran`, win-builder (1 note: new submission), R-hub (linux, m1-san, macos-arm64, windows) and CI all pass. PR #54 (open, into `dev`) re-exports `tidypopgen::gt_admixture()`, the first step of moving it into tidygenclust. Handover: `dev_notes/handover.md`.
+**Status (2026-11-28).** 0.2.0 is on `main` and `dev`, ready for Andrea to submit to CRAN, with local `--as-cran`, win-builder (1 note: new submission), R-hub (linux, m1-san, macos-arm64, windows) and CI all passing (#45-#53). PR #54 (open, into `dev`) re-exports `tidypopgen::gt_admixture()`, the first step of moving it into tidygenclust. Handover: `dev_notes/handover.md`.
 
 PR #38 (`radmix_extensions`, squash-merged into `dev` as df747aa on 18 Nov, CI green) added a fused pass for supervised fits (fits 0.88-0.89 of the time, the same estimates), cross-validation and SVD starts for genotype likelihoods, and inlined likelihood helpers; with tidypopgl's faster source (its branch `radmix_source_speed`), fits of likelihoods take 0.80-0.83 of the time. `dev` is now 0.1.5.9006, which tidypopgl's `gl_workflow` requires since its PR #47.
 
