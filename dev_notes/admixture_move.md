@@ -23,7 +23,10 @@ calls either package. Phase 1 (the re-export) is PR #54.
 `tidypopgen::gt_admixture` (`@importFrom` + `@export`), like
 `theme_distruct()` and `scale_fill_distruct()`. Checked: the object is
 identical to tidypopgen's, and attaching both packages prints no masking
-message for it.
+message for it. The reference index (`_pkgdown.yml`) lists
+`tidypopgen::gt_admixture` under ADMIXTURE: pkgdown links it to
+tidypopgen's page, marked "from tidypopgen" (the re-export itself is only
+in the internal `reexports` topic). On `main` through #55, in 0.2.0.
 
 **Before Phase 2.** `gt_admixture()` calls two tidypopgen internals, which
 tidygenclust cannot reach on CRAN (no `:::`):
@@ -42,7 +45,8 @@ tidygenclust cannot reach on CRAN (no `:::`):
 1. A tidygenclust release with its own `gt_admixture()` (same name and
    arguments) and without the re-export; it requires the tidypopgen version
    that exports the autosome helper. The conda-environment lookup can then
-   use tidygenclust's own name of the environment. Move
+   use tidygenclust's own name of the environment. In `_pkgdown.yml`,
+   replace `tidypopgen::gt_admixture` by `gt_admixture`. Move
    `test_gt_admixture.R` and `test_gt_admixture_conda.R` from tidypopgen.
 2. After that release is on CRAN, a tidypopgen release adds
    `lifecycle::deprecate_warn("x.y.0", "gt_admixture()",

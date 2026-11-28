@@ -5,6 +5,18 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-11-28 (laptopX1): #54 merged, on `main` (#55)
+
+- **Done:** the reference index lists `tidypopgen::gt_admixture` under
+  ADMIXTURE (pkgdown links to tidypopgen's page) and orders the tools
+  managing, ADMIXTURE, ADAMIXTURE, fastmixture (Andrea); #54 merged into
+  `dev`, then `dev` into `main` (#55).
+- **Where:** 452423b, merges 6ff655e (`dev`) and 4b0b83e (`main`).
+- **Result:** CI green on both PRs; `main` = `dev` outside `dev_notes/`,
+  0.2.0, ready to submit.
+- **Decisions:** ship the re-export in 0.2.0 (Andrea).
+- **Notes changed:** `handover.md`, `summary.md`.
+
 ## 2026-11-28 (laptopX1): re-export of `gt_admixture()` (PR #54)
 
 - **Done:** planned the move of `gt_admixture()` from tidypopgen into
