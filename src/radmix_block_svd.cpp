@@ -388,7 +388,8 @@ List radmix_svd_lsq_cpp(List data, NumericVector f, NumericMatrix a,
   std::vector<double> at(R * J), g_all(P, 0.0);
   for (size_t j = 0; j < J; j++) {
     for (size_t c = 0; c < R; c++) at[c + R * j] = a(j, c);
-    const double* aj = &at[R * j];
+    // (a pointer, not &at[R * j]: at is empty when r = 0)
+    const double* aj = at.data() + R * j;
     for (size_t l = 0; l < R; l++)
       for (size_t k = 0; k <= l; k++) g_all[packed(k, l)] += aj[k] * aj[l];
   }
@@ -424,7 +425,7 @@ List radmix_svd_lsq_cpp(List data, NumericVector f, NumericMatrix a,
       const double fj = fp[j], s = dosage_scale(fj);
       slice_x_obs(geno, i0, ni, j, fj, s, e1.data(), e2.data(), obs.data(),
                   x.data());
-      const double* aj = &at[R * j];
+      const double* aj = at.data() + R * j;
       // a_j a_j', computed when an individual of the slice first needs it
       bool outer_done = false;
       for (size_t ii = 0; ii < ni; ii++) {
