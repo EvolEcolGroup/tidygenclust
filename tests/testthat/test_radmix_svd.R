@@ -1,5 +1,6 @@
-# Starts from the SVD of the genotypes: gt_radmix(init = "svd"),
-# R/radmix_svd.R and src/radmix_als.cpp
+# Starts from the SVD of the genotypes, with init = "svd" and
+# init = "svd_block" of gt_radmix() (R/radmix_svd.R, src/radmix_als.cpp and
+# src/radmix_block_svd.cpp)
 
 # complete genotypes (the SVD needs them, or imputed ones)
 svd_sim <- radmix_simulate_admixed(
@@ -199,8 +200,8 @@ test_that("SVD fits report their progress as messages", {
 })
 
 # Genotype likelihoods (through the example source, see radmix_test_gl()):
-# the SVD of the posterior dosages (src/radmix_gl_svd.cpp and
-# radmix_gl_svd_factors())
+# the SVD of the posterior dosages (src/radmix_block_svd.cpp and
+# radmix_block_svd_factors())
 test_that("the SVD start works with genotype likelihoods", {
   # likelihoods with missing data, and their reference in R: the emMAF
   # frequencies and the standardised posterior dosages
@@ -221,27 +222,27 @@ test_that("the SVD start works with genotype likelihoods", {
   for (it in 1:100) {
     f <- colSums(dosage(f) * gl_dat$obs) / (2 * colSums(gl_dat$obs))
   }
-  freq <- radmix_gl_freq_cpp(gl_dat, 1, tol = 1e-12, max_iter = 1000)
+  freq <- radmix_dosage_freq_cpp(gl_dat, 1, tol = 1e-12, max_iter = 1000)
   expect_equal(freq, f, tolerance = 1e-8)
-  expect_identical(radmix_gl_freq_cpp(gl_dat, 2, 1e-12, 1000), freq)
+  expect_identical(radmix_dosage_freq_cpp(gl_dat, 2, 1e-12, 1000), freq)
   fm <- matrix(freq, nrow(gl_dat$e1), length(freq), byrow = TRUE)
   x <- (dosage(freq) - 2 * fm) / sqrt(2 * fm * (1 - fm)) * gl_dat$obs
   b <- matrix(stats::rnorm(300 * 4), 300, 4)
-  expect_equal(radmix_gl_dosage_prod_cpp(gl_dat, freq, b, FALSE, 1), x %*% b)
+  expect_equal(radmix_dosage_prod_cpp(gl_dat, freq, b, FALSE, 1), x %*% b)
   b2 <- matrix(stats::rnorm(60 * 4), 60, 4)
-  expect_equal(radmix_gl_dosage_prod_cpp(gl_dat, freq, b2, TRUE, 1),
+  expect_equal(radmix_dosage_prod_cpp(gl_dat, freq, b2, TRUE, 1),
                t(x) %*% b2)
   expect_identical(
-    radmix_gl_dosage_prod_cpp(gl_dat, freq, b2, TRUE, 3),
-    radmix_gl_dosage_prod_cpp(gl_dat, freq, b2, TRUE, 1)
+    radmix_dosage_prod_cpp(gl_dat, freq, b2, TRUE, 3),
+    radmix_dosage_prod_cpp(gl_dat, freq, b2, TRUE, 1)
   )
   # the randomised SVD gives the leading components of the dosages (those
   # of the structure, K - 1 = 2; the others are noise, with small gaps
   # between their singular values), and nearly the best approximation of
   # rank 5
-  fac <- radmix_gl_svd_factors(gl_dat, rank = 5)
+  fac <- radmix_block_svd_factors(gl_dat, rank = 5)
   sv <- svd(x, nu = 5, nv = 5)
-  fac8 <- radmix_gl_svd_factors(gl_dat, rank = 5, n_power = 8)
+  fac8 <- radmix_block_svd_factors(gl_dat, rank = 5, n_power = 8)
   expect_equal(abs(fac8$u[, 1:2]), abs(sv$u[, 1:2]), tolerance = 1e-5)
   fm_t <- t(matrix(freq, nrow(x), ncol(x), byrow = TRUE))
   scale <- sqrt(2 * fm_t * (1 - fm_t))
@@ -260,7 +261,7 @@ test_that("the SVD start works with genotype likelihoods", {
     "gt_radmix_data", "test_svd_likelihoods",
     function(x, ...) radmix_test_gl(hard_ll)
   )
-  fac_gl <- radmix_gl_svd_factors(radmix_test_gl(hard_ll),
+  fac_gl <- radmix_block_svd_factors(radmix_test_gl(hard_ll),
     rank = 5, n_power = 8
   )
   fac_gt <- radmix_svd_factors(svd_gt, rank = 5)
@@ -292,5 +293,120 @@ test_that("the SVD start works with genotype likelihoods", {
       k = 3, seed = 1, init = "svd", rtol = 1e-12, n_cores = 2
     )$Q,
     adm_gl$Q
+  )
+})
+
+# init = "svd_block": the randomised SVD of the genotypes by passes over
+# them, with missing genotypes imputed with the mean (src/radmix_block_svd.cpp
+# and radmix_block_svd_factors())
+test_that("the block SVD is that of the mean-imputed standardised genotypes", {
+  # missing genotypes and pseudohaploids (stored as 0 or 2)
+  sim_missing <- radmix_simulate_admixed(
+    n = 60, m = 300, k = 3, missing = 0.1, seed = 9
+  )
+  pseudo_gt <- radmix_pseudohaploid_gt(sim_missing$genotypes, 1:20)
+  dat <- radmix_prepare(pseudo_gt)
+  g <- tidypopgen::show_genotypes(pseudo_gt)
+  # the frequency of the observed alleles: one per pseudohaploid
+  n_trials <- ifelse(seq_len(nrow(g)) <= 20, 1, 2)
+  alleles <- g * n_trials / 2
+  f <- colSums(alleles, na.rm = TRUE) /
+    colSums((!is.na(g)) * n_trials)
+  freq <- radmix_dosage_freq_cpp(dat, 1)
+  expect_equal(freq, f, ignore_attr = TRUE)
+  expect_identical(radmix_dosage_freq_cpp(dat, 3), freq)
+  # the standardised genotypes on the diploid scale (pseudohaploids as
+  # homozygotes), 0 where missing
+  fm <- matrix(freq, nrow(g), ncol(g), byrow = TRUE)
+  x <- (g - 2 * fm) / sqrt(2 * fm * (1 - fm))
+  x[is.na(x)] <- 0
+  set.seed(4)
+  b <- matrix(stats::rnorm(300 * 4), 300, 4)
+  expect_equal(radmix_dosage_prod_cpp(dat, freq, b, FALSE, 1), x %*% b,
+    ignore_attr = TRUE
+  )
+  b2 <- matrix(stats::rnorm(60 * 4), 60, 4)
+  expect_equal(radmix_dosage_prod_cpp(dat, freq, b2, TRUE, 1), t(x) %*% b2,
+    ignore_attr = TRUE
+  )
+  # whatever the number of cores
+  expect_identical(
+    radmix_dosage_prod_cpp(dat, freq, b, FALSE, 3),
+    radmix_dosage_prod_cpp(dat, freq, b, FALSE, 1)
+  )
+  expect_identical(
+    radmix_dosage_prod_cpp(dat, freq, b2, TRUE, 3),
+    radmix_dosage_prod_cpp(dat, freq, b2, TRUE, 1)
+  )
+  # with complete genotypes, the SVD of gt_pca() (init = "svd")
+  fac_block <- radmix_block_svd_factors(radmix_prepare(svd_gt),
+    rank = 5, n_power = 8
+  )
+  fac <- radmix_svd_factors(svd_gt, rank = 5)
+  expect_equal(fac_block$f, fac$f, ignore_attr = TRUE)
+  expect_equal(abs(fac_block$u[, 1:2]), abs(fac$u[, 1:2]), tolerance = 1e-5)
+})
+
+test_that("init = 'svd_block' works without loci genotyped in both", {
+  # two individuals without any locus genotyped in both, as with ancient
+  # DNA of low coverage: gt_pca() cannot compare them
+  sim <- radmix_simulate_admixed(n = 60, m = 300, k = 3, missing = 0, seed = 7)
+  g <- sim$genotypes
+  g[1, 151:300] <- NA
+  g[2, 1:150] <- NA
+  gt_disjoint <- radmix_test_gt(g)
+  expect_error(gt_radmix(gt_disjoint, k = 3, seed = 1, init = "svd"))
+  adm <- gt_radmix(gt_disjoint, k = 3, seed = 1, init = "svd_block")
+  expect_true(adm$converged)
+  expect_match(adm$log[[1]][1], "^SVD start")
+  # the log-likelihood is that of the observed genotypes
+  dat <- radmix_prepare(gt_disjoint)
+  expect_equal(
+    adm$loglik,
+    radmix_loglik_cpp(dat, t(unclass(adm$Q[[1]])), t(adm$P[[1]]), 1)
+  )
+  # reproducible with the same seed, whatever the number of cores, and the
+  # state of the random number generator is restored
+  set.seed(11)
+  before <- stats::runif(1)
+  set.seed(11)
+  adm2 <- gt_radmix(gt_disjoint, k = 3, seed = 1, init = "svd_block",
+    n_cores = 2
+  )
+  expect_identical(stats::runif(1), before)
+  expect_identical(adm2$Q, adm$Q)
+  # with complete genotypes, the same maximum as init = "svd"
+  adm_block <- gt_radmix(svd_gt, k = 3, seed = 1, init = "svd_block",
+    rtol = 1e-12
+  )
+  adm_svd <- gt_radmix(svd_gt, k = 3, seed = 1, init = "svd", rtol = 1e-12)
+  expect_equal(adm_block$loglik, adm_svd$loglik, tolerance = 1e-6)
+})
+
+test_that("init = 'svd_block' is init = 'svd' for genotype likelihoods", {
+  set.seed(3)
+  ll <- radmix_simulate_gl(svd_sim$genotypes, depth = 2)
+  test_gl <- svd_gt
+  class(test_gl) <- c("test_svd_block_likelihoods", class(test_gl))
+  local_mocked_s3_method(
+    "gt_radmix_data", "test_svd_block_likelihoods",
+    function(x, ...) radmix_test_gl(ll)
+  )
+  expect_identical(
+    gt_radmix(test_gl, k = 3, seed = 1, init = "svd_block")$Q,
+    gt_radmix(test_gl, k = 3, seed = 1, init = "svd")$Q
+  )
+})
+
+test_that("invalid uses of init = 'svd_block' are caught", {
+  expect_error(
+    gt_radmix(svd_gt, k = 3, init = "svd_block", init_q = svd_sim$q),
+    "'init = \"svd_block\"' cannot be combined",
+    fixed = TRUE
+  )
+  expect_error(
+    gt_radmix(svd_gt[1:8, ], k = 3, init = "svd_block"),
+    "'init = \"svd_block\"' needs more than max(k) + 5 = 8",
+    fixed = TRUE
   )
 })
