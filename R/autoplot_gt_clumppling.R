@@ -71,18 +71,14 @@ autoplot.gt_clumppling <- function(
     # values equals the number of distinct values
     if (length(rle(group)$values) != length(unique(group))) {
       stop(
-        paste0(
-          "values in 'group' are not ordered (they should be ",
-          "in consecutive blocks, one per group)"
-        )
+        "values in 'group' are not ordered (they should be ",
+        "in consecutive blocks, one per group)"
       )
     }
     if (length(group) != object$N) {
       stop(
-        paste0(
-          "'group' should be of the same length ",
-          "as the original data (as found in object$N)"
-        )
+        "'group' should be of the same length ",
+        "as the original data (as found in object$N)"
       )
     }
     # the position of the last individual of each group, with the groups in
@@ -226,7 +222,7 @@ plot_q <- function(q_tidied, y_lab = "", group_x) {
       )
   } else {
     # without groups, the individual indices on the x axis are not useful
-    plt <- plt + ggplot2::theme(axis.text.x = ggplot2::element_blank(), )
+    plt <- plt + ggplot2::theme(axis.text.x = ggplot2::element_blank())
   }
 
   plt
