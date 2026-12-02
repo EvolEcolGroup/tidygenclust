@@ -1025,7 +1025,7 @@ whether the mode comes from the start's least squares
   frequencies were worse on simulated data (log-likelihoods of the start
   3,000-6,000 units lower) and dropped; weights from the current fit
   (iteratively reweighted) lowered the start on the AADR by 130,000-
-  220,000 units, and gave 2 of 3 starts at K = 9 a component of their own
+  230,000 units, and gave 2 of 3 starts at K = 9 a component of their own
   for EHG, but the best of them by log-likelihood fitted to the same mode
   (K = 8: -281,216,817; K = 9: -280,926,150). Dropped; the code is kept
   under the tag `archive/svd-als-elementwise` (456a52b), which
