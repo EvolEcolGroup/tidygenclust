@@ -853,6 +853,28 @@ rescaling their rows of U by their fraction of observed loci, or fitting
 them by least squares on their observed loci, might give better starts.
 To explore, with the comparison of the two SVDs on ancient DNA.
 
+First data point (2 Dec 2026, manica01, 8 P-cores): the ADMIXTURE set of
+tidygenf's Southern Arc article (5,242 AADR individuals, 94%
+pseudohaploid, 379,851 SNPs after tidypopgen's pseudohaploid LD pruning),
+K = 8:
+
+| start | log-likelihood | time |
+|---|---|---|
+| random, 5 seeds | best -281,271,057 (4 of 5 runs there) | ~8 min each |
+| `"svd"` (after `gt_impute_simple()`, as `gt_pca()` fails) | -281,271,065 | ~5 min |
+| `"svd_block"` | -281,216,820 | 2.8 min |
+
+`"svd_block"` found a mode 54,000 units higher, with a different
+structure: the random starts and `"svd"` give the four West Eurasian
+components of Lazaridis et al. 2022 (Anatolian farmers, western/Balkan
+hunter-gatherers, Iran/Caucasus, and EHG) plus African, Papuan, East Asian
+and Native American; `"svd_block"` splits the Africans (Khoisan, West
+African) and has no EHG component (EHG individuals: 0.65 western
+hunter-gatherer, 0.25 Iran/Caucasus, 0.11 Native American). So starts
+from different SVDs can reach different modes, and the better likelihood
+is not the more familiar picture: one more reason to let the user choose,
+and to compare starts by likelihood.
+
 ## Numerical safeguards
 
 None of these changes the results when the computations are well behaved:
