@@ -71,11 +71,9 @@ clumppling_detect_communities <- function(cost_mat, test_comm = FALSE,
   if (!has_comm_struc) {
     return(rep(0L, n_nodes))
   }
+  # (every method returns one label per replicate: clumppling's fallback to
+  # singletons when a method finds no communities is not needed here)
   communities <- clumppling_cd_default(adj_mat, method = method, res = res)
-  # (clumppling returns singletons if a method finds no communities)
-  if (length(communities) == 0) {
-    return(seq_len(n_nodes) - 1L)
-  }
   clumppling_relabel_communities(communities)
 }
 
