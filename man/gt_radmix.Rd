@@ -18,7 +18,6 @@ gt_radmix(
   init = c("random", "svd", "svd_block"),
   svd_power = 3,
   svd_scores = c("simple", "least_squares", "plink"),
-  svd_weights = FALSE,
   init_q = NULL,
   init_p = NULL,
   fix_q = FALSE,
@@ -98,11 +97,6 @@ the loci at which each individual has data; or \code{"plink"}, divided by
 the fraction of loci at which it has data. Only with
 \code{init = "svd_block"} (or, for genotype likelihoods, \code{init = "svd"};
 see "Starting values from the SVD" in the details)}
-
-\item{svd_weights}{boolean; should the ALS of the SVD start weight each
-individual by its number of loci with data when solving for P?
-Defaults to \code{FALSE}; only with \code{init = "svd_block"} (or, for genotype
-likelihoods, \code{init = "svd"})}
 
 \item{init_q}{optional matrix (individuals x k) of starting ancestry
 proportions; only allowed with a single value of \code{k}}
@@ -423,23 +417,22 @@ genotypes towards the centre of the SVD (by about their fraction of
 loci with data, as a simple projection of their genotypes), so that
 the ALS gives them ancestry proportions pulled towards the mean of the
 sample, and lets them pull the allele frequencies of the ancestral
-populations towards each other. Two options of the SVD computed by
-passes over the data (\code{init = "svd_block"}, and both values of \code{init}
-for genotype likelihoods) counter this, at the cost of one more pass
-over the data: \code{svd_scores} corrects the scores of the individuals
-(their rows of U), as \code{\link[tidypopgen:predict.gt_pca]{tidypopgen::predict.gt_pca()}} corrects
-projections: \code{"least_squares"} refits each individual by least squares
-on the loci at which it has data (as \code{lsqproject} in smartpca), and
-\code{"plink"} divides its scores by its fraction of loci with data (as
-PLINK 1.9 projects individuals); and \code{svd_weights = TRUE} weights each
-individual in the ALS, when solving for P, by its number of loci with
-data, so that those with few data (whose scores are noisier) weigh
-less on the allele frequencies. For genotype likelihoods, the loci
-with data are those with reads, so the corrections do not undo the
-shrinkage of the posterior dosages of individuals of low depth towards
-the mean. Whether these options give better starts has not been
-studied yet: by default (\code{"simple"} and \code{FALSE}), the SVD is not
-corrected, as in ADAMIXTURE.
+populations towards each other. With the SVD computed by passes over
+the data (\code{init = "svd_block"}, and both values of \code{init} for genotype
+likelihoods), \code{svd_scores} corrects the scores of the individuals
+(their rows of U) for this, at the cost of one more pass over the
+data, as \code{\link[tidypopgen:predict.gt_pca]{tidypopgen::predict.gt_pca()}} corrects projections:
+\code{"least_squares"} refits each individual by least squares on the loci
+at which it has data (as \code{lsqproject} in smartpca), and \code{"plink"}
+divides its scores by its fraction of loci with data (as PLINK 1.9
+projects individuals). For genotype likelihoods, the loci with data
+are those with reads, so the corrections do not undo the shrinkage of
+the posterior dosages of individuals of low depth towards the mean.
+On ancient DNA from the AADR (mostly pseudohaploid, with many missing
+genotypes), \code{"least_squares"} gave starts of much higher likelihood,
+which converged in fewer iterations, but to the same maximum as the
+uncorrected start. By default (\code{"simple"}), the SVD is not corrected,
+as in ADAMIXTURE.
 
 With genotype likelihoods, the SVD is that of the posterior dosages
 (see "Genotype likelihoods"), computed as with \code{init = "svd_block"}

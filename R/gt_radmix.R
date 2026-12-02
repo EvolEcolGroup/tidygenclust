@@ -243,23 +243,22 @@
 #'   loci with data, as a simple projection of their genotypes), so that
 #'   the ALS gives them ancestry proportions pulled towards the mean of the
 #'   sample, and lets them pull the allele frequencies of the ancestral
-#'   populations towards each other. Two options of the SVD computed by
-#'   passes over the data (`init = "svd_block"`, and both values of `init`
-#'   for genotype likelihoods) counter this, at the cost of one more pass
-#'   over the data: `svd_scores` corrects the scores of the individuals
-#'   (their rows of U), as [tidypopgen::predict.gt_pca()] corrects
-#'   projections: `"least_squares"` refits each individual by least squares
-#'   on the loci at which it has data (as `lsqproject` in smartpca), and
-#'   `"plink"` divides its scores by its fraction of loci with data (as
-#'   PLINK 1.9 projects individuals); and `svd_weights = TRUE` weights each
-#'   individual in the ALS, when solving for P, by its number of loci with
-#'   data, so that those with few data (whose scores are noisier) weigh
-#'   less on the allele frequencies. For genotype likelihoods, the loci
-#'   with data are those with reads, so the corrections do not undo the
-#'   shrinkage of the posterior dosages of individuals of low depth towards
-#'   the mean. Whether these options give better starts has not been
-#'   studied yet: by default (`"simple"` and `FALSE`), the SVD is not
-#'   corrected, as in ADAMIXTURE.
+#'   populations towards each other. With the SVD computed by passes over
+#'   the data (`init = "svd_block"`, and both values of `init` for genotype
+#'   likelihoods), `svd_scores` corrects the scores of the individuals
+#'   (their rows of U) for this, at the cost of one more pass over the
+#'   data, as [tidypopgen::predict.gt_pca()] corrects projections:
+#'   `"least_squares"` refits each individual by least squares on the loci
+#'   at which it has data (as `lsqproject` in smartpca), and `"plink"`
+#'   divides its scores by its fraction of loci with data (as PLINK 1.9
+#'   projects individuals). For genotype likelihoods, the loci with data
+#'   are those with reads, so the corrections do not undo the shrinkage of
+#'   the posterior dosages of individuals of low depth towards the mean.
+#'   On ancient DNA from the AADR (mostly pseudohaploid, with many missing
+#'   genotypes), `"least_squares"` gave starts of much higher likelihood,
+#'   which converged in fewer iterations, but to the same maximum as the
+#'   uncorrected start. By default (`"simple"`), the SVD is not corrected,
+#'   as in ADAMIXTURE.
 #'
 #'   With genotype likelihoods, the SVD is that of the posterior dosages
 #'   (see "Genotype likelihoods"), computed as with `init = "svd_block"`
@@ -512,10 +511,6 @@
 #'   the fraction of loci at which it has data. Only with
 #'   `init = "svd_block"` (or, for genotype likelihoods, `init = "svd"`;
 #'   see "Starting values from the SVD" in the details)
-#' @param svd_weights boolean; should the ALS of the SVD start weight each
-#'   individual by its number of loci with data when solving for P?
-#'   Defaults to `FALSE`; only with `init = "svd_block"` (or, for genotype
-#'   likelihoods, `init = "svd"`)
 #' @param init_q optional matrix (individuals x k) of starting ancestry
 #'   proportions; only allowed with a single value of `k`
 #' @param init_p optional matrix (loci x k) of starting allele frequencies
@@ -598,8 +593,8 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
                       n_qn = 3, gl_curvature = c("complete", "observed"),
                       init = c("random", "svd", "svd_block"), svd_power = 3,
                       svd_scores = c("simple", "least_squares", "plink"),
-                      svd_weights = FALSE, init_q = NULL, init_p = NULL,
-                      fix_q = FALSE, fix_p = FALSE, supervised = NULL,
+                      init_q = NULL, init_p = NULL, fix_q = FALSE,
+                      fix_p = FALSE, supervised = NULL,
                       use_imputed = FALSE, crossval = FALSE, n_folds = 5,
                       cv_max_iter = max_iter, cv_rtol = max(rtol, 1e-7),
                       n_cores = 1,
@@ -628,9 +623,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   check_count(n_folds, "n_folds", min = 2,
     message = "'n_folds' should be an integer of at least 2"
   )
-  for (flag in c(
-    "fix_q", "fix_p", "use_imputed", "crossval", "svd_weights", "verbose"
-  )) {
+  for (flag in c("fix_q", "fix_p", "use_imputed", "crossval", "verbose")) {
     check_flag(get(flag), flag)
   }
   init <- match.arg(init)
@@ -782,9 +775,9 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   # data (radmix_svd_scores() in R/radmix_svd.R)
   block_svd <- svd_start &&
     (identical(data$kind, "gl_source") || init == "svd_block")
-  if ((svd_scores != "simple" || svd_weights) && !block_svd) {
+  if (svd_scores != "simple" && !block_svd) {
     stop(
-      "'svd_scores' and 'svd_weights' can only be used with ",
+      "'svd_scores' can only be used with ",
       "'init = \"svd_block\"' (or, for genotype likelihoods, ",
       "'init = \"svd\"')",
       call. = FALSE
@@ -869,11 +862,10 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       svd_factors <- radmix_block_svd_factors(data,
         rank = svd_rank, n_cores = n_cores, n_power = svd_power
       )
-      # the scores of the individuals corrected for missing data, and their
-      # numbers of loci with data for the weights of the ALS (unchanged with
-      # the defaults)
+      # the scores of the individuals corrected for missing data (unchanged
+      # with the default)
       svd_factors <- radmix_svd_scores(data, svd_factors,
-        scores = svd_scores, count = svd_weights, n_cores = n_cores
+        scores = svd_scores, n_cores = n_cores
       )
     } else {
       svd_factors <- radmix_svd_factors(x, rank = svd_rank, n_cores = n_cores)
@@ -910,7 +902,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       if (svd_start) {
         start <- radmix_svd_start(data,
           factors = svd_factors, k = this_k, n_cores = n_cores,
-          weights = svd_weights, verbose = verbose
+          verbose = verbose
         )
         run_q <- start$q
         run_p <- start$p

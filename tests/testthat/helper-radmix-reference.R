@@ -154,12 +154,10 @@ radmix_expect_ref_match <- function(inp, k, tolerance = 1e-10) {
 
 # ALS on the factors of an SVD, as radmix_als_cpp() (src/radmix_als.cpp):
 # za is loci x R and ua individuals x R, w the weights of the loci in the Q
-# step, v those of the individuals in the P step (NULL for none), and
-# init_p the starting allele frequencies (loci x K). Works in the
+# step, and init_p the starting allele frequencies (loci x K). Works in the
 # user layout, solving one row at a time, but returns q (K x I) and p
 # (K x J), as the C++ function.
-radmix_ref_als <- function(za, ua, w, init_p, max_iter = 1000, tol = 1e-4,
-                           v = NULL) {
+radmix_ref_als <- function(za, ua, w, init_p, max_iter = 1000, tol = 1e-4) {
   clip <- function(a) pmin(pmax(a, 1e-5), 1 - 1e-5)
   map_q <- function(q) {
     q <- clip(q)
@@ -195,8 +193,7 @@ radmix_ref_als <- function(za, ua, w, init_p, max_iter = 1000, tol = 1e-4,
     map_q(box_cd(crossprod(p, wp), ua %*% crossprod(za, wp), q))
   }
   p_step <- function(q, p) {
-    vq <- if (is.null(v)) q else q * v
-    clip(box_cd(crossprod(q, vq), za %*% crossprod(ua, vq), p))
+    clip(box_cd(crossprod(q), za %*% crossprod(ua, q), p))
   }
   p <- clip(init_p)
   k <- ncol(p)

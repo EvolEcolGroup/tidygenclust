@@ -39,7 +39,8 @@
 // with few data towards 0 (by about their fraction of loci with data, as
 // a simple projection), so radmix_svd_lsq_cpp() refits each of them by
 // least squares on the loci at which it has data (as smartpca's
-// lsqproject), and counts those loci (gt_radmix(svd_scores, svd_weights)).
+// lsqproject), and counts those loci (gt_radmix(svd_scores); "plink"
+// only counts them).
 // Every output value is summed by one thread in a fixed order, so the
 // results do not depend on the number of threads. Like the kernels, the
 // passes run in OpenMP threads and never call R.

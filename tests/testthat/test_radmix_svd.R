@@ -411,48 +411,6 @@ test_that("invalid uses of init = 'svd_block' are caught", {
   )
 })
 
-test_that("the weighted ALS matches the R reference", {
-  fac <- radmix_svd_factors(svd_gt, rank = 8)
-  za <- cbind(0.5 * fac$z, fac$f)
-  ua <- cbind(fac$u, 1)
-  w <- 1 / pmax(fac$f * (1 - fac$f), 1e-3)
-  w <- w / mean(w)
-  set.seed(1)
-  init_p <- matrix(stats::runif(300 * 3), 300, 3)
-  v <- stats::runif(60, 0.1, 1)
-  v <- v / mean(v)
-  als <- radmix_als_cpp(za, ua, w, init_p,
-    max_iter = 1000, tol = 1e-4, n_cores = 1, v = v
-  )
-  ref <- radmix_ref_als(za, ua, w, init_p, v = v)
-  expect_true(als$converged)
-  expect_identical(als$n_iter, ref$n_iter)
-  expect_equal(als$q, ref$q, tolerance = 1e-6)
-  expect_equal(als$p, ref$p, tolerance = 1e-6)
-  expect_identical(
-    radmix_als_cpp(za, ua, w, init_p,
-      max_iter = 1000, tol = 1e-4, n_cores = 2, v = v
-    ),
-    als
-  )
-  # equal weights are no weights (up to rounding)
-  unweighted <- radmix_als_cpp(za, ua, w, init_p,
-    max_iter = 1000, tol = 1e-4, n_cores = 1
-  )
-  expect_equal(
-    radmix_als_cpp(za, ua, w, init_p,
-      max_iter = 1000, tol = 1e-4, n_cores = 1, v = rep(1, 60)
-    )$q,
-    unweighted$q
-  )
-  expect_error(
-    radmix_als_cpp(za, ua, w, init_p,
-      max_iter = 1000, tol = 1e-4, n_cores = 1, v = v[-1]
-    ),
-    "invalid arguments"
-  )
-})
-
 test_that("least squares scores refit each individual on its loci", {
   # individuals 1-10 with few genotypes (their Gram matrices are summed
   # over the loci with data), the others with many (summed over the loci
@@ -498,10 +456,11 @@ test_that("least squares scores refit each individual on its loci", {
   frac <- lsq$n_obs / 300
   expect_equal(fac_plink$u[-12, ], fac$u[-12, ] / frac[-12])
   expect_identical(fac_plink$u[12, ], fac$u[12, ])
-  fac_simple <- radmix_svd_scores(dat, fac, count = TRUE)
+  expect_identical(fac_plink$n_obs, lsq$n_obs)
+  # "simple" leaves the scores as they are
+  fac_simple <- radmix_svd_scores(dat, fac)
   expect_identical(fac_simple$u, fac$u)
-  expect_identical(fac_simple$n_obs, lsq$n_obs)
-  expect_null(radmix_svd_scores(dat, fac)$n_obs)
+  expect_null(fac_simple$n_obs)
 })
 
 test_that("least squares scores undo the shrinkage of missing genotypes", {
@@ -535,7 +494,7 @@ test_that("least squares scores undo the shrinkage of missing genotypes", {
   expect_lt(ratio_lsq, 1.4)
 })
 
-test_that("SVD starts with corrected scores and weights", {
+test_that("SVD starts with corrected scores", {
   sim <- radmix_simulate_admixed(n = 60, m = 300, k = 3, missing = 0.1,
                                  seed = 16)
   g <- sim$genotypes
@@ -544,23 +503,22 @@ test_that("SVD starts with corrected scores and weights", {
   gt_missing <- radmix_test_gt(g)
   for (scores in c("least_squares", "plink")) {
     adm <- gt_radmix(gt_missing, k = 3, seed = 1, init = "svd_block",
-      svd_scores = scores, svd_weights = TRUE
+      svd_scores = scores
     )
     expect_true(adm$converged)
     expect_match(adm$log[[1]][2], paste0("corrected .*\\(", scores, "\\)"))
-    expect_match(adm$log[[1]][3], "^ALS: individuals weighted")
     # reproducible whatever the number of cores
     expect_identical(
       gt_radmix(gt_missing, k = 3, seed = 1, init = "svd_block",
-        svd_scores = scores, svd_weights = TRUE, n_cores = 2
+        svd_scores = scores, n_cores = 2
       )$Q,
       adm$Q
     )
   }
-  # the defaults leave the start unchanged
+  # the default leaves the start unchanged
   expect_identical(
     gt_radmix(gt_missing, k = 3, seed = 1, init = "svd_block",
-      svd_scores = "simple", svd_weights = FALSE
+      svd_scores = "simple"
     )$Q,
     gt_radmix(gt_missing, k = 3, seed = 1, init = "svd_block")$Q
   )
@@ -574,21 +532,19 @@ test_that("SVD starts with corrected scores and weights", {
     function(x, ...) radmix_test_gl(ll)
   )
   adm_gl <- gt_radmix(test_gl, k = 3, seed = 1, init = "svd",
-    svd_scores = "least_squares", svd_weights = TRUE
+    svd_scores = "least_squares"
   )
   expect_true(adm_gl$converged)
   # only for the SVD computed by passes over the data
   for (init in c("random", "svd")) {
     expect_error(
       gt_radmix(svd_gt, k = 3, init = init, svd_scores = "least_squares"),
-      "'svd_scores' and 'svd_weights' can only be used with",
-      fixed = TRUE
-    )
-    expect_error(
-      gt_radmix(svd_gt, k = 3, init = init, svd_weights = TRUE),
-      "'svd_scores' and 'svd_weights' can only be used with",
+      "'svd_scores' can only be used with",
       fixed = TRUE
     )
   }
-  expect_error(gt_radmix(svd_gt, k = 3, svd_weights = NA))
+  expect_error(
+    gt_radmix(svd_gt, k = 3, init = "svd_block", svd_scores = "lsq"),
+    "'arg' should be one of"
+  )
 })

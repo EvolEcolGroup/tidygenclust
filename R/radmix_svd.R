@@ -175,7 +175,7 @@ radmix_block_svd_factors <- function(data, rank, n_cores = 1,
 }
 
 #' Scores of the individuals corrected for missing data, for
-#' gt_radmix(svd_scores, svd_weights)
+#' gt_radmix(svd_scores)
 #'
 #' In the SVD of `radmix_block_svd_factors()`, an individual without data
 #' at a locus gets the mean dosage, so the row of U of an individual with a
@@ -194,37 +194,34 @@ radmix_block_svd_factors <- function(data, rank, n_cores = 1,
 #'   the individual has data, as PLINK 1.9 projects individuals (one pass
 #'   over the data, which only counts).
 #'
-#' With `"simple"`, U is left as it is. The numbers of loci with data are
-#' counted in all cases if `count` is `TRUE` (for the weights of the
-#' individuals in the ALS, `svd_weights`). With genotype likelihoods, the
+#' With `"simple"`, U is left as it is. With genotype likelihoods, the
 #' loci with data are those with reads: the corrections then remove the
 #' shrinkage due to loci without reads, not that of the posterior dosages
 #' of individuals of low depth towards the mean.
 #' @param data the data given to `radmix_block_svd_factors()`
 #' @param factors the output of `radmix_block_svd_factors()`
 #' @param scores `"simple"`, `"least_squares"` or `"plink"`
-#' @param count boolean; should the loci with data be counted even with
-#'   `"simple"`?
 #' @param n_cores the number of threads of the passes over the data
 #' @returns `factors`, with `u` corrected, and elements `scores` (as
 #'   given), `n_obs` (the number of loci at which each individual has data,
-#'   or `NULL` if they were not counted) and `n_unfitted` (the number of
-#'   individuals whose rows were left as they are by `"least_squares"`, 0
-#'   otherwise)
+#'   or `NULL` with `"simple"`, which does not count them) and `n_unfitted`
+#'   (the number of individuals whose rows were left as they are by
+#'   `"least_squares"`, 0 otherwise)
 #' @references Patterson N, Price AL, Reich D (2006) Population structure
 #'   and eigenanalysis. PLoS Genetics 2: e190.
 #' @keywords internal
 #' @noRd
 radmix_svd_scores <- function(data, factors, scores = "simple",
-                              count = FALSE, n_cores = 1) {
+                              n_cores = 1) {
   factors$scores <- scores
   factors$n_obs <- NULL
   factors$n_unfitted <- 0
-  if (scores == "simple" && !count) {
+  if (scores == "simple") {
     return(factors)
   }
   # the loadings of the standardised dosages, X ~ U a' (z = a * scale; see
-  # radmix_block_svd_factors()); none if only the loci are counted
+  # radmix_block_svd_factors()); none for "plink", which only counts the
+  # loci with data
   a <- matrix(0, data$n_loci, 0)
   if (scores == "least_squares") {
     scale <- sqrt(2 * factors$f * (1 - factors$f))
@@ -253,9 +250,6 @@ radmix_svd_scores <- function(data, factors, scores = "simple",
 #' frequencies drawn from R's random number generator, and returns the one
 #' with the highest log-likelihood (one pass over the genotypes each). R's
 #' BLAS is set to one thread while the ALS runs, and restored afterwards.
-#' With `weights`, the P step of the ALS weights each individual by its
-#' number of loci with data (`factors$n_obs`, from `radmix_svd_scores()`),
-#' normalised to mean one.
 #'
 #' The inputs of the ALS (the factors scaled by 0.5 and augmented with the
 #' allele frequencies and a column of ones, and the weights of the loci)
@@ -267,8 +261,6 @@ radmix_svd_scores <- function(data, factors, scores = "simple",
 #'   components
 #' @param k the number of ancestral populations
 #' @param n_starts the number of ALS solutions
-#' @param weights boolean; should the P step weight the individuals by
-#'   their numbers of loci with data?
 #' @param n_cores the number of cores (OpenMP threads)
 #' @param verbose boolean; should the log be printed as it comes?
 #' @returns a list with elements `q` (individuals x K), `p` (loci x K) and
@@ -276,7 +268,7 @@ radmix_svd_scores <- function(data, factors, scores = "simple",
 #' @keywords internal
 #' @noRd
 radmix_svd_start <- function(data, factors, k, n_starts = 3, n_cores = 1,
-                             weights = FALSE, verbose = FALSE) {
+                             verbose = FALSE) {
   # ADAMIXTURE uses K components; K + 5 found better starts in our tests
   # (data-raw/radmix/explore_svd_start_refined.R), for little extra cost
   rank <- k + 5
@@ -307,15 +299,6 @@ radmix_svd_start <- function(data, factors, k, n_starts = 3, n_cores = 1,
       }
     ))
   }
-  # the weights of the individuals in the P step (none: all equal, as in
-  # ADAMIXTURE)
-  v <- numeric(0)
-  if (weights) {
-    v <- factors$n_obs / mean(factors$n_obs)
-    log <- add_log(
-      log, "ALS: individuals weighted by their numbers of loci with data"
-    )
-  }
   # the ALS with one BLAS thread: its products are tall and skinny, so BLAS
   # threads (OpenBLAS uses all the cores by default) gain nothing and compete
   # with the OpenMP threads of its bounded least squares (HGDP, 1043 x
@@ -330,7 +313,7 @@ radmix_svd_start <- function(data, factors, k, n_starts = 3, n_cores = 1,
   for (s in seq_len(n_starts)) {
     init_p <- matrix(stats::runif(data$n_loci * k), data$n_loci, k)
     als <- radmix_als_cpp(za, ua, w, init_p,
-      max_iter = 1000, tol = 1e-4, n_cores = n_cores, v = v
+      max_iter = 1000, tol = 1e-4, n_cores = n_cores
     )
     als$loglik <- radmix_loglik_cpp(data, als$q, als$p, n_cores)
     als$index <- s

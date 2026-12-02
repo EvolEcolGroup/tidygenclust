@@ -5,10 +5,9 @@
   the mean on the fly, so that it works for any number of individuals and
   any pattern of missing genotypes (e.g. low-coverage ancient DNA, where
   `init = "svd"` can fail); `init = "random"` remains the default
-* new `svd_scores` and `svd_weights` arguments of `gt_radmix()` for the
-  randomised SVD start: correct the scores of individuals with many missing
-  genotypes (`"least_squares"` or `"plink"`), and weight individuals by
-  their loci with data in the ALS
+* new `svd_scores` argument of `gt_radmix()`: corrects the randomised SVD
+  start for individuals with many missing genotypes (`"least_squares"` or
+  `"plink"`)
 
 # tidygenclust 0.2.0
 * `gt_radmix()` streams data larger than the memory: its passes read the
