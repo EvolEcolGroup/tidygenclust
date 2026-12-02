@@ -1,35 +1,34 @@
-#' autoplot for clumppling objects
+#' Plot the modes of a `gt_clumppling` object
 #'
-#' An autoplot method to generate quick visualisations for [`gt_clumppling`]
-#' objects. Available types are:
-#' - 'modes': all aligned modes in structure plots over a multipartite graph,
-#' where better alignment between the modes is indicated by the darker color of
-#' the edges connecting their structure plots (the colour scale of the costs of
-#' optimal alignment is shown in an empty cell of the grid, if there is one),
-#' and the number of replicates in each mode is given in brackets.
-#' - 'modes_within_k': all the modes with `k` clusters, in a series of
-#' structure plots.
-#' - 'major_modes': the major modes of each K aligned in a series of structure
-#' plots.
-#' - 'all_modes': all aligned modes in a series of structure plots.
+#' `autoplot()` draws the modes of a [`gt_clumppling`] object as structure
+#' plots, for a quick inspection of the results.
 #'
-#' `autoplot` produces simple plots to quickly inspect an object. They are not
-#' customisable; we recommend that you use `ggplot2` to produce publication
-#' ready plots.
+#' The types of plot are:
+#' - "modes" (the default): all the modes on a grid, with one row per K and
+#'   one column per rank of the modes, linked as a multipartite graph whose
+#'   edges join the modes of consecutive values of K. Darker edges mean better
+#'   alignments (lower costs); their colour scale is shown in an empty cell of
+#'   the grid, if there is one. The number of replicates of each mode is given
+#'   in brackets.
+#' - "modes_within_k": the modes with K = `k`, one above the other.
+#' - "major_modes": the major mode of each K, one above the other.
+#' - "all_modes": all the modes, one above the other.
 #'
-#' If you would like to generate an annotated autoplot, ensure that all
-#' individuals from the same population are adjacent to one another in the
-#' Q-matrix or gt_admix object supplied to gt_clumppling. Autoplot 'group'
-#' argument requires that all individuals from the same group are adjacent.
+#' These plots are not customisable: for publication-ready figures, use
+#' `ggplot2` with the ancestry proportions of the modes given by
+#' [`tidy()`][tidy.gt_clumppling()].
 #'
 #' @param object a [`gt_clumppling`] object
-#' @param type the type of plot, one of 'modes', 'modes_within_k', 'major_modes'
-#'   or 'all_modes'.
-#' @param group a vector of membership to a-priori groups (e.g. populations).
-#'   Note that individuals from the same group need to be adjacent to each other
-#' @param k the k value to be plotted if 'type' is 'modes_within_k'
-#' @param ... not used at the moment
-#' @returns a plot
+#' @param type the type of plot, one of "modes" (the default),
+#'   "modes_within_k", "major_modes" and "all_modes" (see Details)
+#' @param group an optional vector (character or factor) with the group (e.g.
+#'   the population) of each individual, used to draw and label the boundaries
+#'   between groups. The individuals of each group must be adjacent (see
+#'   `tidypopgen::gt_admix_reorder_q()`). Defaults to `NULL` (no groups).
+#' @param k for `type = "modes_within_k"`, the value of K whose modes are
+#'   plotted (one of the values in `object$K_range`)
+#' @param ... not used (must be empty)
+#' @returns a `patchwork` object (a ggplot), drawn when printed
 #' @examples
 #' # the runs of ADMIXTURE for K = 2 to 5 of the Cape Verde example of
 #' # clumppling, aligned into modes
@@ -51,7 +50,6 @@
 #' autoplot(clump_res, type = "modes_within_k", k = 3)
 #' @rdname autoplot_gt_clumppling
 #' @export
-
 autoplot.gt_clumppling <- function(
   object,
   type = c("modes", "modes_within_k", "major_modes", "all_modes"),

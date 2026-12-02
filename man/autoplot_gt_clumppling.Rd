@@ -2,7 +2,7 @@
 % Please edit documentation in R/autoplot_gt_clumppling.R
 \name{autoplot.gt_clumppling}
 \alias{autoplot.gt_clumppling}
-\title{autoplot for clumppling objects}
+\title{Plot the modes of a \code{gt_clumppling} object}
 \usage{
 \method{autoplot}{gt_clumppling}(
   object,
@@ -15,44 +15,43 @@
 \arguments{
 \item{object}{a \code{\link{gt_clumppling}} object}
 
-\item{type}{the type of plot, one of 'modes', 'modes_within_k', 'major_modes'
-or 'all_modes'.}
+\item{type}{the type of plot, one of "modes" (the default),
+"modes_within_k", "major_modes" and "all_modes" (see Details)}
 
-\item{group}{a vector of membership to a-priori groups (e.g. populations).
-Note that individuals from the same group need to be adjacent to each other}
+\item{group}{an optional vector (character or factor) with the group (e.g.
+the population) of each individual, used to draw and label the boundaries
+between groups. The individuals of each group must be adjacent (see
+\code{tidypopgen::gt_admix_reorder_q()}). Defaults to \code{NULL} (no groups).}
 
-\item{k}{the k value to be plotted if 'type' is 'modes_within_k'}
+\item{k}{for \code{type = "modes_within_k"}, the value of K whose modes are
+plotted (one of the values in \code{object$K_range})}
 
-\item{...}{not used at the moment}
+\item{...}{not used (must be empty)}
 }
 \value{
-a plot
+a \code{patchwork} object (a ggplot), drawn when printed
 }
 \description{
-An autoplot method to generate quick visualisations for \code{\link{gt_clumppling}}
-objects. Available types are:
-\itemize{
-\item 'modes': all aligned modes in structure plots over a multipartite graph,
-where better alignment between the modes is indicated by the darker color of
-the edges connecting their structure plots (the colour scale of the costs of
-optimal alignment is shown in an empty cell of the grid, if there is one),
-and the number of replicates in each mode is given in brackets.
-\item 'modes_within_k': all the modes with \code{k} clusters, in a series of
-structure plots.
-\item 'major_modes': the major modes of each K aligned in a series of structure
-plots.
-\item 'all_modes': all aligned modes in a series of structure plots.
-}
+\code{autoplot()} draws the modes of a \code{\link{gt_clumppling}} object as structure
+plots, for a quick inspection of the results.
 }
 \details{
-\code{autoplot} produces simple plots to quickly inspect an object. They are not
-customisable; we recommend that you use \code{ggplot2} to produce publication
-ready plots.
+The types of plot are:
+\itemize{
+\item "modes" (the default): all the modes on a grid, with one row per K and
+one column per rank of the modes, linked as a multipartite graph whose
+edges join the modes of consecutive values of K. Darker edges mean better
+alignments (lower costs); their colour scale is shown in an empty cell of
+the grid, if there is one. The number of replicates of each mode is given
+in brackets.
+\item "modes_within_k": the modes with K = \code{k}, one above the other.
+\item "major_modes": the major mode of each K, one above the other.
+\item "all_modes": all the modes, one above the other.
+}
 
-If you would like to generate an annotated autoplot, ensure that all
-individuals from the same population are adjacent to one another in the
-Q-matrix or gt_admix object supplied to gt_clumppling. Autoplot 'group'
-argument requires that all individuals from the same group are adjacent.
+These plots are not customisable: for publication-ready figures, use
+\code{ggplot2} with the ancestry proportions of the modes given by
+\code{\link[=tidy.gt_clumppling]{tidy()}}.
 }
 \examples{
 # the runs of ADMIXTURE for K = 2 to 5 of the Cape Verde example of
