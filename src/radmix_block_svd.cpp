@@ -210,10 +210,14 @@ NumericMatrix radmix_dosage_prod_cpp(List data, NumericVector f,
                 x.data());
         const double* bj = &bt[L * j];
         for (size_t ii = 0; ii < ni; ii++) {
-          // (no data: x = 0, nothing to add)
-          if (x[ii] == 0.0) continue;
+          // (no data: x = 0, nothing to add); x is copied to a local, so
+          // that the compiler need not reload it after each store to acc
+          // (it cannot tell that x and acc do not overlap): reading x[ii]
+          // in the inner loop made X b 20% slower
+          const double xi = x[ii];
+          if (xi == 0.0) continue;
           double* a = &acc[L * ii];
-          for (size_t c = 0; c < L; c++) a[c] += x[ii] * bj[c];
+          for (size_t c = 0; c < L; c++) a[c] += xi * bj[c];
         }
       }
       for (size_t ii = 0; ii < ni; ii++)

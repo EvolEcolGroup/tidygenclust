@@ -875,6 +875,29 @@ from different SVDs can reach different modes, and the better likelihood
 is not the more familiar picture: one more reason to let the user choose,
 and to compare starts by likelihood.
 
+No loss for likelihoods (2 Dec 2026, manica01, 8 P-cores, -O2 installs,
+A B B A A B in separate processes): simulated likelihoods of 2,000 admixed
+individuals (K = 8) at 100,000 loci (5% missing genotypes, Poisson(2)
+reads: 18% without reads), held by the dense example source, rank 13 + 10
+oversampling, 3 power iterations. Medians (ranges within 1%), in seconds:
+
+| step | dev (1e27d22) | `svd_block` |
+|---|---|---|
+| allele frequencies (EM) | 0.345 | 0.346 |
+| X b | 0.324 | 0.332 |
+| X' b | 0.298 | 0.278 |
+| whole randomised SVD | 3.18 | 3.10 |
+
+All results are identical to dev's. The first version of `svd_block` made
+X b 20% slower (0.385 s): it read the dosage from the slice buffer
+(`x[ii]`) in the loop over the columns of b, and since the compiler cannot
+tell that the buffer and the accumulator do not overlap, it reloaded it
+after each store; copying it to a local first (as dev did) fixed it. X' b
+is faster because it now reads the likelihoods in slices of 64 individuals
+rather than a whole locus at a time. The scripts are
+`dev_notes/admixture_svd_block/` (`gen_gl.R` simulates, `bench_gl.R`
+times one version, `compare_gl.R` compares).
+
 ## Numerical safeguards
 
 None of these changes the results when the computations are well behaved:
