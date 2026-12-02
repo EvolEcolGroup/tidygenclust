@@ -50,7 +50,7 @@ namespace radmix {
 // The scratch vectors are sized for the tableau of a column of q, with
 // K + 2 rows; that of a column of p, with K + 1 rows, fits in them. delta
 // has K entries, one per parameter.
-QPWork::QPWork(int K) : K(K), tab((K + 2) * (K + 2)), diag(K + 2),
+QPWork::QPWork(int K) : tab((K + 2) * (K + 2)), diag(K + 2),
   swept(K + 2), tmp(K + 2), delta(K), hshift(K * K) {}
 
 // Sweep (or inverse sweep) the symmetric n x n matrix a on diagonal k.

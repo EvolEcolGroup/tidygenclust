@@ -29,8 +29,6 @@ namespace radmix {
 // column of q), so that one object serves both blocks without allocations.
 // It is overwritten on every call, so each thread needs its own.
 struct QPWork {
-  // the number of ancestral populations (the dimension of each problem)
-  int K;
   // the tableau, column-major with leading dimension n (n = K + 2 for q,
   // K + 1 for p; only the first n * n entries are used)
   std::vector<double> tab;
