@@ -24,18 +24,16 @@
 # used by the gen_tibble, i.e. its individuals and loci, in its order).
 
 # Libraries
-import argparse
 import os
-import sys
 import warnings
-from datetime import datetime
 from time import time
 
 from fastmixture import __version__ as VERSION
 
 ### Argparse
-# the parser of the command line version, kept for reference: the arguments
-# are now created in R
+# the parser of the command line version, kept for reference (it documents
+# the fields of 'args' and the defaults of the command line): the arguments
+# are now created in R, by gt_fastmixture()
 # parser = argparse.ArgumentParser(prog="fastmixture")
 # parser.add_argument("--version", action="version",
 # 	version=f"v{VERSION}")
@@ -85,7 +83,6 @@ from fastmixture import __version__ as VERSION
 # 	help="Random initialization of parameters")
 
 
-
 ##### fastmixture #####
 def fastmixture_run(args):
 	"""Run fastmixture with at most args.threads threads.
@@ -109,12 +106,7 @@ def fastmixture_run(args):
 		return _fastmixture_run(args)
 
 
-#def main():
 def _fastmixture_run(args):
-	# args = parser.parse_args()
-	# if len(sys.argv) < 2:
-	# 	parser.print_help()
-	# 	sys.exit()
 	print("-------------------------------------------------")
 	print(f"fastmixture v{VERSION}")
 	print("C.G. Santander, A. Refoyo-Martinez and J. Meisner")
@@ -122,7 +114,6 @@ def _fastmixture_run(args):
 	print("-------------------------------------------------\n")
 
 	# Check input
-#	assert args.bfile is not None, "No input data (--bfile)!"
 	assert args.K > 1, "Please select K > 1!"
 	assert args.threads > 0, "Please select a valid number of threads!"
 	assert args.seed >= 0, "Please select a valid seed!"
@@ -142,25 +133,6 @@ def _fastmixture_run(args):
 		assert (args.supervised is None) and (args.projection is None), \
 			"Only unsupervised mode works with cross-validation!"
 	start = time()
-
-	# Create log-file of used arguments
-	# full = vars(parser.parse_args())
-	# deaf = vars(parser.parse_args([]))
-	# mand = ["seed", "batches"]
-	# with open(f"{args.out}.K{args.K}.s{args.seed}.log", "w") as log:
-	# 	log.write(f"fastmixture v{VERSION}\n")
-	# 	log.write(f"Time: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}\n")
-	# 	log.write(f"Directory: {os.getcwd()}\n")
-	# 	log.write("Options:\n")
-	# 	for key in full:
-	# 		if full[key] != deaf[key]:
-	# 			if type(full[key]) is bool:
-	# 				log.write(f"\t--{key}\n")
-	# 			else:
-	# 				log.write(f"\t--{key} {full[key]}\n")
-	# 		elif key in mand:
-	# 			log.write(f"\t--{key} {full[key]}\n")
-	# del full, deaf, mand
 
 	# (the command line version sets the number of threads of the numerical
 	# libraries here, through environment variables; this is done by
@@ -343,30 +315,6 @@ def _fastmixture_run(args):
 			return Q, res_crv
 		else:
 			return Q
-
-
-	# the output files of the command line version, kept for reference
-	# ### Save estimates and write output to log-file
-	# np.savetxt(f"{args.out}.K{args.K}.s{args.seed}.Q", Q, fmt="%.6f")
-	# print(f"Saved Q matrix as {args.out}.K{args.K}.s{args.seed}.Q")
-	# if not args.no_freqs and (args.projection is None): # Save frequencies
-	# 	P_ord = np.zeros_like(P)
-	# 	shared.reorderP(P, P_ord, s_ord)
-	# 	np.savetxt(f"{args.out}.K{args.K}.s{args.seed}.P", P_ord, fmt="%.6f")
-	# 	print(f"Saved P matrix as {args.out}.K{args.K}.s{args.seed}.P")
-	# 
-	# # Write to log-file
-	# with open(f"{args.out}.K{args.K}.s{args.seed}.log", "a") as log:
-	# 	log.write(f"\nFinal log-likelihood: {res["like"]:.1f}\n")
-	# 	if res["conv"]:
-	# 		log.write(f"Converged in {res["iter"]+1} iterations.\n")
-	# 	else:
-	# 		log.write(f"EM algorithm did not converge in {args.iter} iterations!\n")
-	# 	log.write(f"Total elapsed time: {t_min}m{t_sec}s\n")
-	# 	log.write(f"Saved Q matrix as {args.out}.K{args.K}.s{args.seed}.Q\n")
-	# 	if not args.no_freqs and (args.projection is None):
-	# 		log.write(f"Saved P matrix as {args.out}.K{args.K}.s{args.seed}.P\n")
-
 
 
 ##### Main exception #####
