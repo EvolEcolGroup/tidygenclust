@@ -9,7 +9,7 @@ paragraph, status and next steps are copied into the issue
 
 tidygenclust: `gt_radmix()`, the native implementation of ADMIXTURE's method (port, speed-ups, consolidation), and its extension to genotype likelihoods. Earlier log of the likelihoods: dramanica/claude_jobs#12.
 
-**Status (2026-12-02).** 0.2.0 is on `main`, ready for Andrea to submit to CRAN (all checks passing, #45-#55). `dev` (0.2.0.9000) now starts `gt_radmix()` at random by default, with SVD starts `init = "svd"` and `"svd_block"` (#56); branch `svd_shrinkage` corrects the SVD start for missing data but did not change the maximum reached on the AADR, so whether to open a PR is Andrea's call. Handover: `dev_notes/handover.md`.
+**Status (2026-12-02).** 0.2.0 is on `main`, ready for Andrea to submit to CRAN (all checks passing, #45-#55). `dev` (0.2.0.9000) now starts `gt_radmix()` at random by default, with SVD starts `init = "svd"` and `"svd_block"` (#56); PR #57 adds `svd_scores`, which corrects the SVD start for missing data (higher starting likelihood, fewer iterations, the same maximum on the AADR). Handover: `dev_notes/handover.md`.
 
 PR #38 (`radmix_extensions`, squash-merged into `dev` as df747aa on 18 Nov, CI green) added a fused pass for supervised fits (fits 0.88-0.89 of the time, the same estimates), cross-validation and SVD starts for genotype likelihoods, and inlined likelihood helpers; with tidypopgl's faster source (its branch `radmix_source_speed`), fits of likelihoods take 0.80-0.83 of the time. `dev` is now 0.1.5.9006, which tidypopgl's `gl_workflow` requires since its PR #47.
 
@@ -41,7 +41,7 @@ The designs are in `admixture_implementation.md`, the timings in
 `radmix_performance.md` and `radmix_extensions_2026-11/`.
 
 **Next steps**
-- [ ] **P2** [decide] PR for branch `svd_shrinkage`? (a) `svd_scores` and `svd_weights`, (b) `svd_scores` only, (c) close it and keep the notes. Recommended: (b): +1.5M log-likelihood at the start and fewer iterations, but the same maximum on the AADR; `svd_weights` adds nothing (`admixture_implementation.md`).
+- [ ] **P2** [review] PR #57 (`svd_shrinkage`): `svd_scores` for the SVD start (Andrea chose it without `svd_weights`); merge when CI is green, then delete the branch.
 - [ ] **P2** [andrea] submit 0.2.0 to CRAN (`devtools::submit_cran()` from `main`; `cran-comments.md` ready), then, once CRAN accepts it, tag it and delete the branch `cran_submission` (`dev` is already 0.2.0.9000).
 - [ ] **P2** [desktop] run ASan/UBSan (and valgrind on small fits) on medium data with forced streaming, K up to 12 and 8 threads (details in the handover's desktop queue): after the submission.
 - [ ] **P3** [claude] move `gt_admixture()` into tidygenclust (`admixture_move.md`): tidypopgen first exports its autosome filter; a tidygenclust release with its own copy comes before tidypopgen deprecates its copy.

@@ -21,7 +21,7 @@ documents listed in `README.md`.
 |---|---|---|---|---|
 | `hgdp_plots` | Eirlys's HGDP plotting script (Jan 2025); `dev` has her later version (June 2025) | old `dev` | yes | no: kept until some runs are redone (Andrea, 28 Nov) |
 | `cran_submission` | `main` at the R-hub run (rhub_check needs a branch) | `main` | yes | delete after the submission |
-| `svd_shrinkage` | `svd_scores` and `svd_weights` of `gt_radmix()` (corrections of the SVD start for missing data), 0.2.0.9001, AADR comparison in `admixture_implementation.md` | `dev` (6604f48) | yes | no PR yet: Andrea to decide |
+| `svd_shrinkage` | `svd_scores` of `gt_radmix()` (corrects the SVD start for missing data), 0.2.0.9001, AADR comparison in `admixture_implementation.md`; `svd_weights` dropped (tag `archive/svd-weights`) | `dev` (6604f48) | yes | PR #57 open |
 | `windows` | Ondra's experimental Windows support through WSL2 (`R/wsl_backend.R`, `vignettes/windows.Rmd`, a CI workflow, tests; Oct 2026); its adamixture commits are in `dev` (#30) | `dev` (June) | yes | no PR |
 
 `main` and `dev` have the same tree (0.2.0; `main` has extra merge
@@ -41,16 +41,15 @@ Nov: see `progress.md`.
 
 ## Next tasks
 
-### 0. **P2** [decide] PR for `svd_shrinkage`?
+### 0. **P2** [review] PR #57 (`svd_shrinkage`): `svd_scores`
 
-- The corrections are correct and cheap, raise the start's
-  log-likelihood by 1.5 million units and save a few iterations, but did
-  not change the mode reached on the AADR; neither did 30 ALS solutions
-  nor element-wise weights (dropped, tag `archive/svd-als-elementwise`)
-  (`admixture_implementation.md`, "`svd_scores` and `svd_weights`").
-  Options: open the PR with both options (off by default); with
-  `svd_scores` only (`svd_weights` made no difference anywhere); or
-  close the branch. Since 2 Dec, `dev` is 0.2.0.9000 (#56).
+- Andrea chose (2 Dec) to keep `svd_scores` only (default `"simple"`)
+  and drop `svd_weights` (tag `archive/svd-weights`). The corrections
+  raise the start's log-likelihood by 1.5 million units and save a few
+  iterations, but did not change the mode reached on the AADR
+  (`admixture_implementation.md`, "`svd_scores`").
+- Done when: CI green and Andrea merges (squash; the version is already
+  bumped to 0.2.0.9001, NEWS item in place). Then delete the branch.
 
 ### 1. **P2** [andrea] submit 0.2.0 to CRAN
 

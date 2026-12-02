@@ -5,6 +5,15 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-02 (laptopX1): PR #57, `svd_scores` without `svd_weights`
+
+- Andrea chose `svd_scores` only; `svd_weights` removed from
+  `svd_shrinkage` (a9bcf92: `radmix_als_cpp()` back to `dev`'s code,
+  `count` and `weights` arguments gone), kept under the tag
+  `archive/svd-weights` (43a7b28). PR #57 into `dev`; SVD and
+  `gt_radmix` tests pass, no lints. `admixture_implementation.md` records
+  the decision.
+
 ## 2026-12-02 (laptopX1, manica01): `init = "svd_block"` (#56), `svd_scores` and `svd_weights`
 
 - **Done:** #56 merged into `dev` (`init = "svd_block"`: randomised SVD

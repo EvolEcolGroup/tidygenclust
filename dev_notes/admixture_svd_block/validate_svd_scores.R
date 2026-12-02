@@ -1,5 +1,6 @@
 # Compares the corrections of the SVD start of gt_radmix() for missing data
-# (svd_scores, svd_weights; branch svd_shrinkage) on the ADMIXTURE set of
+# (svd_scores, svd_weights; svd_weights was then dropped: run it with the
+# tidygenclust of the tag archive/svd-weights) on the ADMIXTURE set of
 # tidygenf's Southern Arc article: 5,242 AADR individuals (94%
 # pseudohaploid), 379,851 SNPs after tidypopgen's pseudohaploid LD pruning.
 #

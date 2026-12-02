@@ -848,8 +848,7 @@ without loci genotyped in both stops `"svd"`, not `"svd_block"`;
 reproducible, RNG state restored; the same fit as `"svd"` for likelihoods.
 
 Mean imputation pulls individuals with many missing genotypes towards
-the centre of the SVD; `svd_scores` and `svd_weights` (below, 2 Dec 2026)
-counter it.
+the centre of the SVD; `svd_scores` (below, 2 Dec 2026) counters it.
 
 First data point (2 Dec 2026, manica01, 8 P-cores): the ADMIXTURE set of
 tidygenf's Southern Arc article (5,242 AADR individuals, 94%
@@ -896,7 +895,7 @@ rather than a whole locus at a time. The scripts are
 `dev_notes/admixture_svd_block/` (`gen_gl.R` simulates, `bench_gl.R`
 times one version, `compare_gl.R` compares).
 
-### `svd_scores` and `svd_weights`: missing data in the SVD start (2 Dec 2026, branch `svd_shrinkage`)
+### `svd_scores` (and the dropped `svd_weights`): missing data in the SVD start (2 Dec 2026, branch `svd_shrinkage`)
 
 The problem. With mean imputation, the row of U of an individual with a
 fraction c of its loci with data is about c times its row with complete
@@ -947,8 +946,9 @@ randomised SVD start, off by default, and compare them on the AADR set.
   spans all the individuals; test).
 - `svd_scores = "plink"`: each row divided by the fraction of loci with
   data (PLINK 1.9's projection); one pass that only counts.
-- `svd_weights = TRUE`: the P step of the ALS weights each individual by
-  its number of loci with data (normalised to mean one): A = Q' V Q,
+- `svd_weights = TRUE` (dropped, see below): the P step of the ALS
+  weights each individual by its number of loci with data (normalised to
+  mean one): A = Q' V Q,
   b_j = Q' V Ua za_j. The unweighted P step keeps its own code (Armadillo
   computes Q Q' with a symmetric product, which rounds differently from
   the weighted one), so the defaults give the starts of earlier versions
@@ -1037,6 +1037,12 @@ the K + 5 leading components finds no EHG component, while random starts
 do. Random starts stay the default, and several are needed for such data;
 the SVD start is a fast, reproducible single fit, whose mode can be
 better (K = 8) or worse (K = 9) than random starts.
+
+Decided by Andrea (2 Dec 2026), from these results: keep `svd_scores`
+(default `"simple"`, as ADAMIXTURE) for the PR into `dev`, and drop
+`svd_weights`, which changed nothing that the scores do not. The branch
+with the weights is kept under the tag `archive/svd-weights` (43a7b28),
+which `validate_svd_scores.R` needs.
 
 Not done (possible later): the fused pass per power iteration (as
 ADAMIXTURE), which would cut the passes of the SVD from 9 to 6; weighting
