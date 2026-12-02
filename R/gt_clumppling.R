@@ -289,12 +289,10 @@ clumppling_local_seed <- function(seed, envir = parent.frame()) {
 subset_gt_clumppling <- function(x, k = NULL, indivs = NULL) {
   if (!is.null(indivs)) {
     indivs <- as.integer(indivs)
-    # check indivs is an integer vector of consecutive values from min to max
-    indivs_sorted <- sort(indivs)
-
-    if (!identical(indivs, indivs_sorted) ||
-      !all(diff(indivs) == 1)) { # nolint
-      stop( # nolint
+    # indivs must be consecutive values from min to max (a block of
+    # individuals); sort() drops NAs, so the first test also rejects them
+    if (!identical(indivs, sort(indivs)) || !all(diff(indivs) == 1)) {
+      stop(
         "indivs values must be strictly increasing and consecutive from min ",
         "to max. If your individuals are not consecutive, please reorder your ",
         "individuals using gt_admix_reorder_q() and re-run gt_clumppling."
@@ -305,6 +303,9 @@ subset_gt_clumppling <- function(x, k = NULL, indivs = NULL) {
       stop("indivs values must be between 1 and N (", x$N, ")")
     }
 
+    # keep the rows of these individuals in the Q matrix of every mode (with
+    # their row names, the original indices, used as ids by tidy_q()); the
+    # modes, their statistics and costs remain those of all the individuals
     x$N <- length(indivs)
     x$aligned_modes <- lapply(
       x$aligned_modes,
@@ -340,6 +341,8 @@ subset_gt_clumppling <- function(x, k = NULL, indivs = NULL) {
     x$K_range <- x$K_range[x$K_range %in% k]
     x$aligned_modes <- x$aligned_modes[keep_modes]
     x$mode_replicates <- x$mode_replicates[keep_modes]
+    # (gt_clumppling objects made by versions of tidygenclust before October
+    # 2026 have no mode_stats)
     if (!is.null(x$mode_stats)) {
       x$mode_stats <- x$mode_stats[mode_k(x$mode_stats$Mode) %in% k, ,
         drop = FALSE
