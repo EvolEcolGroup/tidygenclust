@@ -186,7 +186,7 @@ gt_clumppling <- function(
     stop("'x' must contain more than one Q matrix")
   }
   # validate and rescale the Q matrices, drop those with K = 1, and name them
-  # as clumppling does (e.g. "3_K2R1"), grouped by K
+  # as clumppling does (e.g. "5_K3R1"), grouped by K
   q_data <- clumppling_prepare_q_list(x$Q)
 
   # the seed is set only now (and the RNG state restored when this function
@@ -208,7 +208,7 @@ gt_clumppling <- function(
   clump_res$cost_acrossK <- clump_run$cost_acrossK
 
   # for each mode, get the replicates (the replicate id is the number after R
-  # in the name of the replicate, e.g. 3_K2R1)
+  # in the name of the replicate, e.g. 5_K3R1)
   mode_alignment <- clump_run$mode_alignment
   replicate_id <- as.integer(sub(".*R(\\d+)$", "\\1", mode_alignment$Replicate))
   clump_res$mode_replicates <- split(

@@ -16,7 +16,8 @@ clumppling_cd_methods <- c(
 #'
 #' As `detect_communities()` in clumppling: one or two replicates, and
 #' matrices where all costs are below `min_threshold` (or all above
-#' `max_threshold`), are handled directly; otherwise community detection is
+#' `max_threshold`, or all equal), are handled directly; otherwise community
+#' detection is
 #' run on the adjacency matrix derived from the costs. Communities are
 #' labelled by decreasing size (ties broken by order of first appearance).
 #' @param cost_mat a symmetric matrix of alignment costs
@@ -163,7 +164,8 @@ clumppling_test_comm_struc <- function(w) {
 #'
 #' As `cd_default()` in clumppling. 'louvain' is a C++ port of the
 #' python-louvain implementation used by clumppling (via cdlib), and
-#' 'markov_clustering' a port of cdlib's implementation of MCL. 'custom'
+#' 'markov_clustering' a port of the markov_clustering package, which cdlib
+#' calls (see `clumppling_mcl()`). 'custom'
 #' reproduces the example shipped with clumppling (MCL with a pruning
 #' threshold of 0.2). 'leiden', 'infomap', 'label_propagation' and 'walktrap'
 #' use the 'igraph' package, with the same choice of weighted or unweighted
