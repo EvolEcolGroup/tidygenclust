@@ -34,7 +34,7 @@ implemented, and ends with the origins of the code.
 | `src/radmix_quasi_newton.cpp` | The quasi-Newton step |
 | `src/radmix_projections.cpp` | Projections onto the simplex (Q) and the box (P) |
 | `src/radmix_als.cpp` | Alternating least squares on the factors of the SVD (`init = "svd"`) |
-| `src/radmix_gl_svd.cpp` | For the SVD start of genotype likelihoods: the emMAF allele frequencies and the products of the posterior dosages with blocks of vectors |
+| `src/radmix_block_svd.cpp` | The randomised SVD of `init = "svd_block"`, and of `init = "svd"` for genotype likelihoods: the allele frequencies (observed alleles, or emMAF) and the products of the standardised dosages with blocks of vectors, by passes over a view of either kind |
 | `src/radmix_geno_access.h` | Read-only view of the genotypes in the backing file, with the cross-validation masks, or of a source of genotype likelihoods |
 | `inst/include/tidygenclust/radmix_gl_source.h` | The C interface of a source of genotype likelihoods, for the packages that store them (`src/radmix_gl_source.cpp` is an example, used by the tests) |
 | `src/radmix_exports.cpp` | The R interface of the building blocks (used by the tests, and by R for the log-likelihood, the deviance and the projections) |
@@ -781,14 +781,14 @@ E[g | D, f] = (w1 + 2 w2) / (w0 + w1 + w2)   (slice_gl()'s g with qp = f),
 ```
 
 with `f_j` the frequency of allele2 estimated by EM from the likelihoods
-(emMAF, Kim et al. 2011; `radmix_gl_freq_cpp()`, from 0.25, to a change
+(emMAF, Kim et al. 2011; `radmix_dosage_freq_cpp()`, from 0.25, to a change
 below 1e-6), as in the first step of PCAngsd. An individual without data
 gets the mean dosage (`X_ij = 0`), so no imputation is needed. X is never
-stored: `radmix_gl_svd_factors()` (`R/radmix_svd.R`) runs a randomised
+stored: `radmix_block_svd_factors()` (`R/radmix_svd.R`) runs a randomised
 SVD (Halko, Martinsson and Tropp 2011, algorithm 4.4: `rank + 10` vectors,
 `svd_power` power iterations, 3 by default; an argument of `gt_radmix()`
 since 18 Nov 2026, at Andrea's request) whose products with blocks of vectors
-(`radmix_gl_dosage_prod_cpp()`, `src/radmix_gl_svd.cpp`) are passes over
+(`radmix_dosage_prod_cpp()`, `src/radmix_block_svd.cpp`) are passes over
 the source: 8 passes, plus one for the frequencies. The factors are those
 of `radmix_svd_factors()`, and the ALS starts are unchanged. The test
 matrix is drawn after `set.seed(seed[1])`, so that starts are reproducible.
@@ -812,6 +812,46 @@ K = 5, where random starts take 137-246 iterations (15-29 s), the SVD
 start takes 27-125 (5-16 s) and reaches higher maxima, by 5,000 to 12,000
 units (`radmix_extensions_2026-11/svd_eval.R`, `svd_eval.csv`). As for
 genotypes, it pays for fits that are slow from random starts.
+
+### `init = "svd_block"` (2 Dec 2026, branch `svd_block`)
+
+The SVD of `init = "svd"` for genotypes (`tidypopgen::gt_pca()`) fails on
+ancient DNA: `method = "partial"` compares each pair of individuals over
+the loci genotyped in both, and stops when a pair has none (138 pairs of
+low-coverage individuals in the 5,242 of the AADR set of tidygenf's
+Southern Arc article); `method = "random"` (more than 20,000 individuals)
+needs complete or imputed genotypes. Decided by Andrea (2 Dec 2026):
+`init = "random"` stays the default, `"svd"` keeps `gt_pca()`, and a new
+`"svd_block"` gives the randomised SVD of the likelihoods for genotypes
+too, with missing genotypes imputed with the mean on the fly; which of the
+two SVDs gives better starts on such data needs exploring, so the user
+chooses.
+
+The plumbing is that of the likelihoods: `radmix_dosage_freq_cpp()` and
+`radmix_dosage_prod_cpp()` take a view of either kind, and only the
+standardised dosage of a slice of individuals at a locus differs
+(`slice_x()`): for genotypes, `d = 2 g / n_i` (g out of n_i trials, so a
+pseudohaploid stored 0/2 is a homozygote, as in `gt_pca()`), with f the
+frequency of the observed alleles (sum g / sum n_i, one allele per
+pseudohaploid), and 0 for a missing genotype; for likelihoods, the
+posterior dosage as before. The R driver, `radmix_block_svd_factors()`
+(formerly `radmix_gl_svd_factors()`), is shared unchanged; the likelihood
+path sums in the same order as before. Memory is linear in the numbers of
+individuals and loci (no relationship matrix), for any number of
+individuals. For likelihoods, `"svd"` and `"svd_block"` are the same.
+
+Tests: the products equal those of the mean-imputed standardised genotypes
+built in R, with missing genotypes and pseudohaploids, on 1 and 3 threads
+(identical); with complete genotypes, the factors are those of `gt_pca()`
+(to 1e-5) and the fit reaches the same maximum; a pair of individuals
+without loci genotyped in both stops `"svd"`, not `"svd_block"`;
+reproducible, RNG state restored; the same fit as `"svd"` for likelihoods.
+
+Open: mean imputation pulls individuals with many missing genotypes
+towards the centre of the SVD (as a projection without `lsqproject`);
+rescaling their rows of U by their fraction of observed loci, or fitting
+them by least squares on their observed loci, might give better starts.
+To explore, with the comparison of the two SVDs on ancient DNA.
 
 ## Numerical safeguards
 
