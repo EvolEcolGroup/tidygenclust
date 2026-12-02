@@ -43,12 +43,14 @@ Nov: see `progress.md`.
 
 ### 0. **P2** [decide] PR for `svd_shrinkage`?
 
-- The corrections are correct and cheap, and raise the start's
-  log-likelihood, but did not change the mode reached on the AADR
+- The corrections are correct and cheap, raise the start's
+  log-likelihood by 1.5 million units and save a few iterations, but did
+  not change the mode reached on the AADR; neither did 30 ALS solutions
+  nor element-wise weights (dropped, tag `archive/svd-als-elementwise`)
   (`admixture_implementation.md`, "`svd_scores` and `svd_weights`").
-  Options: open the PR as is (off by default); or first try more ALS
-  starts or a likelihood-weighted P step, which may address why the SVD
-  start misses the EHG component. Since 2 Dec, `dev` is 0.2.0.9000 (#56).
+  Options: open the PR with both options (off by default); with
+  `svd_scores` only (`svd_weights` made no difference anywhere); or
+  close the branch. Since 2 Dec, `dev` is 0.2.0.9000 (#56).
 
 ### 1. **P2** [andrea] submit 0.2.0 to CRAN
 

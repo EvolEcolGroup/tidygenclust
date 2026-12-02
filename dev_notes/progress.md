@@ -22,6 +22,9 @@ likelihoods), and in `radmix_performance.md`.
 - **Decisions:** `init = "random"` stays the default, `"svd"` and
   `"svd_block"` offered (Andrea); the corrections are options, off by
   default (Andrea).
+- **Then:** 30 ALS solutions and element-wise weighted ALS (likelihood
+  weights) tried on the AADR: same basin, same mode; the weighted ALS
+  dropped (tag `archive/svd-als-elementwise`).
 - **Notes changed:** `admixture_implementation.md`, `admixture_svd_block/`,
   `README.md`, `handover.md`.
 

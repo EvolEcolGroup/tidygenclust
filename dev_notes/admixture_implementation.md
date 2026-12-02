@@ -1000,13 +1000,43 @@ share the SVD; `admixture_svd_block/validate_svd_scores.R`, results in
   these data a single SVD start does not reliably reach the best mode,
   whatever its correction; random starts stay the default, and several
   are needed.
-- Open: why the SVD and ALS favour the African split. The ALS fits the
-  frequencies by least squares (P step: every individual equal; the
-  weights by loci with data barely matter here), where the deep African
-  split explains much of the variance, while the likelihood rewards
-  components for the many West Eurasians. To try: more ALS starts
-  (`radmix_svd_start(n_starts)`, 3 now), or the ALS P step weighted
-  towards the likelihood (e.g. by 1 / pi (1 - pi)).
+- With the least squares scores, the iterations fall from 15 to 12
+  (K = 8) and from 16 to 11 (K = 9); with the weights as well, less
+  consistently (16 and 11).
+
+Then (2 Dec 2026, Andrea's go-ahead) two changes of the ALS, to see
+whether the mode comes from the start's least squares
+(`admixture_svd_block/explore_als.R`, results in
+`explore_als_2026-12-02_*.csv`; least squares scores, seed 42):
+
+- 30 ALS solutions instead of 3: all in the same basin (log-likelihoods
+  within 12,000 units at K = 8, 16,000 at K = 9, against 1.5 million
+  gained by the scores), all with EHG in the component of the Western
+  hunter-gatherers; at K = 9 every one already has the African split and
+  a nearly empty component (no population above 0.08); at K = 8 the split
+  comes during the fit. The fit from the best of 30 ends at the same mode
+  as that from the best of 3 (K = 8: -281,216,817; K = 9:
+  -280,926,139).
+- Element-wise weights 1 / pi (1 - pi) in both steps (the binomial
+  information of each genotype; each individual and locus then has its
+  own normal equations, about 1e11 operations per step: 16-19 s per
+  iteration on 8 cores, against 0.1 s), 5 iterations from each of the
+  first 3 unweighted solutions. Weights from the SVD's predicted
+  frequencies were worse on simulated data (log-likelihoods of the start
+  3,000-6,000 units lower) and dropped; weights from the current fit
+  (iteratively reweighted) lowered the start on the AADR by 130,000-
+  220,000 units, and gave 2 of 3 starts at K = 9 a component of their own
+  for EHG, but the best of them by log-likelihood fitted to the same mode
+  (K = 8: -281,216,817; K = 9: -280,926,150). Dropped; the code is kept
+  under the tag `archive/svd-als-elementwise` (456a52b), which
+  `explore_als.R` needs.
+
+So the mode is set by the SVD start as a whole, not by the shrinkage, the
+number of ALS solutions or their weighting: with these data, the ALS on
+the K + 5 leading components finds no EHG component, while random starts
+do. Random starts stay the default, and several are needed for such data;
+the SVD start is a fast, reproducible single fit, whose mode can be
+better (K = 8) or worse (K = 9) than random starts.
 
 Not done (possible later): the fused pass per power iteration (as
 ADAMIXTURE), which would cut the passes of the SVD from 9 to 6; weighting
