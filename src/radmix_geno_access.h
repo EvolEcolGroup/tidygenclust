@@ -82,17 +82,18 @@
 // Genotype likelihoods
 // --------------------
 // tidygenclust does not store genotype likelihoods: a package that does
-// gives them through a "source", a C function that fills the likelihoods of a block of individuals at one
-// locus, and the context that it reads (its own view of its storage). Its
-// method of gt_radmix_data() returns them in a list of kind "gl_source";
-// the interface is specified in
+// gives them through a "source", a C function that fills the likelihoods
+// of a block of individuals at one locus, and the context that it reads
+// (its own view of its storage). Its method of gt_radmix_data() returns
+// them in a list of kind "gl_source"; the interface is specified in
 // inst/include/tidygenclust/radmix_gl_source.h, and src/radmix_gl_source.cpp
 // holds an example (used by the tests). A view of such a source has two
 // copies of allele2 per individual (n_i = 2), and the kernels read it
 // through gl_slice(), which gets the likelihoods (1, e1, e2) of 0, 1 and 2
 // copies of allele2 for a block of individuals: they turn them into the
-// expected allele counts given the current estimates (slice_geno() in
-// radmix_kernels.cpp). get() and slice_bytes() are for genotypes only.
+// expected allele counts given the current estimates (slice_gl() in
+// radmix_kernels.cpp). get(), slice_bytes() and locus_bytes() are for
+// genotypes only.
 // Cross-validation masks work as for genotypes: the folds are drawn over
 // the same (i, j), and a hidden individual and locus is treated as one
 // without data (slice_gl() multiplies its indicator of data by
@@ -175,14 +176,19 @@ public:
   //   lut: 256 values, the decoded dosage of each byte (NaN for missing);
   //   n_trials, scale: one value per selected individual (see above);
   //   kind (optional): "code256";
-  //   cv (optional): the cross-validation mask (see above), as created by
-  //     radmix_set_cv(): integer mode (0 = none, 1 = train,
-  //     2 = held out), 1-based fold, n_folds and seed. Without it, the view
-  //     shows all the observed genotypes;
   // or, for genotype likelihoods, the list returned by a method of
   // gt_radmix_data() from another package, with elements kind
-  // ("gl_source"), version, fill, ctx, n_indiv and n_loci (see "Genotype
-  // likelihoods" above).
+  // ("gl_source"), version, fill, ctx, n_indiv and n_loci, and optionally
+  // prefetch and locus_bytes (see "Genotype likelihoods" above).
+  // Either list can also have the optional elements
+  //   cv: the cross-validation mask (see above), as created by
+  //     radmix_set_cv(): integer mode (0 = none, 1 = train,
+  //     2 = held out), 1-based fold, n_folds, seed and (optionally) mask.
+  //     Without it, the view shows all the observed genotypes;
+  //   gl_curvature: set by gt_radmix() (see below);
+  //   stream, chunk_q and chunk_bytes: set by radmix_stream_mode() (see
+  //     "Streaming larger-than-memory data" above);
+  //   stream_prefetch and stream_zigzag: for benchmarks (see below).
   // The view is built at the start of every C++ function called from R (as
   // tidypopgen does with its accessors), which costs a pass over the
   // indices, negligible compared with any kernel. It reads the backing file
@@ -288,6 +294,8 @@ public:
       if (!(cb >= 1)) Rcpp::stop("'chunk_bytes' must be positive.");
       _chunk_bytes = cb;
     }
+    // the cross-validation mask, checked above (without a bit mask: only
+    // build_cv_mask() makes one)
     _cv_bits = false;
     _mask_words = 0;
     _cv_mode = cv_mode;
@@ -402,6 +410,9 @@ public:
   inline bool stream() const { return _stream; }
   // whether the Q side runs in chunks for data in memory
   inline bool chunk_q() const { return _chunk_q; }
+  // (a source of genotype likelihoods without locus_bytes counts one byte
+  // per locus; more loci than the data have, n_loci + 1 at most, mean a
+  // single chunk, and keep the conversion to size_t in range)
   size_t chunk_loci() const {
     const double per_locus = _locus_bytes > 0 ? _locus_bytes : 1.0;
     const double n = std::floor(_chunk_bytes / per_locus);
@@ -433,6 +444,9 @@ public:
       return;
     }
 #if !defined(_WIN32)
+    // [run0, run1): the bytes of a run of loci that are adjacent columns of
+    // the backing file, extended while the next locus follows, and advised
+    // when it does not (or after the last locus)
     const size_t len = _locus_bytes;
     size_t run0 = _col_off[j0], run1 = run0 + len;
     for (size_t j = j0 + 1; j <= j1; j++) {
@@ -582,7 +596,7 @@ private:
   // (max_sectors_kb) per call (force_page_cache_ra()): 4 MB in the cloud
   // container, but 128 KB on the NVMe of the desktop (the kernel's default
   // read-ahead), where pieces of 2 MB read only 1/16 of each chunk. Each
-  // call starts the reading of its piece and returns at once
+  // call starts the reading of its piece and returns at once.
   void advise_willneed(size_t b0, size_t b1) const {
     static const size_t page = (size_t) sysconf(_SC_PAGESIZE);
     const size_t piece = (size_t) 128 << 10;
