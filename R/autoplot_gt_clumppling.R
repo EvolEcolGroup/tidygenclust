@@ -147,18 +147,20 @@ plot_mode_list <- function(object, labels, y_labels, group_x) {
   }, labels, y_labels, USE.NAMES = FALSE)
 }
 
-# a compact q plot to use as a panel
-# @param q_tidied a q values tidied with tidy
-# @param y_lab the y label if present
-# @param group_x the x values where groups switch, a black line will be
-#   plotted here
+# A compact structure plot of the Q matrix of a mode, used as a panel by
+# autoplot.gt_clumppling() and plot_modes()
+# @param q_tidied the Q matrix of a mode, tidied with tidy_q()
+# @param y_lab the label of the y axis ("" for none)
+# @param group_x the position of the last individual of each group, named
+#   after the groups (see autoplot.gt_clumppling()), or NULL: a vertical line
+#   is drawn after each group, and the groups are labelled on the x axis
 plot_q <- function(q_tidied, y_lab = "", group_x) {
   # a structure plot: one bar per individual (at x = its index), split into
   # its membership to each cluster. Bars have width 1, so that there is no
   # space between individuals, and the clusters are stacked in reverse order
   # (the first cluster at the bottom); the distruct theme and colours are the
-  # ones used by tidypopgen for gt_admix objects
-  # the bars are drawn at positions 1 to N: after
+  # ones used by tidypopgen for gt_admix objects.
+  # The bars are drawn at positions 1 to N: after
   # subset_gt_clumppling(indivs = ), the ids are the original indices of the
   # individuals (e.g. 301 to 399), whereas the boundaries of the groups
   # (group_x) and the annotations of plot_modes() count from the first
