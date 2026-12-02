@@ -1,24 +1,24 @@
 #' Tidy a `gt_clumppling` object
 #'
-#' A `tidy` method to extract information from a [`gt_clumppling`] object, and
-#' return it as a tibble. It can extract:
-#' - 'modes': all the modes detected by [gt_clumppling()]. The modes have label
-#' 'KxMy', where 'x' and 'y' represent the K value and the mode rank.
-#' - 'major_modes': modes of rank 1 for each K.
-#' - 'Q_modes', 'q_modes': a list of q matrices, one per mode, each tidied
-#' into a tibble
-#' - 'Q_major_modes', 'q_major_modes': the same output as 'Q_modes' but
-#' subsetted to only the
-#' major modes.
+#' Extract the modes of a [`gt_clumppling`] object, or their ancestry
+#' proportions, as tibbles.
 #'
-#' @param x the [`gt_clumppling`] object
-#' @param matrix a string defining the information to be extracted, one of:
-#'   "modes", "major_modes", "Q_modes" (or "q_modes"), "Q_major_modes" (or
-#'   "q_major_modes").
-#' @param ... Additional arguments. Not used. Needed to match generic signature
-#'   only.
-#' @returns a [tibble::tibble] of the information of interest (for "Q_modes"
-#'   and "Q_major_modes", a named list of tibbles, one per mode)
+#' Modes are labelled by their K and their rank within K (e.g. "K3M2" is the
+#' second mode with K = 3). Modes are ranked by decreasing number of
+#' replicates, so that mode 1 is the major mode of each K.
+#'
+#' @param x a [`gt_clumppling`] object
+#' @param matrix the information to extract, one of "modes" (the default, all
+#'   the modes), "major_modes" (the major mode of each K), "Q_modes" (or
+#'   "q_modes", the ancestry proportions of all the modes) and
+#'   "Q_major_modes" (or "q_major_modes", those of the major modes)
+#' @param ... not used (must be empty)
+#' @returns for "modes" and "major_modes", a [tibble::tibble] with the K
+#'   (`k`), the rank within K (`m`) and the label (`label`) of each mode. For
+#'   "Q_modes" and "Q_major_modes", a list of tibbles named after the modes,
+#'   each with one row per individual and cluster: the index of the
+#'   individual (`id`), the cluster (`q`, as text) and the ancestry proportion
+#'   (`percentage`, between 0 and 1).
 #' @examples
 #' # the runs of ADMIXTURE for K = 2 to 5 of the Cape Verde example of
 #' # clumppling, aligned into modes
@@ -36,7 +36,6 @@
 #' q_major[["K3M1"]]
 #' @rdname tidy_gt_clumppling
 #' @export
-
 tidy.gt_clumppling <- function(
   x,
   matrix = c(
