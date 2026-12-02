@@ -2,10 +2,11 @@
 //
 // gt_radmix() fits the model of NGSadmix (Skotte et al. 2013) to genotype
 // likelihoods, but tidygenclust does not store them: a package that does
-// gives them to the kernels of gt_radmix() through a "source", a C function that fills the likelihoods of a block of
-// individuals at one locus, and its context (the data that the function
-// reads). The package provides a method of the R generic gt_radmix_data()
-// for its class, which returns a list with the elements
+// gives them to the kernels of gt_radmix() through a "source", a C function
+// that fills the likelihoods of a block of individuals at one locus, and
+// its context (the data that the function reads). The package provides a
+// method of the R generic gt_radmix_data() for its class, which returns a
+// list with the elements
 //   kind = "gl_source";
 //   version = 1L (TIDYGENCLUST_GL_SOURCE_VERSION);
 //   fill: an external pointer to the function (made with
@@ -25,8 +26,8 @@
 // keeps the list, and hence them, for as long as it uses the source.
 //
 // This header has no dependency on R or on tidygenclust: such a package can
-// copy the typedef below (and the two constants), rather than LinkingTo
-// tidygenclust. tidygenclust checks the version and the tag at run time.
+// copy the constants and typedefs below, rather than LinkingTo
+// tidygenclust. tidygenclust checks the version and the tags at run time.
 //
 // The function. fill(ctx, i0, ni, j, e1, e2, obs) writes, for the
 // individuals i0, ..., i0 + ni - 1 (0-based, in the order of the rows of
@@ -55,7 +56,8 @@
 
 // the version of this interface, which the list must give as `version`
 #define TIDYGENCLUST_GL_SOURCE_VERSION 1
-// the name of the symbol that must tag the external pointer to the function
+// the names of the symbols that must tag the external pointers to the
+// function and to the prefetch function
 #define TIDYGENCLUST_GL_FILL_TAG "tidygenclust_gl_fill"
 #define TIDYGENCLUST_GL_PREFETCH_TAG "tidygenclust_gl_prefetch"
 
@@ -63,6 +65,7 @@
 extern "C" {
 #endif
 
+/* The function (element "fill" of the list), see "The function" above. */
 typedef void (*tidygenclust_gl_fill_fn)(const void* ctx, size_t i0,
                                         size_t ni, size_t j, double* e1,
                                         double* e2, double* obs);
