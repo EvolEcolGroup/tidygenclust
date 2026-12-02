@@ -321,10 +321,6 @@ private:
   std::thread _thread;
 };
 
-// The number of blocks of TILE_J loci (defined below) per chunk of a
-// streaming pass
-static size_t chunk_blocks(const GenoView& geno);
-
 // Fill in a symmetric K x K matrix (column-major) whose entries H[k2 + K k]
 // with k2 >= k (the lower triangle) have been computed, by copying each of
 // them into H[k + K k2] (the upper triangle).
