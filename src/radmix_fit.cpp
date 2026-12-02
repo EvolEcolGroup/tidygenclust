@@ -78,8 +78,9 @@ using namespace radmix;
 
 // Fit the model for one value of K.
 //
-// data: the genotypes, as prepared by radmix_prepare() (see
-//   radmix_geno_access.h), with an optional cross-validation mask.
+// data: the genotypes, as prepared by radmix_prepare(), or a source of
+//   genotype likelihoods (see radmix_geno_access.h), with an optional
+//   cross-validation mask.
 // k: the number of ancestral populations.
 // init_q, init_p: optional starting values in the user layout (individuals
 //   x K and loci x K), already validated in R; NULL to start at random.
@@ -122,6 +123,7 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
   // A training view of cross-validation precomputes which genotypes it
   // hides, once for all the passes of the fit (radmix_geno_access.h).
   geno.build_cv_mask(n_cores);
+  // the sizes of q (K x I) and p (K x J), and the log of the fit
   const size_t nq = K * I, np = K * J;
   FitLog log = {verbose, {}};
 
@@ -267,6 +269,7 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
   // the largest change of an estimate in the first sweep of each iteration
   std::vector<double> step_history;
 
+  // the secant pairs of the last n_qn iterations (radmix_quasi_newton.h)
   SecantPairs pairs(nq + np, n_qn);
   bool converged = false;
   int iter = 0;
