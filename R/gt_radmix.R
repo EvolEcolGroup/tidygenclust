@@ -620,8 +620,11 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
     gt_radmix_data(x)
   }
   # the method of another package must give the individuals and loci of x,
-  # which label the rows of Q and of P
-  n_loci_x <- nrow(tidypopgen::show_loci(x))
+  # which label the rows of Q and of P (the loci table of x, in the order of
+  # the loci of the data, is also used below to match init_p and to name
+  # the rows of P)
+  loci <- tidypopgen::show_loci(x)
+  n_loci_x <- nrow(loci)
   if (!isTRUE(data$n_indiv == nrow(x)) || !isTRUE(data$n_loci == n_loci_x)) {
     stop(
       "gt_radmix_data() gave data for ", format(data$n_indiv),
@@ -688,7 +691,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   # in a different order, or include other loci) is matched to the loci by
   # name: matching by position would silently give wrong results
   if (!is.null(init_p) && !is.null(rownames(init_p))) {
-    p_rows <- match(tidypopgen::show_loci(x)$name, rownames(init_p))
+    p_rows <- match(loci$name, rownames(init_p))
     if (anyNA(p_rows)) {
       stop(
         "the row names of 'init_p' do not include all the loci of 'x' ",
@@ -760,9 +763,6 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   # Run the fits, one per combination of k and run, filling in the elements
   # of the gt_admix object in the same order as gt_admixture() (by k, then by
   # run)
-  # show_loci() lists the loci in the same order as the columns prepared
-  # above (`data$cols`), so these names label the rows of P
-  loci_names <- tidypopgen::show_loci(x)$name
   adm_list <- list(
     k = integer(0), Q = list(), P = list(), log = list(),
     loglik = numeric(0), converged = logical(0)
@@ -805,7 +805,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       # frequency of the alternate allele in each ancestral population (of
       # allele2, for genotype likelihoods)
       p_mat <- fit$p
-      dimnames(p_mat) <- list(loci_names, paste0(".P", seq_len(this_k)))
+      dimnames(p_mat) <- list(loci$name, paste0(".P", seq_len(this_k)))
       adm_list$k[index] <- this_k
       # q_matrix() gives Q the class and column names (.Q1, .Q2, ...) that
       # tidypopgen's methods (autoplot(), tidy(), augment()) expect
