@@ -874,20 +874,12 @@ static double loglik_slice(size_t ni, Slice& s) {
 // with a call to the baseline version (laptop, HGDP, K = 5); the AVX2
 // clones of the whole log-likelihood pass that were measured slower before
 // (see RADMIX_MULTIVERSION) also called log() for every genotype of a slice
-// with a dosage or a tiny likelihood. Defining RADMIX_FUSED_LL_NOINLINE when
-// compiling calls the baseline version instead, for benchmarks. With
-// genotype likelihoods (GL), it calls loglik_gl_slice(), as loglik() does.
-#if defined(__GNUC__) && defined(RADMIX_FUSED_LL_NOINLINE)
-template <bool GL>
-__attribute__((noinline)) static double loglik_slice_q(size_t ni, Slice& s) {
-  return GL ? loglik_gl_slice(ni, s) : loglik_slice_impl(ni, s);
-}
-#else
+// with a dosage or a tiny likelihood. With genotype likelihoods (GL), it
+// calls loglik_gl_slice(), as loglik() does.
 template <bool GL>
 static RADMIX_INLINE double loglik_slice_q(size_t ni, Slice& s) {
   return GL ? loglik_gl_slice(ni, s) : loglik_slice_impl(ni, s);
 }
-#endif
 
 // Q side: the sums over loci [j0, j1) of each individual of the block
 // [i0, i1) (all the loci, unless the work is split into segments, see
