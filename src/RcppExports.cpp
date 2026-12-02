@@ -70,8 +70,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // radmix_als_cpp
-List radmix_als_cpp(NumericMatrix za, NumericMatrix ua, NumericVector w, NumericMatrix init_p, int max_iter, double tol, int n_cores, NumericVector v);
-RcppExport SEXP _tidygenclust_radmix_als_cpp(SEXP zaSEXP, SEXP uaSEXP, SEXP wSEXP, SEXP init_pSEXP, SEXP max_iterSEXP, SEXP tolSEXP, SEXP n_coresSEXP, SEXP vSEXP) {
+List radmix_als_cpp(NumericMatrix za, NumericMatrix ua, NumericVector w, NumericMatrix init_p, int max_iter, double tol, int n_cores, NumericVector v, int elementwise);
+RcppExport SEXP _tidygenclust_radmix_als_cpp(SEXP zaSEXP, SEXP uaSEXP, SEXP wSEXP, SEXP init_pSEXP, SEXP max_iterSEXP, SEXP tolSEXP, SEXP n_coresSEXP, SEXP vSEXP, SEXP elementwiseSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -83,7 +83,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
     Rcpp::traits::input_parameter< int >::type n_cores(n_coresSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type v(vSEXP);
-    rcpp_result_gen = Rcpp::wrap(radmix_als_cpp(za, ua, w, init_p, max_iter, tol, n_cores, v));
+    Rcpp::traits::input_parameter< int >::type elementwise(elementwiseSEXP);
+    rcpp_result_gen = Rcpp::wrap(radmix_als_cpp(za, ua, w, init_p, max_iter, tol, n_cores, v, elementwise));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -356,7 +357,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_tidygenclust_clumppling_align_ilp_diff1_cpp", (DL_FUNC) &_tidygenclust_clumppling_align_ilp_diff1_cpp, 2},
     {"_tidygenclust_clumppling_align_within_k_cpp", (DL_FUNC) &_tidygenclust_clumppling_align_within_k_cpp, 1},
     {"_tidygenclust_clumppling_louvain_cpp", (DL_FUNC) &_tidygenclust_clumppling_louvain_cpp, 2},
-    {"_tidygenclust_radmix_als_cpp", (DL_FUNC) &_tidygenclust_radmix_als_cpp, 8},
+    {"_tidygenclust_radmix_als_cpp", (DL_FUNC) &_tidygenclust_radmix_als_cpp, 9},
     {"_tidygenclust_radmix_dosage_freq_cpp", (DL_FUNC) &_tidygenclust_radmix_dosage_freq_cpp, 4},
     {"_tidygenclust_radmix_dosage_prod_cpp", (DL_FUNC) &_tidygenclust_radmix_dosage_prod_cpp, 5},
     {"_tidygenclust_radmix_svd_lsq_cpp", (DL_FUNC) &_tidygenclust_radmix_svd_lsq_cpp, 4},

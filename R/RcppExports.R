@@ -21,8 +21,8 @@ clumppling_louvain_cpp <- function(adj, resolution = 1.0) {
     .Call(`_tidygenclust_clumppling_louvain_cpp`, adj, resolution)
 }
 
-radmix_als_cpp <- function(za, ua, w, init_p, max_iter, tol, n_cores, v = as.numeric( c())) {
-    .Call(`_tidygenclust_radmix_als_cpp`, za, ua, w, init_p, max_iter, tol, n_cores, v)
+radmix_als_cpp <- function(za, ua, w, init_p, max_iter, tol, n_cores, v = as.numeric( c()), elementwise = 0L) {
+    .Call(`_tidygenclust_radmix_als_cpp`, za, ua, w, init_p, max_iter, tol, n_cores, v, elementwise)
 }
 
 radmix_dosage_freq_cpp <- function(data, n_cores, tol = 1e-6, max_iter = 100L) {

@@ -214,3 +214,64 @@ radmix_ref_als <- function(za, ua, w, init_p, max_iter = 1000, tol = 1e-4,
   # projected onto the feasible set of the fit, as radmix_als_cpp() does
   list(q = radmix_project_cpp(t(q), TRUE), p = t(p), n_iter = iter)
 }
+
+# The element-wise weighted ALS of radmix_als_cpp(elementwise = TRUE): each
+# individual (Q step) and locus (P step) solved on its own, weighting each
+# genotype by 1 / max(pi (1 - pi), 1e-3), pi = za_j' ua_i (clipped to
+# [1e-5, 1 - 1e-5] in the weights). Returns q (K x I), p (K x J) and n_iter.
+radmix_ref_als_elementwise <- function(za, ua, init_p, max_iter = 1000,
+                                       tol = 1e-4) {
+  clip <- function(a) pmin(pmax(a, 1e-5), 1 - 1e-5)
+  map_q <- function(q) {
+    q <- clip(q)
+    q / rowSums(q)
+  }
+  pi_all <- za %*% t(ua)
+  w_all <- 1 / pmax(clip(pi_all) * (1 - clip(pi_all)), 1e-3)
+  # the bounded weighted least squares of one row: the unconstrained
+  # solution if within the bounds, otherwise coordinate descent from x
+  solve_row <- function(y, pi, w, x) {
+    a <- crossprod(y, y * w)
+    b <- as.vector(crossprod(y, w * pi))
+    xd <- solve(a, b)
+    if (all(xd >= 0 & xd <= 1)) {
+      return(xd)
+    }
+    for (s in 1:20) {
+      change <- 0
+      for (k in seq_along(x)) {
+        new <- min(max(x[k] + (b[k] - sum(a[, k] * x)) / a[k, k], 0), 1)
+        change <- max(change, abs(new - x[k]))
+        x[k] <- new
+      }
+      if (change < 1e-7) break
+    }
+    x
+  }
+  q_step <- function(p, q) {
+    for (i in seq_len(nrow(q))) {
+      q[i, ] <- solve_row(p, pi_all[, i], w_all[, i], q[i, ])
+    }
+    map_q(q)
+  }
+  p_step <- function(q, p) {
+    for (j in seq_len(nrow(p))) {
+      p[j, ] <- solve_row(q, pi_all[j, ], w_all[j, ], p[j, ])
+    }
+    clip(p)
+  }
+  p <- clip(init_p)
+  k <- ncol(p)
+  q <- q_step(p, matrix(1 / k, nrow(ua), k))
+  q_prev <- q
+  for (iter in seq_len(max_iter)) {
+    q_use <- if (iter == 1) q else map_q(q + 0.8 * (q - q_prev))
+    p <- p_step(q_use, p)
+    q_new <- q_step(p, q)
+    done <- sqrt(mean((q_new - q)^2)) < tol
+    q_prev <- q
+    q <- q_new
+    if (done) break
+  }
+  list(q = radmix_project_cpp(t(q), TRUE), p = t(p), n_iter = iter)
+}

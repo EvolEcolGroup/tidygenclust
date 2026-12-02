@@ -73,6 +73,7 @@
 #include <RcppArmadillo.h>
 #include <algorithm>
 #include <cmath>
+#include <vector>
 #include "radmix_projections.h"
 
 using namespace Rcpp;
@@ -216,6 +217,123 @@ static void p_step(const arma::mat& qt, const arma::mat& za,
   pt.transform(als_clip);
 }
 
+// Element-wise weights (not in ADAMIXTURE; experimental): the rows of xt
+// (K x n_r), i.e. the individuals of Q or the loci of P, are solved one by
+// one, each minimising in [0, 1]^K
+//   sum_c w_rc (pi_rc - x_r' y_c)^2,
+// over the columns c of yt (K x n_c, P' for the Q step, Q' for the P
+// step), where pi_rc = fr_r' fc_c is the frequency predicted by the SVD
+// (frt: R x n_r and fct: R x n_c, the transposed factors) and
+// w_rc = 1 / max(pi (1 - pi), 1e-3), with pi clipped to [1e-5, 1 - 1e-5],
+// the inverse of the binomial variance of each genotype, as in the
+// likelihood (instead of the variance of the locus, 1 / f (1 - f), of the
+// Q step, and no weights in the P step). Each row has its own
+// A_r = sum_c w_rc y_c y_c', so every pass computes I J values of pi and
+// I J K (K + 1) / 2 products: about 1e11 operations on AADR-sized data,
+// against 1e9 for the unweighted steps. The rows are taken in blocks of
+// ELEM_BLOCK, so that each column of yt and fct is read once per block,
+// and each row is solved directly (Cholesky) when its solution lies within
+// the bounds, by coordinate descent from its current value otherwise.
+static const arma::uword ELEM_BLOCK = 16;
+
+// Solves A x = b (A: K x K symmetric, column-major) by Cholesky, into x;
+// false if A is not positive definite or nearly singular (a pivot below
+// 1e-10 times the largest diagonal element). work: K x K values.
+static bool chol_solve_full(const double* A, const double* b, double* x,
+                            arma::uword K, double* work) {
+  double* L = work;
+  double max_diag = 0.0;
+  for (arma::uword k = 0; k < K; k++) max_diag = std::max(max_diag, A[k + K * k]);
+  if (!(max_diag > 0)) return false;
+  for (arma::uword k = 0; k < K; k++) {
+    double d = A[k + K * k];
+    for (arma::uword m = 0; m < k; m++) d -= L[k + K * m] * L[k + K * m];
+    if (!(d > 1e-10 * max_diag)) return false;
+    d = std::sqrt(d);
+    L[k + K * k] = d;
+    for (arma::uword i = k + 1; i < K; i++) {
+      double v = A[i + K * k];
+      for (arma::uword m = 0; m < k; m++) v -= L[i + K * m] * L[k + K * m];
+      L[i + K * k] = v / d;
+    }
+  }
+  for (arma::uword i = 0; i < K; i++) {
+    double v = b[i];
+    for (arma::uword m = 0; m < i; m++) v -= L[i + K * m] * x[m];
+    x[i] = v / L[i + K * i];
+  }
+  for (arma::uword i = K; i-- > 0;) {
+    double v = x[i];
+    for (arma::uword m = i + 1; m < K; m++) v -= L[m + K * i] * x[m];
+    x[i] = v / L[i + K * i];
+  }
+  return true;
+}
+
+static void solve_rows_elementwise(const arma::mat& frt, const arma::mat& fct,
+                                   const arma::mat& yt, arma::mat& xt,
+                                   bool model_weights, int n_cores) {
+  const arma::uword K = xt.n_rows, R = frt.n_rows, n_r = xt.n_cols,
+    n_c = yt.n_cols;
+  const arma::uword n_blocks = (n_r + ELEM_BLOCK - 1) / ELEM_BLOCK;
+#pragma omp parallel num_threads(n_cores)
+{
+  std::vector<double> acc_a(ELEM_BLOCK * K * K), acc_b(ELEM_BLOCK * K),
+    work(K * K), xd(K);
+#pragma omp for schedule(dynamic, 1)
+  for (arma::uword blk = 0; blk < n_blocks; blk++) {
+    const arma::uword r0 = blk * ELEM_BLOCK,
+      nr = std::min(ELEM_BLOCK, n_r - r0);
+    std::fill(acc_a.begin(), acc_a.end(), 0.0);
+    std::fill(acc_b.begin(), acc_b.end(), 0.0);
+    for (arma::uword c = 0; c < n_c; c++) {
+      const double* fc = fct.colptr(c);
+      const double* y = yt.colptr(c);
+      for (arma::uword rr = 0; rr < nr; rr++) {
+        const double* fr = frt.colptr(r0 + rr);
+        double pi = 0.0;
+        for (arma::uword m = 0; m < R; m++) pi += fr[m] * fc[m];
+        // the weight from the frequency of the current fit, x_r' y_c
+        // (iteratively reweighted), or from that of the SVD
+        double pw = pi;
+        if (model_weights) {
+          const double* xr = xt.colptr(r0 + rr);
+          pw = 0.0;
+          for (arma::uword k = 0; k < K; k++) pw += xr[k] * y[k];
+        }
+        const double pc = als_clip(pw);
+        const double wt = 1.0 / std::max(pc * (1.0 - pc), 1e-3);
+        const double wp = wt * pi;
+        double* a = &acc_a[K * K * rr];
+        double* b = &acc_b[K * rr];
+        // (the upper triangle of A, column by column)
+        for (arma::uword l = 0; l < K; l++) {
+          b[l] += wp * y[l];
+          const double wy = wt * y[l];
+          double* al = a + K * l;
+          for (arma::uword k = 0; k <= l; k++) al[k] += wy * y[k];
+        }
+      }
+    }
+    for (arma::uword rr = 0; rr < nr; rr++) {
+      double* a = &acc_a[K * K * rr];
+      for (arma::uword l = 0; l < K; l++)
+        for (arma::uword k = 0; k < l; k++) a[l + K * k] = a[k + K * l];
+      const double* b = &acc_b[K * rr];
+      double* x = xt.colptr(r0 + rr);
+      bool inside = chol_solve_full(a, b, xd.data(), K, work.data());
+      for (arma::uword k = 0; inside && k < K; k++)
+        inside = xd[k] >= 0.0 && xd[k] <= 1.0;
+      if (inside) {
+        std::copy(xd.begin(), xd.end(), x);
+      } else {
+        box_cd(a, b, x, (int) K);
+      }
+    }
+  }
+}
+}
+
 }  // namespace radmix
 
 using namespace radmix;
@@ -226,6 +344,11 @@ using namespace radmix;
 // w: the weight of each locus in the Q step.
 // v: the weight of each individual in the P step, or an empty vector (the
 //   default) for none.
+// elementwise: 0 (the default) for none; 1 or 2 to weight each individual
+//   and locus by the inverse of the binomial variance of its frequency,
+//   in both steps (solve_rows_elementwise(); w and v are then not used):
+//   1 that predicted by the SVD, 2 that of the current fit (iteratively
+//   reweighted). Experimental.
 // init_p: the starting allele frequencies (loci x K, the user layout),
 //   clipped to [1e-5, 1 - 1e-5]; Q starts from its Q step, from 1 / K.
 // max_iter, tol: maximum number of iterations, and threshold on the root
@@ -239,7 +362,8 @@ using namespace radmix;
 List radmix_als_cpp(NumericMatrix za, NumericMatrix ua, NumericVector w,
                     NumericMatrix init_p, int max_iter, double tol,
                     int n_cores,
-                    NumericVector v = NumericVector::create()) {
+                    NumericVector v = NumericVector::create(),
+                    int elementwise = 0) {
   // the arguments are prepared in R (radmix_svd_start()); these checks only
   // guard against misuse from within the package
   const arma::uword J = za.nrow(), I = ua.nrow(), R = za.ncol(),
@@ -259,7 +383,30 @@ List radmix_als_cpp(NumericMatrix za, NumericMatrix ua, NumericVector w,
   pt.transform(als_clip);
   arma::mat qt(K, I);
   qt.fill(1.0 / K);
-  q_step(pt, Za, Ua, W, qt, n_cores);
+  // the factors transposed (R x J and R x I), for the element-wise steps
+  arma::mat zat, uat;
+  if (elementwise) {
+    zat = Za.t();
+    uat = Ua.t();
+  }
+  // the Q step and the P step, unweighted or element-wise
+  auto do_q_step = [&](arma::mat& q) {
+    if (elementwise) {
+      solve_rows_elementwise(uat, zat, pt, q, elementwise == 2, n_cores);
+      for (arma::uword i = 0; i < I; i++) map_q_col(q.colptr(i), K);
+    } else {
+      q_step(pt, Za, Ua, W, q, n_cores);
+    }
+  };
+  auto do_p_step = [&](const arma::mat& q) {
+    if (elementwise) {
+      solve_rows_elementwise(zat, uat, q, pt, elementwise == 2, n_cores);
+      pt.transform(als_clip);
+    } else {
+      p_step(q, Za, Ua, Vw, pt, n_cores);
+    }
+  };
+  do_q_step(qt);
   // the previous Q (for the extrapolation), the extrapolated Q used in the
   // P step, and the new Q
   arma::mat q_prev = qt, q_use(K, I), q_new(K, I);
@@ -272,10 +419,10 @@ List radmix_als_cpp(NumericMatrix za, NumericMatrix ua, NumericVector w,
       q_use = qt + ALS_MOMENTUM * (qt - q_prev);
       for (arma::uword i = 0; i < I; i++) map_q_col(q_use.colptr(i), K);
     }
-    p_step(q_use, Za, Ua, Vw, pt, n_cores);
+    do_p_step(q_use);
     // the Q step starts from the current Q (not the extrapolated one)
     q_new = qt;
-    q_step(pt, Za, Ua, W, q_new, n_cores);
+    do_q_step(q_new);
     const double rmse =
       std::sqrt(arma::accu(arma::square(q_new - qt)) / (double) (K * I));
     // q_prev <- qt, qt <- q_new (the old q_prev becomes a spare buffer)
