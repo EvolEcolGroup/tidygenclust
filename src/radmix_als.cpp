@@ -50,6 +50,12 @@
 // - the P step uses Q extrapolated along its last change (momentum 0.8);
 // - iterations stop when the root mean square change in Q falls below tol.
 //
+// Not in ADAMIXTURE: the P step can weight the individuals (v, e.g. by
+// their fraction of loci with data, gt_radmix(svd_weights = TRUE)), so that
+// those with few data, whose rows of the SVD are noisier (and, without a
+// correction, shrunk towards the mean), weigh less on the allele
+// frequencies.
+//
 // Layout and linear algebra
 // -------------------------
 // As in the kernels, q is K x I and p is K x J, column-major, so the K
@@ -184,16 +190,29 @@ static void q_step(const arma::mat& pt, const arma::mat& za,
 }
 
 // P step: for each locus j, the p_j in [0, 1]^K that minimises
-//   sum_i (pi_ji - sum_k p_jk q_ik)^2,
-// i.e. 0.5 p' A p - b_j' p with A = Q' Q and b_j = Q' Ua za_j, starting
-// from (and overwriting) pt; then clipped to [1e-5, 1 - 1e-5]. qt is Q'
-// (K x I), za and ua the factors (J x R and I x R), and pt is P' (K x J).
+//   sum_i v_i (pi_ji - sum_k p_jk q_ik)^2,
+// i.e. 0.5 p' A p - b_j' p with A = Q' V Q and b_j = Q' V Ua za_j
+// (V = diag(v)), starting from (and overwriting) pt; then clipped to
+// [1e-5, 1 - 1e-5]. qt is Q' (K x I), za and ua the factors (J x R and
+// I x R), v the weights of the individuals (empty for none, i.e. all 1, as
+// in ADAMIXTURE), and pt is P' (K x J).
 static void p_step(const arma::mat& qt, const arma::mat& za,
-                   const arma::mat& ua, arma::mat& pt, int n_cores) {
-  const arma::mat A = qt * qt.t();
-  // b_j for all the loci, K x J
-  const arma::mat bt = (qt * ua) * za.t();
-  solve_rows(A, bt, pt, n_cores);
+                   const arma::mat& ua, const arma::vec& v, arma::mat& pt,
+                   int n_cores) {
+  if (v.n_elem == 0) {
+    // (kept apart from the weighted case, whose products would round
+    // differently, so that unweighted starts are those of earlier versions)
+    const arma::mat A = qt * qt.t();
+    // b_j for all the loci, K x J
+    const arma::mat bt = (qt * ua) * za.t();
+    solve_rows(A, bt, pt, n_cores);
+  } else {
+    // Q' V, K x I
+    const arma::mat vqt = qt.each_row() % v.t();
+    const arma::mat A = vqt * qt.t();
+    const arma::mat bt = (vqt * ua) * za.t();
+    solve_rows(A, bt, pt, n_cores);
+  }
   pt.transform(als_clip);
 }
 
@@ -205,6 +224,8 @@ using namespace radmix;
 //
 // za: loci x R, ua: individuals x R, so that Pi ~ za ua' (see above).
 // w: the weight of each locus in the Q step.
+// v: the weight of each individual in the P step, or an empty vector (the
+//   default) for none.
 // init_p: the starting allele frequencies (loci x K, the user layout),
 //   clipped to [1e-5, 1 - 1e-5]; Q starts from its Q step, from 1 / K.
 // max_iter, tol: maximum number of iterations, and threshold on the root
@@ -217,19 +238,22 @@ using namespace radmix;
 // [[Rcpp::export]]
 List radmix_als_cpp(NumericMatrix za, NumericMatrix ua, NumericVector w,
                     NumericMatrix init_p, int max_iter, double tol,
-                    int n_cores) {
+                    int n_cores,
+                    NumericVector v = NumericVector::create()) {
   // the arguments are prepared in R (radmix_svd_start()); these checks only
   // guard against misuse from within the package
   const arma::uword J = za.nrow(), I = ua.nrow(), R = za.ncol(),
     K = init_p.ncol();
   if (ua.ncol() != (int) R || w.size() != (R_xlen_t) J ||
       init_p.nrow() != (int) J || K < 1 || I == 0 || J == 0 ||
-      max_iter < 1 || n_cores < 1)
+      max_iter < 1 || n_cores < 1 ||
+      (v.size() != 0 && v.size() != (R_xlen_t) I))
     stop("invalid arguments to radmix_als_cpp()");
   // views of the R matrices (no copies)
   const arma::mat Za(za.begin(), J, R, false, true);
   const arma::mat Ua(ua.begin(), I, R, false, true);
   const arma::vec W(w.begin(), J, false, true);
+  const arma::vec Vw(v.begin(), v.size(), false, true);
   // the estimates, in the layout of the kernels
   arma::mat pt = arma::mat(init_p.begin(), J, K, false, true).t();
   pt.transform(als_clip);
@@ -248,7 +272,7 @@ List radmix_als_cpp(NumericMatrix za, NumericMatrix ua, NumericVector w,
       q_use = qt + ALS_MOMENTUM * (qt - q_prev);
       for (arma::uword i = 0; i < I; i++) map_q_col(q_use.colptr(i), K);
     }
-    p_step(q_use, Za, Ua, pt, n_cores);
+    p_step(q_use, Za, Ua, Vw, pt, n_cores);
     // the Q step starts from the current Q (not the extrapolated one)
     q_new = qt;
     q_step(pt, Za, Ua, W, q_new, n_cores);
