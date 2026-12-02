@@ -34,7 +34,6 @@
 #include <RcppArmadillo.h>
 #include <algorithm>
 #include <cfloat>
-#include <cmath>
 #include <vector>
 #include "radmix_projections.h"
 #include "radmix_quasi_newton.h"
