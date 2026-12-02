@@ -9,6 +9,10 @@
   works for any number of individuals and any pattern of missing
   genotypes (e.g. low-coverage ancient DNA, where `init = "svd"` can
   fail); `init = "random"` remains the default
+- new `svd_scores` argument of
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md):
+  corrects the randomised SVD start for individuals with many missing
+  genotypes (`"least_squares"` or `"plink"`)
 
 ## tidygenclust 0.2.0
 

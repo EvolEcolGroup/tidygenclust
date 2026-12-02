@@ -35,6 +35,7 @@ gt_radmix(
   gl_curvature = c("complete", "observed"),
   init = c("random", "svd", "svd_block"),
   svd_power = 3,
+  svd_scores = c("simple", "least_squares", "plink"),
   init_q = NULL,
   init_p = NULL,
   fix_q = FALSE,
@@ -135,6 +136,16 @@ gt_radmix(
   Not used with `init = "svd"` for genotypes, whose truncated SVD is
   computed by
   [`tidypopgen::gt_pca()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_pca.html)
+
+- svd_scores:
+
+  how the scores of the individuals in the SVD start (their rows of U)
+  are corrected for missing data: `"simple"` (the default), not at all;
+  `"least_squares"`, refitted by least squares on the loci at which each
+  individual has data; or `"plink"`, divided by the fraction of loci at
+  which it has data. Only with `init = "svd_block"` (or, for genotype
+  likelihoods, `init = "svd"`; see "Starting values from the SVD" in the
+  details)
 
 - init_q:
 
@@ -462,10 +473,31 @@ the fit. Its random test matrix is drawn after setting the first value
 of `seed`, and its number of power iterations is `svd_power` (3 by
 default, enough for the leading components, those of the structure; each
 further iteration makes the trailing components more accurate at the
-cost of two more passes over the data). Imputing with the mean pulls the
-individuals with many missing genotypes towards the centre of the SVD;
-which method gives the better starts on such data has not been studied
-yet, so both are offered.
+cost of two more passes over the data). Which method gives the better
+starts on data with many missing genotypes has not been studied yet, so
+both are offered.
+
+Imputing with the mean pulls the individuals with many missing genotypes
+towards the centre of the SVD (by about their fraction of loci with
+data, as a simple projection of their genotypes), so that the ALS gives
+them ancestry proportions pulled towards the mean of the sample, and
+lets them pull the allele frequencies of the ancestral populations
+towards each other. With the SVD computed by passes over the data
+(`init = "svd_block"`, and both values of `init` for genotype
+likelihoods), `svd_scores` corrects the scores of the individuals (their
+rows of U) for this, at the cost of one more pass over the data, as
+[`tidypopgen::predict.gt_pca()`](https://evolecolgroup.github.io/tidypopgen/reference/predict_gt_pca.html)
+corrects projections: `"least_squares"` refits each individual by least
+squares on the loci at which it has data (as `lsqproject` in smartpca),
+and `"plink"` divides its scores by its fraction of loci with data (as
+PLINK 1.9 projects individuals). For genotype likelihoods, the loci with
+data are those with reads, so the corrections do not undo the shrinkage
+of the posterior dosages of individuals of low depth towards the mean.
+On ancient DNA from the AADR (mostly pseudohaploid, with many missing
+genotypes), `"least_squares"` gave starts of much higher likelihood,
+which converged in fewer iterations, but to the same maximum as the
+uncorrected start. By default (`"simple"`), the SVD is not corrected, as
+in ADAMIXTURE.
 
 With genotype likelihoods, the SVD is that of the posterior dosages (see
 "Genotype likelihoods"), computed as with `init = "svd_block"` (an
