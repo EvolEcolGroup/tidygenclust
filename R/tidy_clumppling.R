@@ -60,11 +60,13 @@ tidy.gt_clumppling <- function(
       label = all_modes
     )
   } else if (matrix == "major_modes") {
+    # the major mode of each K is its first (largest) mode
     tidy(x, matrix = "modes") %>% dplyr::filter(.data$m == 1)
   } else if (matrix == "Q_modes" || matrix == "q_modes") {
-    # TODO we need individual ids, either as row names or we add arbitrary ones
+    # one long tibble per mode (see tidy_q()), named after the mode
     lapply(x$aligned_modes, tidy_q)
   } else if (matrix == "Q_major_modes" || matrix == "q_major_modes") {
+    # the same, for the first mode (rank 1) of each K
     lapply(x$aligned_modes[tidy(x, matrix = "major_modes")$label], tidy_q)
   }
 }
@@ -79,9 +81,8 @@ tidy_q <- function(x) {
     tibble::as_tibble() %>%
     # rename V1, V2, ... to .Q1, .Q2, ...
     dplyr::rename_with(~ sub("^V", ".Q", .x)) %>%
-    # add the pops data for plotting here if needed
     dplyr::mutate(id = as.integer(rownames(x))) %>%
-    # TODO we could add here the optional group info
+    # one row per individual and cluster
     tidyr::pivot_longer(
       cols = dplyr::starts_with(".Q"),
       names_to = "q",
