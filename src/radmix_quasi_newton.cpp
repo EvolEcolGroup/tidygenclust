@@ -13,9 +13,10 @@
 // Woodbury identity, without ever forming M) gives the quasi-Newton point
 //   x_qn = x1 - V (U'(U - V))^-1 U'(x0 - x1).
 // Only an n_qn x n_qn system is solved (3 x 3 by default), so the step costs
-// two passes over the parameters, much less than one pass over the
-// genotypes. The point ignores the constraints, so it is projected back onto
-// the feasible set. Whether it is kept is decided by the fitting loop.
+// three passes over the parameters (the system, the point and its
+// projection), much less than one pass over the genotypes. The point
+// ignores the constraints, so it is projected back onto the feasible set.
+// Whether it is kept is decided by the fitting loop.
 //
 // Results do not depend on the number of threads: the long inner products
 // are split into chunks of fixed size, whose partial sums are added up in
