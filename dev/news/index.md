@@ -1,5 +1,15 @@
 # Changelog
 
+## tidygenclust (development version)
+
+- new `init = "svd_block"` in
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md):
+  a start from a randomised SVD computed by passes over the genotypes,
+  with missing genotypes imputed with the mean on the fly, so that it
+  works for any number of individuals and any pattern of missing
+  genotypes (e.g. low-coverage ancient DNA, where `init = "svd"` can
+  fail); `init = "random"` remains the default
+
 ## tidygenclust 0.2.0
 
 - [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)

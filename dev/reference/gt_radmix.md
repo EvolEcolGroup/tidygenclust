@@ -33,7 +33,7 @@ gt_radmix(
   n_em_iter = 5,
   n_qn = 3,
   gl_curvature = c("complete", "observed"),
-  init = c("random", "svd"),
+  init = c("random", "svd", "svd_block"),
   svd_power = 3,
   init_q = NULL,
   init_p = NULL,
@@ -98,7 +98,7 @@ gt_radmix(
 - n_em_iter:
 
   the number of EM iterations used to prime the estimates (defaults to
-  5, as in ADMIXTURE); not used with `init = "svd"`
+  5, as in ADMIXTURE); not used with the starts from an SVD
 
 - n_qn:
 
@@ -118,18 +118,23 @@ gt_radmix(
 
   how the starting values of each run are chosen: `"random"` (the
   default), random values followed by `n_em_iter` EM iterations, as in
-  ADMIXTURE; or `"svd"`, from a truncated SVD of the genotypes, which
-  needs fewer iterations but is not suited to exploring the modes of the
-  likelihood with several runs (see "Starting values from the SVD" in
-  the details). `"svd"` cannot be combined with `init_q` or `init_p`.
+  ADMIXTURE; `"svd"`, from a truncated SVD of the genotypes computed by
+  [`tidypopgen::gt_pca()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_pca.html);
+  or `"svd_block"`, from a randomised SVD computed by passes over the
+  genotypes, with missing genotypes imputed with the mean on the fly.
+  Starts from an SVD need fewer iterations but are not suited to
+  exploring the modes of the likelihood with several runs (see "Starting
+  values from the SVD" in the details); they cannot be combined with
+  `init_q` or `init_p`.
 
 - svd_power:
 
-  the number of power iterations of the randomised SVD of genotype
-  likelihoods used by `init = "svd"` (defaults to 3; see "Starting
-  values from the SVD" in the details). Not used with genotypes, whose
-  truncated SVD is computed by
-  [`tidypopgen::gt_pca_partialSVD()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_pca_partialSVD.html)
+  the number of power iterations of the randomised SVD of
+  `init = "svd_block"`, and of `init = "svd"` for genotype likelihoods
+  (defaults to 3; see "Starting values from the SVD" in the details).
+  Not used with `init = "svd"` for genotypes, whose truncated SVD is
+  computed by
+  [`tidypopgen::gt_pca()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_pca.html)
 
 - init_q:
 
@@ -272,8 +277,8 @@ run consists of:
 
 1.  a random initialisation followed by a few EM iterations
     (`n_em_iter`; the EM algorithm of FRAPPE, Tang et al. 2005), or,
-    with `init = "svd"`, a start from the SVD of the genotypes (see
-    below);
+    with `init = "svd"` or `"svd_block"`, a start from the SVD of the
+    genotypes (see below);
 
 2.  block-wise Newton updates (block relaxation): all of Q given P (one
     individual at a time, on the simplex), then all of P given the new Q
@@ -347,7 +352,8 @@ cost each), and the fits reached maxima at least as good; as it changes
 the path of each fit, the maxima found by a given run can differ. The
 quasi-Newton steps are accepted on the log-likelihood above.
 Cross-validation (`crossval`) is available (see "Cross-validation"), and
-so are starts from the SVD (`init = "svd"`): the SVD is then that of the
+so are starts from the SVD (`init = "svd"` or `"svd_block"`, which are
+the same for genotype likelihoods): the SVD is then that of the
 posterior dosages of the genotypes (their expected numbers of copies of
 `allele2`) under Hardy-Weinberg proportions with the allele frequencies
 estimated from the likelihoods (emMAF, Kim et al. 2011), as in the first
@@ -389,9 +395,9 @@ available, as in ADMIXTURE: the reference individuals stay fixed in the
 fit of each fold, and their genotypes belong to the folds and are
 predicted like the others (ADMIXTURE does not document this detail).
 `init_q` (whose rows for the reference individuals are ignored) and
-`init_p` can give starting values; `fix_q`, `fix_p` and `init = "svd"`
-cannot be combined with `supervised`. Supervised analyses are also
-available for genotype likelihoods.
+`init_p` can give starting values; `fix_q`, `fix_p` and the starts from
+an SVD cannot be combined with `supervised`. Supervised analyses are
+also available for genotype likelihoods.
 
 When the reference individuals are many, starting P from the allele
 frequencies of the reference populations, as fastmixture does in its
@@ -407,15 +413,17 @@ it made no difference.
 
 ### Starting values from the SVD
 
-With `init = "svd"`, each run starts from the principal components of
-the genotypes rather than from random values, as in ADAMIXTURE
-(Saurina-i-Ricos et al. 2026) and fastmixture (Santander et al. 2024):
+With `init = "svd"` or `init = "svd_block"`, each run starts from the
+principal components of the genotypes rather than from random values, as
+in ADAMIXTURE (Saurina-i-Ricos et al. 2026) and fastmixture (Santander
+et al. 2024):
 
-1.  a truncated SVD of the genotypes, computed by
-    [`tidypopgen::gt_pca()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_pca.html)
-    (centred and scaled as by default there) with `max(k) + 5`
-    components, is computed once and shared by all the runs (monomorphic
-    loci are left unscaled);
+1.  a truncated SVD of the genotypes (centred by twice the allele
+    frequency and scaled by sqrt(2 f (1 - f)), as by default in
+    [`tidypopgen::gt_pca()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_pca.html))
+    with `max(k) + 5` components is computed once and shared by all the
+    runs (monomorphic loci are left unscaled); the two values of `init`
+    compute it in different ways (below);
 
 2.  for each run, alternating least squares (ALS) find Q and P whose
     product approximates the allele frequencies predicted by the first
@@ -428,22 +436,42 @@ the genotypes rather than from random values, as in ADAMIXTURE
 3.  the best of 3 such solutions, by log-likelihood, starts the fit,
     without EM priming (`n_em_iter` is not used).
 
-Missing genotypes need no imputation: as in `gt_pca()` (and PLINK 1.9),
-each pair of individuals is compared over the loci genotyped in both,
-and pseudohaploids enter the SVD as homozygous diploids. With more than
-20,000 individuals, the SVD is a randomised SVD
-(`gt_pca(method = "random")`), which cannot use missing genotypes, so
-they must then be imputed first (e.g. with
+With `init = "svd"`, the SVD is computed by
+[`tidypopgen::gt_pca()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_pca.html).
+Missing genotypes need no imputation there: as in PLINK 1.9, each pair
+of individuals is compared over the loci genotyped in both, and
+pseudohaploids enter the SVD as homozygous diploids; but a pair of
+individuals without any locus genotyped in both (common with ancient DNA
+of low coverage) stops it. With more than 20,000 individuals, the SVD is
+a randomised SVD (`gt_pca(method = "random")`), which cannot use missing
+genotypes, so they must then be imputed first (e.g. with
 [`tidypopgen::gt_impute_simple()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_impute_simple.html)).
 Imputed genotypes, if any, are only used for the SVD, and the fit
-ignores them (unless `use_imputed = TRUE`). The SVD also needs more
-individuals and loci than `max(k) + 5`. With genotype likelihoods, the
-SVD is that of the posterior dosages (see "Genotype likelihoods"), and
-needs no imputation; its random test matrix is drawn after setting the
-first value of `seed`, and its number of power iterations is `svd_power`
-(3 by default, enough for the leading components, those of the
-structure; each further iteration makes the trailing components more
-accurate at the cost of two more passes over the likelihoods).
+ignores them (unless `use_imputed = TRUE`).
+
+With `init = "svd_block"`, the SVD is a randomised SVD (Halko,
+Martinsson and Tropp 2011) computed by passes over the genotypes, block
+by block, without storing them or computing a relationship matrix, so
+that it needs memory linear in the numbers of individuals and loci, for
+any number of individuals. A missing genotype is imputed with the mean
+(twice the allele frequency) on the fly, so that missing genotypes need
+no imputation, whatever their pattern; pseudohaploids enter it as
+homozygotes, and the allele frequencies count one allele for each of
+them. Imputed genotypes are used only with `use_imputed = TRUE`, as in
+the fit. Its random test matrix is drawn after setting the first value
+of `seed`, and its number of power iterations is `svd_power` (3 by
+default, enough for the leading components, those of the structure; each
+further iteration makes the trailing components more accurate at the
+cost of two more passes over the data). Imputing with the mean pulls the
+individuals with many missing genotypes towards the centre of the SVD;
+which method gives the better starts on such data has not been studied
+yet, so both are offered.
+
+With genotype likelihoods, the SVD is that of the posterior dosages (see
+"Genotype likelihoods"), computed as with `init = "svd_block"` (an
+individual without data at a locus gets the mean dosage), for both
+values of `init`. The SVD also needs more individuals and loci than
+`max(k) + 5`.
 
 Fits from the SVD need fewer iterations (often less than half as many as
 from random starts in our tests), and usually reach a good fit (though,
