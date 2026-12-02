@@ -1,3 +1,11 @@
+# tidygenclust (development version)
+
+* new `init = "svd_block"` in `gt_radmix()`: a start from a randomised SVD
+  computed by passes over the genotypes, with missing genotypes imputed with
+  the mean on the fly, so that it works for any number of individuals and
+  any pattern of missing genotypes (e.g. low-coverage ancient DNA, where
+  `init = "svd"` can fail); `init = "random"` remains the default
+
 # tidygenclust 0.2.0
 * `gt_radmix()` streams data larger than the memory: its passes read the
   backing file in chunks, with the next chunk read ahead and alternating
