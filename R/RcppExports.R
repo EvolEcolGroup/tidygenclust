@@ -33,6 +33,10 @@ radmix_dosage_prod_cpp <- function(data, f, b, transpose, n_cores) {
     .Call(`_tidygenclust_radmix_dosage_prod_cpp`, data, f, b, transpose, n_cores)
 }
 
+radmix_svd_lsq_cpp <- function(data, f, a, n_cores) {
+    .Call(`_tidygenclust_radmix_svd_lsq_cpp`, data, f, a, n_cores)
+}
+
 radmix_loglik_cpp <- function(data, q, p, n_cores) {
     .Call(`_tidygenclust_radmix_loglik_cpp`, data, q, p, n_cores)
 }

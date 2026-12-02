@@ -1,0 +1,7 @@
+"k","start","loglik","n_iter","minutes","ehg_own","africa_split","weakest"
+8,"best of 3",-281216862.489861,12,1.74,FALSE,TRUE,0.874
+8,"best of 30",-281216816.942915,12,1.81,FALSE,TRUE,0.876
+8,"best refined",-281216817.076542,16,2.35,FALSE,TRUE,0.877
+9,"best of 3",-280926153.520985,11,1.75,FALSE,TRUE,0.041
+9,"best of 30",-280926138.79686,14,2.27,FALSE,TRUE,0.041
+9,"best refined",-280926149.528283,17,2.66,FALSE,TRUE,0.041

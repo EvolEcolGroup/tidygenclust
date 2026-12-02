@@ -16,7 +16,9 @@ Notes for developers and Claude sessions. Start with `summary.md` and
 - `admixture_implementation.md`: the design, from first principles: the
   model, the algorithm, the kernels, cross-validation, supervised analyses
   and genotype likelihoods; the timing of `init = "svd_block"` against
-  `dev` on likelihoods (2 Dec 2026) is in `admixture_svd_block/`.
+  `dev` on likelihoods, and the comparison of `svd_scores` and the
+  dropped `svd_weights` on the AADR (2 Dec 2026), are in
+  `admixture_svd_block/`.
 - `radmix_performance.md`: what made it faster, what was tried and
   rejected, the leads left, and where the full records are archived
   (tags `archive/radmix-perf-verify`, `archive/newspeed`,

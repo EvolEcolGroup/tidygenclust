@@ -5,6 +5,38 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-02 (laptopX1): PR #57, `svd_scores` without `svd_weights`
+
+- Andrea chose `svd_scores` only; `svd_weights` removed from
+  `svd_shrinkage` (a9bcf92: `radmix_als_cpp()` back to `dev`'s code,
+  `count` and `weights` arguments gone), kept under the tag
+  `archive/svd-weights` (43a7b28). PR #57 into `dev`; SVD and
+  `gt_radmix` tests pass, no lints. `admixture_implementation.md` records
+  the decision.
+
+## 2026-12-02 (laptopX1, manica01): `init = "svd_block"` (#56), `svd_scores` and `svd_weights`
+
+- **Done:** #56 merged into `dev` (`init = "svd_block"`: randomised SVD
+  start for genotypes, missing genotypes imputed on the fly, sharing the
+  plumbing of the likelihoods); a 20% slowdown of X b on likelihoods found
+  by timing against `dev` and fixed (964f517). Then, on `svd_shrinkage`,
+  `svd_scores` (`"least_squares"`, `"plink"`) and `svd_weights` correct
+  the start for the shrinkage of individuals with many missing genotypes.
+- **Where:** 6604f48 (merge of #56); `svd_shrinkage` 42213da, 70ebd20
+  (0.2.0.9001), not yet a PR.
+- **Result:** likelihoods: the SVD 3% faster than `dev`, identical
+  results. AADR (5,242 x 379,851): least squares scores raise the start's
+  log-likelihood by 1.5 million units, but every SVD start reaches the
+  same mode; at K = 9 it is 155,000 units below random starts.
+- **Decisions:** `init = "random"` stays the default, `"svd"` and
+  `"svd_block"` offered (Andrea); the corrections are options, off by
+  default (Andrea).
+- **Then:** 30 ALS solutions and element-wise weighted ALS (likelihood
+  weights) tried on the AADR: same basin, same mode; the weighted ALS
+  dropped (tag `archive/svd-als-elementwise`).
+- **Notes changed:** `admixture_implementation.md`, `admixture_svd_block/`,
+  `README.md`, `handover.md`.
+
 ## 2026-11-28 (laptopX1): #54 merged, on `main` (#55)
 
 - **Done:** the reference index lists `tidypopgen::gt_admixture` under

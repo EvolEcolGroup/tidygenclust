@@ -410,3 +410,141 @@ test_that("invalid uses of init = 'svd_block' are caught", {
     fixed = TRUE
   )
 })
+
+test_that("least squares scores refit each individual on its loci", {
+  # individuals 1-10 with few genotypes (their Gram matrices are summed
+  # over the loci with data), the others with many (summed over the loci
+  # without), pseudohaploids, one individual with fewer loci than
+  # components, and one without any
+  sim <- radmix_simulate_admixed(n = 60, m = 300, k = 3, missing = 0.1,
+                                 seed = 12)
+  g <- sim$genotypes
+  set.seed(13)
+  g[1:10, ][matrix(stats::runif(10 * 300), 10) < 0.8] <- NA
+  g[11, -(1:3)] <- NA
+  g[12, ] <- NA
+  pseudo_gt <- radmix_pseudohaploid_gt(g, 21:30)
+  dat <- radmix_prepare(pseudo_gt)
+  fac <- radmix_block_svd_factors(dat, rank = 4)
+  g <- tidypopgen::show_genotypes(pseudo_gt)
+  fm <- matrix(fac$f, nrow(g), ncol(g), byrow = TRUE)
+  x <- (g - 2 * fm) / sqrt(2 * fm * (1 - fm))
+  scale <- sqrt(2 * fac$f * (1 - fac$f))
+  a <- fac$z / scale
+  ref <- t(vapply(seq_len(nrow(g)), function(i) {
+    obs <- !is.na(g[i, ])
+    if (sum(obs) <= 4) {
+      return(rep(NaN, 4))
+    }
+    qr.solve(a[obs, ], x[i, obs])
+  }, numeric(4)))
+  lsq <- radmix_svd_lsq_cpp(dat, fac$f, a, 1)
+  expect_identical(lsq$n_obs, as.numeric(rowSums(!is.na(g))))
+  expect_equal(lsq$u, ref)
+  expect_identical(radmix_svd_lsq_cpp(dat, fac$f, a, 3), lsq)
+  # counting only
+  expect_identical(
+    radmix_svd_lsq_cpp(dat, fac$f, a[, 0], 1)$n_obs, lsq$n_obs
+  )
+  # radmix_svd_scores(): the fitted rows replaced, the others kept;
+  # "plink" divides by the fraction of loci with data
+  fac_lsq <- radmix_svd_scores(dat, fac, scores = "least_squares")
+  expect_equal(fac_lsq$u[-(11:12), ], ref[-(11:12), ])
+  expect_identical(fac_lsq$u[11:12, ], fac$u[11:12, ])
+  expect_identical(fac_lsq$n_unfitted, 2L)
+  fac_plink <- radmix_svd_scores(dat, fac, scores = "plink")
+  frac <- lsq$n_obs / 300
+  expect_equal(fac_plink$u[-12, ], fac$u[-12, ] / frac[-12])
+  expect_identical(fac_plink$u[12, ], fac$u[12, ])
+  expect_identical(fac_plink$n_obs, lsq$n_obs)
+  # "simple" leaves the scores as they are
+  fac_simple <- radmix_svd_scores(dat, fac)
+  expect_identical(fac_simple$u, fac$u)
+  expect_null(fac_simple$n_obs)
+})
+
+test_that("least squares scores undo the shrinkage of missing genotypes", {
+  # with complete genotypes, the least squares scores are those of the SVD
+  # (exactly so when the randomised SVD spans all the individuals: 12
+  # individuals, 2 + 10 vectors)
+  g <- svd_sim$genotypes[1:12, ]
+  dat <- radmix_prepare(radmix_test_gt(g))
+  fac <- radmix_block_svd_factors(dat, rank = 2)
+  expect_equal(radmix_svd_scores(dat, fac, "least_squares")$u, fac$u)
+  # with 80% of the genotypes of individuals 1-20 missing, their scores on
+  # the two components of the structure shrink to about a fifth of their
+  # length with complete genotypes; least squares restore it (the lengths
+  # do not depend on a rotation of the components)
+  dat_full <- radmix_prepare(svd_gt)
+  g <- svd_sim$genotypes
+  set.seed(14)
+  g[1:20, ][matrix(stats::runif(20 * 300), 20) < 0.8] <- NA
+  dat_missing <- radmix_prepare(radmix_test_gt(g))
+  set.seed(15)
+  fac_full <- radmix_block_svd_factors(dat_full, rank = 2, n_power = 8)
+  fac_missing <- radmix_block_svd_factors(dat_missing, rank = 2,
+                                          n_power = 8)
+  len <- function(u) sqrt(rowSums(u[1:20, ]^2))
+  ratio_simple <- stats::median(len(fac_missing$u) / len(fac_full$u))
+  ratio_lsq <- stats::median(len(
+    radmix_svd_scores(dat_missing, fac_missing, "least_squares")$u
+  ) / len(fac_full$u))
+  expect_lt(ratio_simple, 0.5)
+  expect_gt(ratio_lsq, 0.7)
+  expect_lt(ratio_lsq, 1.4)
+})
+
+test_that("SVD starts with corrected scores", {
+  sim <- radmix_simulate_admixed(n = 60, m = 300, k = 3, missing = 0.1,
+                                 seed = 16)
+  g <- sim$genotypes
+  set.seed(17)
+  g[1:15, ][matrix(stats::runif(15 * 300), 15) < 0.8] <- NA
+  gt_missing <- radmix_test_gt(g)
+  for (scores in c("least_squares", "plink")) {
+    adm <- gt_radmix(gt_missing, k = 3, seed = 1, init = "svd_block",
+      svd_scores = scores
+    )
+    expect_true(adm$converged)
+    expect_match(adm$log[[1]][2], paste0("corrected .*\\(", scores, "\\)"))
+    # reproducible whatever the number of cores
+    expect_identical(
+      gt_radmix(gt_missing, k = 3, seed = 1, init = "svd_block",
+        svd_scores = scores, n_cores = 2
+      )$Q,
+      adm$Q
+    )
+  }
+  # the default leaves the start unchanged
+  expect_identical(
+    gt_radmix(gt_missing, k = 3, seed = 1, init = "svd_block",
+      svd_scores = "simple"
+    )$Q,
+    gt_radmix(gt_missing, k = 3, seed = 1, init = "svd_block")$Q
+  )
+  # genotype likelihoods, with either value of init
+  set.seed(3)
+  ll <- radmix_simulate_gl(svd_sim$genotypes, depth = 2)
+  test_gl <- svd_gt
+  class(test_gl) <- c("test_svd_scores_likelihoods", class(test_gl))
+  local_mocked_s3_method(
+    "gt_radmix_data", "test_svd_scores_likelihoods",
+    function(x, ...) radmix_test_gl(ll)
+  )
+  adm_gl <- gt_radmix(test_gl, k = 3, seed = 1, init = "svd",
+    svd_scores = "least_squares"
+  )
+  expect_true(adm_gl$converged)
+  # only for the SVD computed by passes over the data
+  for (init in c("random", "svd")) {
+    expect_error(
+      gt_radmix(svd_gt, k = 3, init = init, svd_scores = "least_squares"),
+      "'svd_scores' can only be used with",
+      fixed = TRUE
+    )
+  }
+  expect_error(
+    gt_radmix(svd_gt, k = 3, init = "svd_block", svd_scores = "lsq"),
+    "'arg' should be one of"
+  )
+})

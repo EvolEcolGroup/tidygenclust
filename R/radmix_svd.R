@@ -174,6 +174,75 @@ radmix_block_svd_factors <- function(data, rank, n_cores = 1,
   )
 }
 
+#' Scores of the individuals corrected for missing data, for
+#' gt_radmix(svd_scores)
+#'
+#' In the SVD of `radmix_block_svd_factors()`, an individual without data
+#' at a locus gets the mean dosage, so the row of U of an individual with a
+#' fraction c of its loci with data is shrunk towards 0 by about c, as in a
+#' simple projection (the allele frequencies that the SVD predicts for it
+#' are then about c times its own plus 1 - c times the mean, and the ALS
+#' of the start gives it ancestry proportions pulled towards the mean of
+#' the sample). Two corrections, as in [tidypopgen::predict.gt_pca()]:
+#'
+#' - `"least_squares"`: each row of U is refitted by least squares on the
+#'   loci at which the individual has data (`radmix_svd_lsq_cpp()`, one
+#'   pass over the data; the `lsqproject` of smartpca), on all the
+#'   components of the SVD. The rows of individuals with no more loci than
+#'   components (whose fit is not defined) are left as they are.
+#' - `"plink"`: each row of U is divided by the fraction of loci at which
+#'   the individual has data, as PLINK 1.9 projects individuals (one pass
+#'   over the data, which only counts).
+#'
+#' With `"simple"`, U is left as it is. With genotype likelihoods, the
+#' loci with data are those with reads: the corrections then remove the
+#' shrinkage due to loci without reads, not that of the posterior dosages
+#' of individuals of low depth towards the mean.
+#' @param data the data given to `radmix_block_svd_factors()`
+#' @param factors the output of `radmix_block_svd_factors()`
+#' @param scores `"simple"`, `"least_squares"` or `"plink"`
+#' @param n_cores the number of threads of the passes over the data
+#' @returns `factors`, with `u` corrected, and elements `scores` (as
+#'   given), `n_obs` (the number of loci at which each individual has data,
+#'   or `NULL` with `"simple"`, which does not count them) and `n_unfitted`
+#'   (the number of individuals whose rows were left as they are by
+#'   `"least_squares"`, 0 otherwise)
+#' @references Patterson N, Price AL, Reich D (2006) Population structure
+#'   and eigenanalysis. PLoS Genetics 2: e190.
+#' @keywords internal
+#' @noRd
+radmix_svd_scores <- function(data, factors, scores = "simple",
+                              n_cores = 1) {
+  factors$scores <- scores
+  factors$n_obs <- NULL
+  factors$n_unfitted <- 0
+  if (scores == "simple") {
+    return(factors)
+  }
+  # the loadings of the standardised dosages, X ~ U a' (z = a * scale; see
+  # radmix_block_svd_factors()); none for "plink", which only counts the
+  # loci with data
+  a <- matrix(0, data$n_loci, 0)
+  if (scores == "least_squares") {
+    scale <- sqrt(2 * factors$f * (1 - factors$f))
+    scale[scale == 0] <- 1
+    a <- factors$z / scale
+  }
+  res <- radmix_svd_lsq_cpp(data, factors$f, a, n_cores)
+  factors$n_obs <- res$n_obs
+  if (scores == "least_squares") {
+    fitted <- !is.nan(res$u[, 1])
+    factors$u[fitted, ] <- res$u[fitted, , drop = FALSE]
+    factors$n_unfitted <- sum(!fitted)
+  } else if (scores == "plink") {
+    frac <- res$n_obs / data$n_loci
+    has_data <- frac > 0
+    factors$u[has_data, ] <- factors$u[has_data, , drop = FALSE] /
+      frac[has_data]
+  }
+  factors
+}
+
 #' A start for gt_radmix(init = "svd")
 #'
 #' Fits `n_starts` ALS solutions (`radmix_als_cpp()`, src/radmix_als.cpp)
@@ -219,6 +288,17 @@ radmix_svd_start <- function(data, factors, k, n_starts = 3, n_cores = 1,
     "SVD start: best of ", n_starts, " ALS solutions, with ", rank,
     " components"
   ))
+  if (!is.null(factors$scores) && factors$scores != "simple") {
+    log <- add_log(log, paste0(
+      "SVD scores corrected for missing data (", factors$scores, ")",
+      if (factors$n_unfitted > 0) {
+        paste0(
+          "; ", factors$n_unfitted, " individuals with too few loci kept ",
+          "their uncorrected scores"
+        )
+      }
+    ))
+  }
   # the ALS with one BLAS thread: its products are tall and skinny, so BLAS
   # threads (OpenBLAS uses all the cores by default) gain nothing and compete
   # with the OpenMP threads of its bounded least squares (HGDP, 1043 x
