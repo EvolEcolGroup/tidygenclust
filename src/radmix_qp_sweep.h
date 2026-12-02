@@ -16,10 +16,11 @@
 // Newton step H^-1 grad; the constraints keep the column a valid set of
 // ancestry proportions (simplex) or allele frequencies (box).
 //
-// Called by newton_column() (radmix_kernels.cpp) for every column of q and
-// p, inside parallel regions: nothing here calls R, and all the state lives
-// in the caller's QPWork. (radmix_qp_solve_cpp(), in radmix_exports.cpp,
-// calls it from R for the tests.)
+// Called, through qp_solve_column_ridge(), by newton_column()
+// (radmix_kernels.cpp) for every column of q and p, inside parallel
+// regions: nothing here calls R, and all the state lives in the caller's
+// QPWork. (radmix_qp_solve_cpp(), in radmix_exports.cpp, calls both
+// functions from R for the tests.)
 
 #include <vector>
 
