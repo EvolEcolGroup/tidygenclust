@@ -303,18 +303,24 @@ clumppling_local_seed <- function(seed, envir = parent.frame()) {
 
 #' Subset a `gt_clumppling` object
 #'
-#' This function subsets `gt_clumppling` objects to a set of individuals or a
-#' set of values of K. This is intended to create plot insets, or to visualise a
-#' subset of individuals during data analysis. To understand the modes within a
-#' subset of individuals in your data, you should subset your `gt_admix` object
-#' and re-run `gt_clumppling`.
+#' Keep some values of K (with their modes), a block of individuals, or both,
+#' of a [`gt_clumppling`] object, e.g. to plot them as an inset.
 #'
-#' @param x a gt_clumppling object
-#' @param indivs a vector of individual indices to keep
-#' @param k a vector of values of K to subset to: consecutive values of
-#'   `K_range` (e.g. `c(17, 19)` if `K_range` is 17, 19 and 21), in increasing
-#'   order
-#' @returns a gt_clumppling object subsetted to the individuals specified
+#' Subsetting by individuals keeps the modes, their statistics and costs
+#' computed on all the individuals (and [`autoplot()`][autoplot.gt_clumppling()]
+#' warns about it): to find the modes of a subset of individuals, subset the
+#' `gt_admix` object and run [gt_clumppling()] again.
+#'
+#' @param x a [`gt_clumppling`] object
+#' @param k an optional vector of values of K to keep: values of `x$K_range`
+#'   that follow each other in it, in increasing order (e.g. `c(17, 19)` if
+#'   `K_range` is 17, 19 and 21). Defaults to `NULL` (all values of K).
+#' @param indivs an optional vector of the indices of the individuals to
+#'   keep: consecutive and increasing (a block of individuals, see
+#'   `tidypopgen::gt_admix_reorder_q()`). Defaults to `NULL` (all
+#'   individuals).
+#' @returns a `gt_clumppling` object with the modes of the values of K in `k`
+#'   and the individuals in `indivs`
 #' @examples
 #' # the runs of ADMIXTURE for K = 2 to 5 of the Cape Verde example of
 #' # clumppling, aligned into modes

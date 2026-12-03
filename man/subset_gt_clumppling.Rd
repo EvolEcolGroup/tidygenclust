@@ -7,23 +7,30 @@
 subset_gt_clumppling(x, k = NULL, indivs = NULL)
 }
 \arguments{
-\item{x}{a gt_clumppling object}
+\item{x}{a \code{\link{gt_clumppling}} object}
 
-\item{k}{a vector of values of K to subset to: consecutive values of
-\code{K_range} (e.g. \code{c(17, 19)} if \code{K_range} is 17, 19 and 21), in increasing
-order}
+\item{k}{an optional vector of values of K to keep: values of \code{x$K_range}
+that follow each other in it, in increasing order (e.g. \code{c(17, 19)} if
+\code{K_range} is 17, 19 and 21). Defaults to \code{NULL} (all values of K).}
 
-\item{indivs}{a vector of individual indices to keep}
+\item{indivs}{an optional vector of the indices of the individuals to
+keep: consecutive and increasing (a block of individuals, see
+\code{tidypopgen::gt_admix_reorder_q()}). Defaults to \code{NULL} (all
+individuals).}
 }
 \value{
-a gt_clumppling object subsetted to the individuals specified
+a \code{gt_clumppling} object with the modes of the values of K in \code{k}
+and the individuals in \code{indivs}
 }
 \description{
-This function subsets \code{gt_clumppling} objects to a set of individuals or a
-set of values of K. This is intended to create plot insets, or to visualise a
-subset of individuals during data analysis. To understand the modes within a
-subset of individuals in your data, you should subset your \code{gt_admix} object
-and re-run \code{gt_clumppling}.
+Keep some values of K (with their modes), a block of individuals, or both,
+of a \code{\link{gt_clumppling}} object, e.g. to plot them as an inset.
+}
+\details{
+Subsetting by individuals keeps the modes, their statistics and costs
+computed on all the individuals (and \code{\link[=autoplot.gt_clumppling]{autoplot()}}
+warns about it): to find the modes of a subset of individuals, subset the
+\code{gt_admix} object and run \code{\link[=gt_clumppling]{gt_clumppling()}} again.
 }
 \examples{
 # the runs of ADMIXTURE for K = 2 to 5 of the Cape Verde example of
