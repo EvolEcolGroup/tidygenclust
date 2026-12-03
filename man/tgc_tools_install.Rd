@@ -14,38 +14,35 @@ tgc_tools_install(
 )
 }
 \arguments{
-\item{tools}{a vector with the tools to install, any of "fastmixture",
-"admixture" and "adamixture". Defaults to all of them.}
+\item{tools}{a character vector with the tools to install, any of
+"fastmixture", "admixture" and "adamixture" (defaults to all three).}
 
-\item{reset}{a boolean used to reset the virtual environment. Only set to
-TRUE if you have a broken virtual environment that you want to reset.}
+\item{reset}{boolean; if \code{TRUE}, the conda environment is removed and
+created again, and the tools that it held are installed again. Only use
+it to repair a broken environment (defaults to \code{FALSE}).}
 
-\item{fastmixture_hash}{a string with the commit hash of the \code{fastmixture}
-version to install. Default is the latest tested version.}
+\item{fastmixture_hash}{a string with the hash of the commit of the github
+repository of \code{fastmixture} to install (defaults to the latest tested
+version).}
 
 \item{adamixture_version}{a string with the version of \code{ADAMIXTURE} to
-install from PyPI. Default is the latest tested version.}
+install from PyPI (defaults to the latest tested version).}
 
-\item{conda_yaml}{A vector of string with the path for the \code{yaml} files used
-for installation (one for \code{ctidygenclust} and, for osx only, one for
-admixture in x86 compatibility mode). The value of each
-string can either be "auto" (the default, select the latest available yaml
-that has been tested to work on a given operating system), NULL (let conda
-attempt to install the latest available packages from the internet), or a
-path to a specific conda yaml found in "inst/env_snapshots". For "auto" or
-NULL, it is also possible to provide a vector of length one, and the value
-will apply to all the conda environments (e.g. \code{conda_yaml="auto"} is
-equivalent to \code{conda_yaml = c("auto", "auto")} in osx); a single path is
-used for \code{ctidygenclust} (and "auto" for the environment of ADMIXTURE on
-osx). Tools that are not in \code{tools} are left out of the yaml files, as
-is \code{fastmixture}, which is always installed from github.}
+\item{conda_yaml}{the conda yaml file used to create the environment:
+"auto" (the default) for the latest snapshot tested on this operating
+system (in the \code{env_snapshots} folder of the package), \code{NULL} to let
+conda install the latest available packages, or the path of a yaml
+file. The tools that are not in \code{tools} are left out of the yaml file, as
+is \code{fastmixture}, which is always installed from github. On osx (not
+supported at the moment), a second value gives the yaml file of the
+separate environment of \code{ADMIXTURE}, \code{cadmixture86} (a single path is
+only used for \code{ctidygenclust}).}
 
-\item{ci_install}{a boolean indicating if the installation is being run on
-continuous integration (CI) services. Default is FALSE. If TRUE, the
-function will look for the conda yaml file in the \code{inst/env_snapshots}
-folder of
-the package source directory, rather than in the installed package
-directory. This is useful when testing the package on CI services.}
+\item{ci_install}{boolean; if \code{TRUE}, the snapshots used with
+\code{conda_yaml = "auto"} are taken from the \code{inst/env_snapshots} folder of
+the source of the package, in the working directory (e.g. on continuous
+integration), rather than from the installed package (defaults to
+\code{FALSE}).}
 }
 \value{
 NULL (invisibly)
@@ -77,18 +74,16 @@ not installed yet (alternatively, use \code{\link[=tgc_fastmixture_install]{tgc_
 existing environment).
 \code{\link[=tgc_tools_version]{tgc_tools_version()}} reports the tools that are installed.
 
-For each tool, default to the latest version of these
-packages that has been tested to work with \code{tidygenclust}. It is possible
-to provide a more recent github commit for a specific tool, but this might
-lead to incompatibilities and errors.
-
-The conda environment is created from a conda yaml file with the
+The conda environment is created from a yaml file with the
 versions of all the packages that have been tested on each operating
-system (see \code{conda_yaml}); \code{fastmixture} is then installed from its
-github repository, and \code{ADAMIXTURE} from PyPI, with \code{pip}, run in the
-environment with \code{reticulate::conda_run2()}. If the installation fails
-with the tested yaml, you can try \code{conda_yaml = NULL} to let conda
-install the latest available packages.
+system (see \code{conda_yaml}), including \code{ADMIXTURE} (from bioconda);
+\code{fastmixture} is then installed from its github repository, and
+\code{ADAMIXTURE} from PyPI, with \code{pip}. By default, each tool is installed in
+the latest version tested with \code{tidygenclust}; other versions can be
+chosen with \code{fastmixture_hash} and \code{adamixture_version}, but they might
+not work. If the installation fails with the tested yaml file, try
+\code{conda_yaml = NULL}, which lets conda install the latest available
+packages.
 }
 \examples{
 \dontrun{

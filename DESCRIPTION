@@ -90,7 +90,6 @@ LinkingTo:
     RcppArmadillo,
     rmio
 Suggests:
-    bigstatsr,
     data.table,
     igraph,
     knitr,

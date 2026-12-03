@@ -3,8 +3,8 @@
 ^LICENSE\.md$
 ^data-raw$
 ^\.github$
-.lintr
-codecov.yml
+^\.lintr$
+^codecov\.yml$
 ^\.positai$
 ^\.claude$
 ^dev_notes$
