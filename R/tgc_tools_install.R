@@ -90,7 +90,8 @@ tgc_tools_install <-
     # first one for ctidygenclust and, on osx, the second for cadmixture86
     conda_yaml <- tgc_resolve_conda_yaml(conda_yaml, ci_install)
 
-    # for osx, check that we have installed the right packages in brew
+    # for osx, check that we have installed the right packages in brew (to
+    # compile the python tools)
     if (is_mac && any(c("fastmixture", "adamixture") %in% tools)) {
       tgc_check_brew()
     }
@@ -415,14 +416,15 @@ tgc_tool_env <- function(tool) {
 }
 
 # check whether an optional tool is installed, by looking for its executable
-# in its conda environment (without starting python or conda)
+# in its conda environment (conda only lists its environments: python is not
+# started, and the environment is not activated)
 tgc_tool_installed <- function(tool) {
   bin_dir <- tgc_conda_bin(tgc_tool_env(tool))
   !is.null(bin_dir) && file.exists(file.path(bin_dir, tool))
 }
 
-# the directory with the executables of a conda environment, or NULL if conda
-# or the environment do not exist
+# the directory with the executables of a conda environment (that of its
+# python), or NULL if conda or the environment do not exist
 tgc_conda_bin <- function(envname) {
   envs <- tryCatch(reticulate::conda_list(), error = function(e) NULL)
   if (is.null(envs) || !envname %in% envs$name) {
@@ -474,7 +476,9 @@ tgc_check_os <- function() {
   }
 }
 
-# on osx, fastmixture needs a compiler for openmp installed with brew
+# on osx, fastmixture and ADAMIXTURE are compiled with the llvm of brew,
+# with its OpenMP library (see tgc_osx_openmp_setup()): check that both are
+# installed
 tgc_check_brew <- function() {
   brew_pkgs <- c("llvm", "libomp")
   if (!all(brew_installed(brew_pkgs))) {
