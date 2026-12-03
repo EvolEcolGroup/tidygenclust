@@ -17,6 +17,15 @@ test_that("Q matrices are validated and rescaled as in clumppling", {
   }
   expect_true(clumppling_validate_q(shift(1e-5)))
   expect_error(clumppling_validate_q(shift(1e-4)), "Rows 1 do not sum to 1")
+  # the error gives the tolerance applied (it used to give `tolerance` alone)
+  expect_error(
+    clumppling_validate_q(shift(1e-4)), "do not sum to 1 (+/-1.1e-05).",
+    fixed = TRUE
+  )
+  expect_error(
+    clumppling_validate_q(shift(0.1), tolerance = 1e-2), "(+/-0.01001).",
+    fixed = TRUE
+  )
   expect_true(clumppling_validate_q(shift(1e-3), tolerance = 1e-2))
   # rescaling adds 1e-9 to all entries
   q0 <- matrix(c(0, 1, 1, 0), 2)

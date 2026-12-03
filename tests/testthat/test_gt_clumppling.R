@@ -275,6 +275,12 @@ test_that("subsetting gt_clumppling", {
     subset_gt_clumppling(clump_res, indivs = c(5, 4, 3)),
     "indivs values must be strictly increasing and consecutive"
   )
+
+  # (an empty vector used to give an object without individuals)
+  expect_error(
+    subset_gt_clumppling(clump_res, indivs = integer(0)),
+    "indivs must not be empty"
+  )
 })
 
 test_that("subsetting gt_clumppling by k also subsets mode_stats", {
@@ -458,6 +464,14 @@ test_that("invalid groups give clear errors", {
   expect_error(
     autoplot(clump_res, type = "all_modes", group = capeverde$group[-1]),
     "'group' should be of the same length"
+  )
+  # after a subset of the individuals, the groups of the subset are needed
+  # (the error used to say "the original data")
+  sub_res <- subset_gt_clumppling(clump_res, indivs = 1:100)
+  expect_error(
+    autoplot(sub_res, group = capeverde$group),
+    "as the number of individuals of the object (object$N)",
+    fixed = TRUE
   )
 })
 

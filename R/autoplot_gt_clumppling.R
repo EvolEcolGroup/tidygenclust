@@ -74,10 +74,12 @@ autoplot.gt_clumppling <- function(
         "in consecutive blocks, one per group)"
       )
     }
+    # (object$N is the number of individuals of the object, which is that of
+    # the subset after subset_gt_clumppling(indivs = ))
     if (length(group) != object$N) {
       stop(
         "'group' should be of the same length ",
-        "as the original data (as found in object$N)"
+        "as the number of individuals of the object (object$N)"
       )
     }
     # the position of the last individual of each group, with the groups in

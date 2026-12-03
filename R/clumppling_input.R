@@ -74,12 +74,16 @@ clumppling_validate_q <- function(q, tolerance = 1e-6) {
     stop("Matrix contains values outside [0, 1].", call. = FALSE)
   }
   row_sums <- rowSums(q)
-  bad_rows <- which(!(abs(row_sums - 1) <= tolerance + 1e-5))
+  # the tolerance of numpy's allclose(), as in clumppling: `tolerance` plus
+  # the relative tolerance 1e-5 (times 1, the expected sum); the error
+  # gives this tolerance, the one applied, not `tolerance` alone
+  sum_tol <- tolerance + 1e-5
+  bad_rows <- which(!(abs(row_sums - 1) <= sum_tol))
   if (length(bad_rows) > 0) {
     stop(
       "Rows ", paste(utils::head(bad_rows, 10), collapse = ", "),
       if (length(bad_rows) > 10) ", ...",
-      " do not sum to 1 (+/-", tolerance, ").",
+      " do not sum to 1 (+/-", sum_tol, ").",
       call. = FALSE
     )
   }

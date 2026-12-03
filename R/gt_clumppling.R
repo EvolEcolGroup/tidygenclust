@@ -351,6 +351,11 @@ clumppling_local_seed <- function(seed, envir = parent.frame()) {
 subset_gt_clumppling <- function(x, k = NULL, indivs = NULL) {
   if (!is.null(indivs)) {
     indivs <- as.integer(indivs)
+    # (an empty vector would pass the checks below, with warnings from min()
+    # and max(), and give an object without individuals)
+    if (length(indivs) == 0) {
+      stop("indivs must not be empty")
+    }
     # indivs must be consecutive values from min to max (a block of
     # individuals); sort() drops NAs, so the first test also rejects them
     if (!identical(indivs, sort(indivs)) || !all(diff(indivs) == 1)) {

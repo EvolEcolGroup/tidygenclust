@@ -13,6 +13,12 @@
 * `gt_radmix()`: fix the checks of its options: `tidygenclust.radmix_stream`
   must be `TRUE`, `FALSE` or `NULL`, and `tidygenclust.radmix_chunk_mb = NA`
   gives a clear error
+* `gt_clumppling()`: fix the tolerance given in the error for Q matrices
+  whose rows do not sum to 1
+* `subset_gt_clumppling()`: fix an empty `indivs`, which gave an object
+  without individuals (now an error)
+* `autoplot()` of a `gt_clumppling` object: fix the error message for a
+  `group` of the wrong length after `subset_gt_clumppling()`
 
 # tidygenclust 0.2.0
 * `gt_radmix()` streams data larger than the memory: its passes read the
