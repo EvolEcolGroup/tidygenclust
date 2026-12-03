@@ -30,13 +30,13 @@ gt_fastmixture(
 )
 }
 \arguments{
-\item{x}{either a \code{\link[tidypopgen:gen_tibble]{tidypopgen::gen_tibble}}, or the name of the binary plink
-file (without the .bed extension)}
+\item{x}{either a \code{\link[tidypopgen:gen_tibble]{tidypopgen::gen_tibble}}, or the prefix of a set of
+PLINK files (the path of the .bed file without its extension)}
 
 \item{k}{the number of ancestral components (clusters), either a single value
-or a vector}
+or a vector, each greater than 1}
 
-\item{n_runs}{the number of repeats for each k value}
+\item{n_runs}{the number of repeats for each k value (1)}
 
 \item{threads}{the number of threads to use (1)}
 
@@ -47,61 +47,84 @@ the following ones}
 
 \item{iter}{the maximum number of iterations (1000)}
 
-\item{tole}{the tolerance in log-likelihood units between iterations (1e-9)}
+\item{tole}{the tolerance: the fit stops when the log-likelihood, divided
+by the number of observed genotypes, changes by less than \code{tole} between
+convergence checks (1e-9)}
 
-\item{batches}{the number of maximum mini-batches (32)}
+\item{batches}{the initial number of mini-batches (32)}
 
-\item{supervised}{the name of the file with the supervised labels (NULL)}
+\item{supervised}{the path of a file with the population of each
+individual for a supervised fit, one integer per line: 0 for an
+individual whose ancestry is estimated, or the ancestral component (1 to
+\code{k}) of an individual whose ancestry is fixed (NULL, an unsupervised
+fit)}
 
-\item{check}{the number of iterations to check for convergence (5)}
+\item{check}{the number of iterations between convergence checks (5)}
 
-\item{power}{number of power iterations in randomised SVD (11)}
+\item{power}{the number of power iterations of the randomised SVD (11)}
 
 \item{chunk}{the number of SNPs in chunk operations (8192)}
 
-\item{subsample}{Fraction of SNPs to subsample in SVD/ALS (0.7)}
+\item{subsample}{the fraction of SNPs subsampled for the SVD and the ALS
+(0.7)}
 
-\item{min_subsample}{Minimum number of SNPs to subsample in SVD/ALS (50000)}
+\item{min_subsample}{the minimum number of SNPs subsampled for the SVD and
+the ALS (50000)}
 
-\item{max_subsample}{Maximum number of SNPs to subsample in SVD/ALS (500000)}
+\item{max_subsample}{the maximum number of SNPs subsampled for the SVD and
+the ALS (500000)}
 
-\item{als_iter}{the maximum number of iterations in the ALS algorithm (1000)}
+\item{als_iter}{the maximum number of iterations of the alternating least
+squares (ALS) that turn the SVD into starting values (1000)}
 
-\item{als_tole}{the tolerance for the RMSE of P between iterations (1e-4)}
+\item{als_tole}{the tolerance of the ALS, on the root mean square change of
+P between iterations (1e-4)}
 
-\item{no_freqs}{do not save P-matrix (TRUE)}
+\item{no_freqs}{boolean; if \code{TRUE} (the default), the P matrices are not
+returned}
 
-\item{random_init}{random initialisation of parameters (FALSE). By
-default, as in the fastmixture program, the parameters are initialised
-from a randomised SVD of the genotypes (followed by alternating least
-squares), which needs all the loci to be polymorphic; random starting
-values can take much longer to converge}
+\item{random_init}{boolean; if \code{TRUE}, the fits start from random values
+(defaults to \code{FALSE}). By default, as in the fastmixture program, the
+parameters are initialised from a randomised SVD of the genotypes
+(followed by alternating least squares), which needs all the loci to be
+polymorphic; random starting values can take much longer to converge}
 
 \item{safety}{deprecated and ignored: fastmixture turns on its safety
 updates by itself when an update is unstable}
 
 \item{cv}{the number of cross-validation folds, greater than 1 (NULL, no
-cross-validation)}
+cross-validation); only for unsupervised fits}
 
-\item{cv_tole}{the tolerance for the cross-validation error
-in scaled log-likelihood units (1e-7)}
+\item{cv_tole}{the tolerance of the fits of the cross-validation, in the
+same units as \code{tole} (1e-7)}
 }
 \value{
-an object of class \code{gt_admix}. See \code{\link[tidypopgen:gt_admixture]{tidypopgen::gt_admixture()}} for
-details.
+an object of class \code{gt_admix} (see \code{\link[tidypopgen:gt_admixture]{tidypopgen::gt_admixture()}}):
+a list with the value of k of each run (\code{k}), their Q matrices (\code{Q}),
+cross-validation errors (\code{cv}, if \code{cv} is set) and P matrices (\code{P},
+unless \code{no_freqs}), the name of the algorithm (\code{algorithm}) and, for a
+\code{gen_tibble}, the ids of the individuals (\code{id}) and, if it is grouped,
+their group (\code{group}). The runs are in the order of \code{k}, and then of the
+seeds. As for \code{\link[=gt_radmix]{gt_radmix()}}, the P matrices give the frequency of the
+alternate allele of each locus (for PLINK files, of the first allele in
+the bim file).
 }
 \description{
-This function implements the fastmixture algorithm for population genetics
-clustering by calling the python module. If you use this function, make sure
-that you cite the relevant paper by Santander, Refoyo-Martínez, and Meisner
-(2024).
+This function runs fastmixture, a python package that estimates ancestry
+proportions with the model of ADMIXTURE, with accelerated EM updates on
+mini-batches of loci, starting from a randomised SVD of the genotypes. If
+you use this function, make sure that you cite the paper by Santander,
+Refoyo Martinez and Meisner (2024).
 }
 \details{
 This function returns a \code{gt_admix} object that can be plotted with
 \code{autoplot}, and tidied with \code{tidy} methods from the \code{tidypopgen} package.
 Cross-validation is not performed by default (\code{cv = NULL}); if you want to
 include cross-validation you can set \code{cv} to the number of folds, a value
-greater than 1 (ADMIXTURE performs 5-fold cv as default).
+greater than 1 (e.g. 5 for 5-fold cross-validation). fastmixture holds out
+whole individuals rather than genotypes, so its cross-validation errors
+can be compared between values of \code{k}, but not with those of
+\code{\link[=gt_radmix]{gt_radmix()}} or ADMIXTURE.
 
 \code{fastmixture} is an optional tool, which is not needed by the rest of
 \code{tidygenclust} (see \code{\link[=gt_radmix]{gt_radmix()}} for a native implementation of
@@ -133,7 +156,7 @@ if (!is.na(tgc_tools_version()$fastmixture)) {
 }
 }
 \references{
-C. G. Santander, A. Refoyo Martinez, J. Meisner (2024) Faster
-model-based estimation of ancestry proportions. bioRxiv 2024.07.08.602454;
-doi: https://doi.org/10.1101/2024.07.08.602454
+Santander CG, Refoyo Martinez A, Meisner J (2024) Faster
+model-based estimation of ancestry proportions. Peer Community Journal,
+4, e115. doi: https://doi.org/10.24072/pcjournal.503
 }
