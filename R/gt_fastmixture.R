@@ -145,6 +145,11 @@ gt_fastmixture <- function(
   )
   check_count(n_runs, "n_runs")
   check_count(threads, "threads")
+  # the flags must be TRUE or FALSE: NA would fail in if() below with an
+  # obscure error, or reach python
+  for (flag in c("no_freqs", "random_init")) {
+    check_flag(get(flag), flag)
+  }
   # one seed per run: the same seeds are reused for every value of k. A
   # single seed (e.g. the default) is used for the first run, and
   # incremented for the following ones

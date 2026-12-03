@@ -19,6 +19,8 @@
   without individuals (now an error)
 * `autoplot()` of a `gt_clumppling` object: fix the error message for a
   `group` of the wrong length after `subset_gt_clumppling()`
+* `gt_adamixture()` and `gt_fastmixture()`: fix the checks of their flags
+  (`no_freqs`, `verbose`, `random_init`), which must be `TRUE` or `FALSE`
 
 # tidygenclust 0.2.0
 * `gt_radmix()` streams data larger than the memory: its passes read the

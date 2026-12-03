@@ -101,6 +101,11 @@ gt_adamixture <- function(
   if (!is.numeric(tol) || length(tol) != 1 || !is.finite(tol) || tol <= 0) {
     stop("'tol' should be a single positive number")
   }
+  # the flags must be TRUE or FALSE: NA would fail in if() below with an
+  # obscure error, or reach python
+  for (flag in c("no_freqs", "verbose")) {
+    check_flag(get(flag), flag)
+  }
   if (!is.null(cv)) {
     check_count(cv, "cv", min = 2,
       message = "cv must be a single integer greater than 1"
