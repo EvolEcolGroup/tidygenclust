@@ -36,15 +36,15 @@
 #'   As in ADMIXTURE, each run starts from random values primed by
 #'   `n_em_iter` EM iterations (the EM algorithm of FRAPPE, Tang et al.
 #'   2005), unless it starts from the SVD (see below). Each iteration then
-#'   applies two rounds of block updates: a Newton step for the ancestry
-#'   proportions of each individual given P, then for the allele frequencies
-#'   of each locus given the new Q, each solved exactly as a small quadratic
-#'   program on its feasible set (Lange 2010). The changes made by the block
-#'   updates of the last `n_qn` iterations give a quasi-Newton step (Zhou,
-#'   Alexander and Lange 2011), which is kept only if it improves the
-#'   log-likelihood of the previous iteration (otherwise the iteration ends
-#'   with the plain block updates). All estimates are kept within
-#'   \[1e-5, 1 - 1e-5\], as in ADMIXTURE.
+#'   applies two rounds of block updates, each a Newton step for the
+#'   ancestry proportions of each individual given P, then for the allele
+#'   frequencies of each locus given the new Q, each step solved exactly as
+#'   a small quadratic program on its feasible set (Lange 2010). The changes
+#'   made by the block updates of the last `n_qn` iterations give a
+#'   quasi-Newton step (Zhou, Alexander and Lange 2011), which is kept only
+#'   if it improves the log-likelihood of the previous iteration (otherwise
+#'   the iteration ends with the plain block updates). All estimates are
+#'   kept within \[1e-5, 1 - 1e-5\], as in ADMIXTURE.
 #'
 #'   Iterations stop when the relative change in log-likelihood falls below
 #'   `rtol` (a decrease never counts as convergence) and, if `step_tol` is
@@ -139,9 +139,9 @@
 #'   as in ADAMIXTURE (Saurina-i-Ricos et al. 2026) and fastmixture
 #'   (Santander et al. 2024). A truncated SVD of the genotypes (centred by
 #'   twice the allele frequency f and scaled by sqrt(2 f (1 - f)), as by
-#'   default in [tidypopgen::gt_pca()]) with `max(k) + 5` components is
-#'   computed once and shared by all the runs, so the data need more than
-#'   `max(k) + 5` individuals and loci. For each run, bounded alternating
+#'   default in [tidypopgen::gt_pca()]) with `max(k) + 5` components (so
+#'   the data need more than `max(k) + 5` individuals and loci) is computed
+#'   once and shared by all the runs. For each run, bounded alternating
 #'   least squares (ALS) find Q and P whose product approximates the allele
 #'   frequencies predicted by the first `k + 5` components, from random
 #'   allele frequencies; the best of 3 such solutions, by log-likelihood,
@@ -251,11 +251,12 @@
 #'   ## Reproducibility and threads
 #'
 #'   The random starting values, the randomised SVD of `init = "svd_block"`
-#'   and the folds of cross-validation are drawn from R's random number
-#'   generator, so runs are reproducible with `seed` (or [set.seed()]). The
-#'   passes over the data run on `n_cores` threads, with the work divided in
-#'   a way that depends only on the dimensions of the data, so the results
-#'   are identical for any `n_cores`.
+#'   (and of both SVD starts for genotype likelihoods) and the folds of
+#'   cross-validation are drawn from R's random number generator, so runs
+#'   are reproducible with `seed` (or [set.seed()]). The passes over the
+#'   data run on `n_cores` threads, with the work divided in a way that
+#'   depends only on the dimensions of the data, so the results are
+#'   identical for any `n_cores`.
 #'
 #'   On x86-64 Linux, when the package is compiled with GCC 12 or later, the
 #'   main computations are also compiled for processors with the AVX2 and
@@ -360,9 +361,9 @@
 #' @param k an integer vector giving the number(s) of ancestral populations
 #' @param n_runs the number of runs for each value of `k` (defaults to 1)
 #' @param seed the seeds of the runs: a vector of length `n_runs` (the same
-#'   seeds are used for each `k`) or of length `n_runs * length(k)`. The
-#'   state of the global random number generator is restored on exit.
-#'   Defaults to `NULL`, to draw from the global generator
+#'   seeds are used for each `k`) or of length `n_runs * length(k)`; the
+#'   state of the global random number generator is then restored on exit.
+#'   Defaults to `NULL`, to draw from (and advance) the global generator
 #' @param max_iter the maximum number of iterations (defaults to 1000; 0
 #'   returns the starting values, after any EM priming)
 #' @param rtol the convergence threshold on the relative change in
