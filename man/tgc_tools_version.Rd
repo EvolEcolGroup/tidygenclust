@@ -2,18 +2,18 @@
 % Please edit documentation in R/tgc_tools_version.R
 \name{tgc_tools_version}
 \alias{tgc_tools_version}
-\title{Print version of the optional tools installed by \code{tidygenclust}}
+\title{Versions of the optional tools installed by \code{tidygenclust}}
 \usage{
 tgc_tools_version()
 }
 \value{
-A list with the version of the optional tools installed by
-\code{tidygenclust}
+A list with the elements \code{fastmixture}, \code{admixture} and
+\code{adamixture}: the version reported by each tool (a character string), or
+\code{NA} if the tool is not installed.
 }
 \description{
-This function returns the version of the optional tools
-installed by \code{\link[=tgc_tools_install]{tgc_tools_install()}}: \code{fastmixture}, \code{ADMIXTURE} and
-\code{ADAMIXTURE}. Tools that are not installed have version NA.
+Returns the version of each optional tool installed by
+\code{\link[=tgc_tools_install]{tgc_tools_install()}}: \code{fastmixture}, \code{ADMIXTURE} and \code{ADAMIXTURE}.
 }
 \examples{
 \donttest{
