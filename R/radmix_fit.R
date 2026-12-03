@@ -14,8 +14,11 @@
 #' feasible set and accepted only if it improves on the log-likelihood of
 #' x0; otherwise x2 is used.
 #'
-#' @param data the output of `radmix_prepare()` (possibly with a
-#'   cross-validation mask, see `radmix_set_cv()`)
+#' @param data the data of `gt_radmix()`: the list returned by
+#'   `gt_radmix_data()` (genotypes, or a source of genotype likelihoods),
+#'   with the elements that `gt_radmix()` adds (`radmix_stream_mode()`,
+#'   `gl_curvature`), and possibly a cross-validation mask (see
+#'   `radmix_set_cv()`)
 #' @param k the number of ancestral populations
 #' @param init_q optional matrix (individuals x K) of starting ancestry
 #'   proportions

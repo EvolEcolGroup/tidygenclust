@@ -128,8 +128,9 @@ radmix_svd_factors <- function(x, rank, n_cores = 1, max_grm = 20000) {
 #'   (Meisner and Albrechtsen 2018); an individual without data at a locus
 #'   gets the mean dosage, 2 f. For the likelihoods of hard calls without
 #'   missing genotypes, the dosages are the genotypes.
-#' @param data the output of `radmix_prepare()` (genotypes), or the list of
-#'   kind `"gl_source"` given by [gt_radmix_data()]
+#' @param data the data of `gt_radmix()`: the output of `radmix_prepare()`
+#'   (genotypes), or the list of kind `"gl_source"` given by
+#'   [gt_radmix_data()]
 #' @param rank the number of components
 #' @param n_cores the number of threads of the passes over the data
 #' @param n_power the number of power iterations
@@ -243,12 +244,12 @@ radmix_svd_scores <- function(data, factors, scores = "simple",
   factors
 }
 
-#' A start for gt_radmix(init = "svd")
+#' A start for gt_radmix(init = "svd") and gt_radmix(init = "svd_block")
 #'
 #' Fits `n_starts` ALS solutions (`radmix_als_cpp()`, src/radmix_als.cpp)
 #' to the factors of the SVD with K + 5 components, each from random allele
 #' frequencies drawn from R's random number generator, and returns the one
-#' with the highest log-likelihood (one pass over the genotypes each). R's
+#' with the highest log-likelihood (one pass over the data each). R's
 #' BLAS is set to one thread while the ALS runs, and restored afterwards.
 #'
 #' The inputs of the ALS (the factors scaled by 0.5 and augmented with the
@@ -256,9 +257,11 @@ radmix_svd_scores <- function(data, factors, scores = "simple",
 #' are prepared as in ALS() of ADAMIXTURE 1.8.9 (adamixture/model/als.py,
 #' Copyright (c) 2024, Ioannidis Lab, BSD 3-clause licence), from which the
 #' ALS itself is adapted (see src/radmix_als.cpp and inst/COPYRIGHTS).
-#' @param data the output of `radmix_prepare()`
-#' @param factors the output of `radmix_svd_factors()`, with at least K + 5
-#'   components
+#' @param data the data of `gt_radmix()` (genotypes or genotype
+#'   likelihoods, see `radmix_fit()`), for the log-likelihoods
+#' @param factors the output of `radmix_svd_factors()`, or of
+#'   `radmix_block_svd_factors()` and `radmix_svd_scores()`, with at least
+#'   K + 5 components
 #' @param k the number of ancestral populations
 #' @param n_starts the number of ALS solutions
 #' @param n_cores the number of cores (OpenMP threads)

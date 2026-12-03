@@ -4,10 +4,11 @@
 #' the observed genotypes are split into `n_folds` folds; for each fold, the
 #' model is refitted with the genotypes of that fold masked (treated as
 #' missing), and the refitted model is used to predict them. The prediction
-#' error is the binomial deviance of the masked genotypes, averaged over all
-#' masked genotypes of all folds.
+#' error is the binomial deviance of the masked genotypes (for genotype
+#' likelihoods, the deviance of their likelihoods), averaged over all masked
+#' genotypes of all folds.
 #'
-#' @param data the output of `radmix_prepare()`
+#' @param data the data of `gt_radmix()`, without a mask (see `radmix_fit()`)
 #' @param fit the fit to the full data, as returned by `radmix_fit()`,
 #'   used as the starting point of each fold
 #' @param k the number of ancestral populations

@@ -205,7 +205,8 @@ radmix_decode <- function(data, cv = NULL) {
 #' Which fold each genotype belongs to is computed in C++ from a hash of
 #' `seed` and the position of the genotype, so the same seed always gives the
 #' same folds.
-#' @param data the output of `radmix_prepare()`
+#' @param data the data of `gt_radmix()` (genotypes or genotype likelihoods,
+#'   see `radmix_fit()`)
 #' @param cv `NULL` (no mask) or a list with elements `mode` ("train" or
 #'   "held_out"), `fold` (1 to `n_folds`), `n_folds` and `seed` (a
 #'   non-negative integer, stored as a double), and optionally `mask`
