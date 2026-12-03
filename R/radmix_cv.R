@@ -4,10 +4,11 @@
 #' the observed genotypes are split into `n_folds` folds; for each fold, the
 #' model is refitted with the genotypes of that fold masked (treated as
 #' missing), and the refitted model is used to predict them. The prediction
-#' error is the binomial deviance of the masked genotypes, averaged over all
-#' masked genotypes of all folds.
+#' error is the binomial deviance of the masked genotypes (for genotype
+#' likelihoods, the deviance of their likelihoods), averaged over all masked
+#' genotypes of all folds.
 #'
-#' @param data the output of `radmix_prepare()`
+#' @param data the data of `gt_radmix()`, without a mask (see `radmix_fit()`)
 #' @param fit the fit to the full data, as returned by `radmix_fit()`,
 #'   used as the starting point of each fold
 #' @param k the number of ancestral populations
@@ -18,10 +19,9 @@
 #'   of a supervised analysis (or `NULL`), passed to `radmix_fit()`: they
 #'   stay fixed in the fit of each fold
 #' @param max_iter,rtol,n_qn,n_cores passed to `radmix_fit()`
-#' @returns a list with elements `cv` (the cross-validation error),
-#'   `fold_cv` (the error of each fold), `fold_n` (the number of genotypes in
-#'   each fold) and `log` (log lines, one per fold plus a summary line in the
-#'   format used by ADMIXTURE)
+#' @returns a list with elements `cv` (the cross-validation error) and
+#'   `log` (log lines, one per fold plus a summary line in the format used by
+#'   ADMIXTURE)
 #' @keywords internal
 #' @noRd
 radmix_cv <- function(data, fit, k, n_folds, cv_seed, sup_q = NULL,
@@ -79,10 +79,5 @@ radmix_cv <- function(data, fit, k, n_folds, cv_seed, sup_q = NULL,
     log_lines,
     paste0("CV error (K=", k, "): ", formatC(cv, format = "f", digits = 5))
   )
-  list(
-    cv = cv,
-    fold_cv = fold_dev / fold_n,
-    fold_n = fold_n,
-    log = log_lines
-  )
+  list(cv = cv, log = log_lines)
 }

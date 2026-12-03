@@ -26,14 +26,6 @@ all_passes <- function(dat, q, p, fixed = NULL) {
   )
 }
 
-random_qp <- function(k, n, m, seed) {
-  set.seed(seed)
-  q <- matrix(stats::runif(k * n), k, n)
-  q <- sweep(q, 2, colSums(q), "/")
-  p <- matrix(stats::runif(k * m, 0.05, 0.95), k, m)
-  list(q = q, p = p)
-}
-
 sim <- radmix_simulate_admixed(n = 150, m = 1100, k = 3, seed = 3)
 sim_gt <- radmix_test_gt(sim$genotypes)
 dat <- radmix_prepare(sim_gt)
@@ -44,7 +36,7 @@ test_that("streaming passes are identical (Q side in segments)", {
   expect_identical(radmix_q_segments_cpp(150, 1100), 4L)
   # K = 8 also streams the register-blocked Hessians of both sides
   for (k in c(3, 8)) {
-    qp <- random_qp(k, 150, 1100, 1)
+    qp <- radmix_ref_start(150, 1100, k, seed = 1)
     ref <- all_passes(dat, qp$q, qp$p)
     # chunks of one block of loci (and one segment), of two segments, and
     # of all the loci
@@ -52,7 +44,7 @@ test_that("streaming passes are identical (Q side in segments)", {
       expect_identical(all_passes(stream_data(dat, cb), qp$q, qp$p), ref)
     }
   }
-  qp <- random_qp(3, 150, 1100, 1)
+  qp <- radmix_ref_start(150, 1100, 3, seed = 1)
   # a supervised analysis (fixed individuals) and a training view of
   # cross-validation
   fixed <- rep(c(TRUE, FALSE, FALSE), 50)
@@ -80,14 +72,14 @@ test_that("streaming passes are identical (Q side in one segment)", {
   big <- radmix_prepare(radmix_test_gt(g))
   expect_identical(radmix_q_segments_cpp(n, m), 1L)
   fixed <- seq_len(n) %% 7 == 0
-  # K = 8: the blocked Hessians of the Q side are flushed at the end of each
-  # chunk, at the same loci as in one run over all of them
-  # the Q side in chunks for data in memory (chunk_q) as well
+  # the Q side in chunks for data in memory (chunk_q), in tiny chunks
   chunks <- big
   chunks$chunk_q <- TRUE
   chunks$chunk_bytes <- 1
+  # K = 8: the blocked Hessians of the Q side are flushed at the end of each
+  # chunk, at the same loci as in one run over all of them
   for (k in c(2, 8)) {
-    qp <- random_qp(k, n, m, 2)
+    qp <- radmix_ref_start(n, m, k, seed = 2)
     ref <- all_passes(big, qp$q, qp$p)
     expect_identical(all_passes(stream_data(big), qp$q, qp$p), ref)
     expect_identical(all_passes(chunks, qp$q, qp$p), ref)
@@ -100,7 +92,7 @@ test_that("streaming passes are identical (Q side in one segment)", {
 test_that("streaming passes are identical for genotype likelihoods", {
   gl <- radmix_test_gl(radmix_simulate_gl(sim$genotypes))
   for (k in c(3, 8)) {
-    qp <- random_qp(k, 150, 1100, 4)
+    qp <- radmix_ref_start(150, 1100, k, seed = 4)
     # without locus_bytes, a chunk holds chunk_bytes loci (here 70)
     expect_identical(
       all_passes(stream_data(gl, 70), qp$q, qp$p),
