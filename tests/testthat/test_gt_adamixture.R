@@ -20,7 +20,7 @@ pops_path <- system.file(
   package = "tidypopgen"
 )
 pops <- readr::read_csv(pops_path, show_col_types = FALSE)
-anole_gt <- anole_gt %>% mutate(id = gsub("punc_", "", .data$id, ))
+anole_gt <- anole_gt %>% mutate(id = gsub("punc_", "", .data$id))
 anole_gt <- anole_gt %>%
   mutate(population = pops$pop[match(.data$id, pops$id)])
 
