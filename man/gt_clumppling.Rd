@@ -34,7 +34,10 @@ matched on its own, as when K differ by more than one}
 \item{cd_method}{the community detection method that groups replicates
 into modes: one of "louvain" (the default), "leiden", "infomap",
 "markov_clustering", "label_propagation", "walktrap" and "custom", or a
-function (see "Community detection" in the details)}
+function (see "Community detection" in the details). "louvain",
+"markov_clustering", "custom" and "infomap" use the similarities between
+replicates as edge weights; "leiden", "label_propagation" and "walktrap"
+only use the presence of edges.}
 
 \item{use_best_pair}{boolean; if \code{TRUE} (the default), the order of the
 clusters is carried across K through the best aligned pair of modes of

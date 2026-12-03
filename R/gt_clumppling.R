@@ -130,7 +130,10 @@
 #' @param cd_method the community detection method that groups replicates
 #'   into modes: one of "louvain" (the default), "leiden", "infomap",
 #'   "markov_clustering", "label_propagation", "walktrap" and "custom", or a
-#'   function (see "Community detection" in the details)
+#'   function (see "Community detection" in the details). "louvain",
+#'   "markov_clustering", "custom" and "infomap" use the similarities between
+#'   replicates as edge weights; "leiden", "label_propagation" and "walktrap"
+#'   only use the presence of edges.
 #' @param use_best_pair boolean; if `TRUE` (the default), the order of the
 #'   clusters is carried across K through the best aligned pair of modes of
 #'   each pair of consecutive values of K; if `FALSE`, through their major
@@ -400,8 +403,8 @@ subset_gt_clumppling <- function(x, k = NULL, indivs = NULL) {
     x$K_range <- x$K_range[x$K_range %in% k]
     x$aligned_modes <- x$aligned_modes[keep_modes]
     x$mode_replicates <- x$mode_replicates[keep_modes]
-    # (gt_clumppling objects made by versions of tidygenclust before October
-    # 2026 have no mode_stats)
+    # (gt_clumppling objects made by tidygenclust before version 0.1.5, of
+    # mid-October 2026, have no mode_stats)
     if (!is.null(x$mode_stats)) {
       x$mode_stats <- x$mode_stats[mode_k(x$mode_stats$Mode) %in% k, ,
         drop = FALSE

@@ -31,6 +31,7 @@ clumppling_run <- function(q_data, cd_method = "louvain", cd_res = 1,
 
   # align within K, and detect and extract modes; the results are lists with
   # one element per K (in increasing order), named "K2", "K3", ...
+  # (modes_by_k is cd_res_list in py_rclumppling.py)
   modes_by_k <- list()
   for (k in k_range) {
     # the replicates with this K, in their order in the input (replicate r
@@ -85,7 +86,8 @@ clumppling_run <- function(q_data, cd_method = "louvain", cd_res = 1,
   )
 
   # all modes, by increasing K and then by mode number; the data.frames of
-  # the different K are stacked, as pd.concat() in python
+  # the different K are stacked by rbind_by_k(), as by pd.concat() over
+  # cd_res_list in py_rclumppling.py
   mode_names <- unlist(mode_names_list, use.names = FALSE)
   rbind_by_k <- function(element) {
     out <- do.call(rbind, unname(lapply(modes_by_k, `[[`, element)))

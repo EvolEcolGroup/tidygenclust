@@ -24,7 +24,8 @@ between groups. The individuals of each group must be adjacent (see
 \code{tidypopgen::gt_admix_reorder_q()}). Defaults to \code{NULL} (no groups).}
 
 \item{k}{for \code{type = "modes_within_k"}, the value of K whose modes are
-plotted (one of the values in \code{object$K_range})}
+plotted (one of the values in \code{object$K_range}). Defaults to \code{NULL};
+required for that type, ignored by the others.}
 
 \item{...}{not used (must be empty)}
 }

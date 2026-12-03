@@ -26,7 +26,8 @@
 #'   between groups. The individuals of each group must be adjacent (see
 #'   `tidypopgen::gt_admix_reorder_q()`). Defaults to `NULL` (no groups).
 #' @param k for `type = "modes_within_k"`, the value of K whose modes are
-#'   plotted (one of the values in `object$K_range`)
+#'   plotted (one of the values in `object$K_range`). Defaults to `NULL`;
+#'   required for that type, ignored by the others.
 #' @param ... not used (must be empty)
 #' @returns a `patchwork` object (a ggplot), drawn when printed
 #' @examples
