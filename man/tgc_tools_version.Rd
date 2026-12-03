@@ -9,7 +9,7 @@ tgc_tools_version()
 \value{
 A list with the elements \code{fastmixture}, \code{admixture} and
 \code{adamixture}: the version reported by each tool (a character string), or
-\code{NA} if the tool is not installed.
+\code{NA} if the tool is not installed or its version cannot be read.
 }
 \description{
 Returns the version of each optional tool installed by

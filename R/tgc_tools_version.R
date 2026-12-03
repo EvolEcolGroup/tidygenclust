@@ -5,7 +5,7 @@
 #'
 #' @returns A list with the elements `fastmixture`, `admixture` and
 #'   `adamixture`: the version reported by each tool (a character string), or
-#'   `NA` if the tool is not installed.
+#'   `NA` if the tool is not installed or its version cannot be read.
 #' @examples
 #' \donttest{
 #' tgc_tools_version()

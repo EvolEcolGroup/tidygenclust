@@ -472,9 +472,9 @@ tgc_check_os <- function() {
   }
 }
 
-# on osx, fastmixture and ADAMIXTURE are compiled with the llvm of brew,
-# with its OpenMP library (see tgc_osx_openmp_setup()): check that both are
-# installed
+# on osx, fastmixture and ADAMIXTURE are compiled with the clang of brew's
+# llvm (see tgc_osx_openmp_setup()), which needs brew's llvm and libomp:
+# check that both are installed
 tgc_check_brew <- function() {
   brew_pkgs <- c("llvm", "libomp")
   if (!all(brew_installed(brew_pkgs))) {

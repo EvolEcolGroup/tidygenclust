@@ -38,14 +38,16 @@
 #'   the following ones
 #' @param iter the maximum number of iterations (1000)
 #' @param tole the tolerance: the fit stops when the log-likelihood, divided
-#'   by the number of observed genotypes, changes by less than `tole` between
-#'   convergence checks (1e-9)
+#'   by the number of observed genotypes, increases by less than `tole`
+#'   between convergence checks (1e-9). While several mini-batches are used,
+#'   the same test halves their number instead: the fit only stops once a
+#'   single batch is left
 #' @param batches the initial number of mini-batches (32)
 #' @param supervised the path of a file with the population of each
-#'   individual for a supervised fit, one integer per line: 0 for an
-#'   individual whose ancestry is estimated, or the ancestral component (1 to
-#'   `k`) of an individual whose ancestry is fixed (NULL, an unsupervised
-#'   fit)
+#'   individual for a supervised fit, one integer per line, in the order of
+#'   the individuals of `x`: 0 for an individual whose ancestry is
+#'   estimated, or the ancestral component (1 to `k`) of an individual whose
+#'   ancestry is fixed (NULL, an unsupervised fit)
 #' @param check the number of iterations between convergence checks (5)
 #' @param power the number of power iterations of the randomised SVD (11)
 #' @param chunk the number of SNPs in chunk operations (8192)
@@ -232,9 +234,11 @@ gt_fastmixture <- function(
   for (this_k in as.integer(k)) {
     for (this_rep in seq_len(n_runs)) {
       # the fields of the namespace are the command line options of
-      # fastmixture; integer arguments are converted explicitly, as python's
-      # argparse would do (R numbers are passed to python as floats), and
-      # the cross-validation settings are None without cross-validation
+      # fastmixture, plus `plink`, `fbm_dim`, `rows` and `cols`, which say
+      # where the genotypes are read from; integer arguments are converted
+      # explicitly, as python's argparse would do (R numbers are passed to
+      # python as floats), and the cross-validation settings are None
+      # without cross-validation
       rfastmixture_args <- argparse$Namespace(
         bfile = bfile,
         K = this_k,

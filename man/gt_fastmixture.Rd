@@ -48,16 +48,18 @@ the following ones}
 \item{iter}{the maximum number of iterations (1000)}
 
 \item{tole}{the tolerance: the fit stops when the log-likelihood, divided
-by the number of observed genotypes, changes by less than \code{tole} between
-convergence checks (1e-9)}
+by the number of observed genotypes, increases by less than \code{tole}
+between convergence checks (1e-9). While several mini-batches are used,
+the same test halves their number instead: the fit only stops once a
+single batch is left}
 
 \item{batches}{the initial number of mini-batches (32)}
 
 \item{supervised}{the path of a file with the population of each
-individual for a supervised fit, one integer per line: 0 for an
-individual whose ancestry is estimated, or the ancestral component (1 to
-\code{k}) of an individual whose ancestry is fixed (NULL, an unsupervised
-fit)}
+individual for a supervised fit, one integer per line, in the order of
+the individuals of \code{x}: 0 for an individual whose ancestry is
+estimated, or the ancestral component (1 to \code{k}) of an individual whose
+ancestry is fixed (NULL, an unsupervised fit)}
 
 \item{check}{the number of iterations between convergence checks (5)}
 

@@ -18,5 +18,6 @@
 #'   2529-2535.
 #' @references Liu X, Kopelman NM, Rosenberg NA (2024) Clumppling: cluster
 #'   matching and permutation program with integer linear programming.
-#'   Bioinformatics, 40(1), btad751.
+#'   Bioinformatics, 40(1), btad751. doi:
+#'   https://doi.org/10.1093/bioinformatics/btad751
 "capeverde_pops"
