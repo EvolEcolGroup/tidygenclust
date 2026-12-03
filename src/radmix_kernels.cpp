@@ -1097,8 +1097,8 @@ size_t q_segments(size_t I, size_t J) {
   const size_t nbi = n_blocks(I, TILE_I);
   // enough blocks already (or no individuals: nothing to split)
   if (nbi == 0 || nbi >= MIN_Q_TASKS) return 1;
-  // enough segments for about MIN_Q_TASKS tasks (e.g. 6 blocks need 6
-  // segments, giving 36 tasks), but none shorter than MIN_SEG_LOCI loci
+  // enough segments for about MIN_Q_TASKS tasks (e.g. 6 blocks need 22
+  // segments, giving 132 tasks), but none shorter than MIN_SEG_LOCI loci
   size_t n_seg = (MIN_Q_TASKS + nbi - 1) / nbi;
   n_seg = std::min(n_seg, std::max((size_t) 1, J / MIN_SEG_LOCI));
   return n_seg;
@@ -2007,8 +2007,9 @@ void em(const GenoView& geno, const double* q, const double* p, int K,
 
 // The gradients and negative Hessians of the columns of q (see
 // radmix_kernels.h): the sums of q_side(), copied block by block into grad
-// (K x I) and hess (K x K x I). Only used by the tests (radmix_grad_q_cpp());
-// the fit computes them inside update_q(), without storing them.
+// (K x I) and hess (K x K x I). Only used by the tests (radmix_grad_q_cpp())
+// and data-raw/radmix/profile_eur.R; the fit computes them inside
+// update_q(), without storing them.
 void grad_q(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores) {
   const size_t KK = (size_t) K * K;
@@ -2022,7 +2023,8 @@ void grad_q(const GenoView& geno, const double* q, const double* p, int K,
 }
 
 // The same for the columns of p: the sums of p_side(), copied into grad
-// (K x J) and hess (K x K x J). Only used by the tests (radmix_grad_p_cpp()).
+// (K x J) and hess (K x K x J). Only used by the tests (radmix_grad_p_cpp())
+// and data-raw/radmix/profile_eur.R.
 void grad_p(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores) {
   const size_t KK = (size_t) K * K;
@@ -2040,9 +2042,11 @@ void grad_p(const GenoView& geno, const double* q, const double* p, int K,
 // projection of x + delta onto the feasible set, where the step delta
 // maximises the quadratic approximation grad' delta - delta' H delta / 2
 // subject to 0 <= x + delta <= 1 (and sum_k delta_k = 1 - sum_k x_k for q),
-// solved exactly by qp_solve_column() (radmix_qp_sweep.cpp). The projection
-// (radmix_projections.cpp) removes rounding errors and keeps every value
-// at least 1e-5 away from 0 and 1, so that qp stays strictly inside (0, 1).
+// solved by qp_solve_column_ridge() (radmix_qp_sweep.cpp), which calls the
+// exact solver qp_solve_column() (on a shifted Hessian if needed, see
+// below). The projection (radmix_projections.cpp) removes rounding errors
+// and keeps every value at least 1e-5 away from 0 and 1, so that qp stays
+// strictly inside (0, 1).
 //
 // A step that is not finite is discarded (the column keeps its value for
 // this update, up to the projection). This happens when the gradient or the

@@ -89,13 +89,15 @@ void em(const GenoView& geno, const double* q, const double* p, int K,
         const unsigned char* fixed = nullptr);
 
 // The gradient (K x I) and negative Hessian (K x K x I) of L with respect to
-// each column of q. (Only for the tests, through radmix_grad_q_cpp(): the
-// fit uses them inside update_q(), without storing them.)
+// each column of q. (Only for the tests and data-raw/radmix/profile_eur.R,
+// through radmix_grad_q_cpp(): the fit uses them inside update_q(), without
+// storing them.)
 void grad_q(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores);
 
 // The gradient (K x J) and negative Hessian (K x K x J) of L with respect to
-// each column of p. (Only for the tests, through radmix_grad_p_cpp().)
+// each column of p. (Only for the tests and data-raw/radmix/profile_eur.R,
+// through radmix_grad_p_cpp().)
 void grad_p(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores);
 

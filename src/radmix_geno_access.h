@@ -54,10 +54,12 @@
 //   CV_TRAIN    the genotypes of fold `cv_fold` are hidden (fitting a fold);
 //   CV_HELD_OUT only the genotypes of fold `cv_fold` are visible (scoring the
 //               predictions of a fold).
-// Because every kernel reads genotypes through get(), a training view makes
-// all of them (log-likelihood, EM, gradients, Newton updates) ignore the
-// masked genotypes, exactly as if they were missing, with no change to the
-// kernels themselves.
+// get() applies the mask itself. The kernels mostly read blocks of
+// individuals instead (slice_bytes(), locus_bytes(), gl_slice()), and apply
+// the mask to them with cv_masked(), cv_visible() and cv_word() (see
+// slice_geno() and slice_gl() in radmix_kernels.cpp). Either way, a
+// training view makes all the passes (log-likelihood, EM, gradients, Newton
+// updates) ignore the masked genotypes, exactly as if they were missing.
 //
 // Which fold a genotype belongs to is not stored: it is computed on the fly
 // from a hash of (seed, i, j). This needs no memory (a stored fold matrix
@@ -162,9 +164,11 @@ namespace radmix {
 // radmix_set_cv() in R
 enum CvMode { CV_NONE = 0, CV_TRAIN = 1, CV_HELD_OUT = 2 };
 
-// The view of the genotypes of a gen_tibble (see the top of the file): built
-// once per call from R, then read by every kernel through get() (one
-// genotype) or slice_bytes() (the raw bytes of a block of individuals).
+// The view of the genotypes of a gen_tibble, or of the genotype likelihoods
+// of a source (see the top of the file): built once per call from R, then
+// read by the kernels through get() (one genotype), slice_bytes() and
+// locus_bytes() (the raw bytes of a block of individuals at one locus), or
+// gl_slice() (the likelihoods of a block of individuals at one locus).
 class GenoView {
 public:
   // data: the list prepared in R by radmix_prepare() (genotypes), with
@@ -411,8 +415,8 @@ public:
   // whether the Q side runs in chunks for data in memory
   inline bool chunk_q() const { return _chunk_q; }
   // (a source of genotype likelihoods without locus_bytes counts one byte
-  // per locus; more loci than the data have, n_loci + 1 at most, mean a
-  // single chunk, and keep the conversion to size_t in range)
+  // per locus; the cap at n_loci + 1, more loci than the data have, keeps
+  // the conversion to size_t in range)
   size_t chunk_loci() const {
     const double per_locus = _locus_bytes > 0 ? _locus_bytes : 1.0;
     const double n = std::floor(_chunk_bytes / per_locus);
