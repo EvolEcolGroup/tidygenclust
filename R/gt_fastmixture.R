@@ -105,6 +105,9 @@ gt_fastmixture <- function(
   cv = NULL,
   cv_tole = 1e-7
 ) {
+  # 'safety' is no longer passed to fastmixture, which turns on its safety
+  # updates by itself: it is only accepted, with a warning, so that old code
+  # keeps working
   if (!is.null(safety)) {
     warning(
       "'safety' is deprecated and ignored: fastmixture turns on its safety ",
@@ -165,12 +168,13 @@ gt_fastmixture <- function(
     )
   }
 
+  # the number of folds of the cross-validation, which fastmixture only
+  # runs in unsupervised mode
   if (!is.null(cv)) {
     check_count(cv, "cv", min = 2,
       message = "cv must be a single integer greater than 1"
     )
   }
-
   if (!is.null(supervised) && !is.null(cv)) {
     stop("Cross-validation only works with unsupervised mode")
   }
@@ -184,16 +188,16 @@ gt_fastmixture <- function(
   # command line arguments (an argparse Namespace)
   argparse <- reticulate::import("argparse")
 
-  # initialise list to store results
+  # initialise the list that stores the results (k is filled in after the
+  # fits), with the cross-validation errors and the P matrices only if they
+  # are requested
   adm_list <- list(
     k = NULL,
     Q = list()
   )
-
   if (!is.null(cv)) {
     adm_list$cv <- numeric()
   }
-
   if (!no_freqs) {
     adm_list$P <- list()
   }
@@ -294,9 +298,8 @@ gt_fastmixture <- function(
   # use the python of the conda environment (an error if python has already
   # been started with a different environment in this session)
   reticulate::use_condaenv(envname, required = TRUE)
-  # get info on the current python environment
+  # the python in use, for the error message
   cfg <- reticulate::py_config()
-
   if (!reticulate::py_module_available("fastmixture")) {
     stop(
       "Python environment selected but 'fastmixture' is not importable.\n",
