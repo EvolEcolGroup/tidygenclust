@@ -1,11 +1,13 @@
 // R interface of the building blocks of gt_radmix(): the passes over the
 // genotypes, the QP solver, the projections, the quasi-Newton step and the
-// decoding of the genotypes. Besides radmix_fit_cpp() (radmix_fit.cpp) and
-// radmix_als_cpp() (radmix_als.cpp), the R code of gt_radmix() only calls
-// three functions of this file: radmix_loglik_cpp() (to rank the SVD
-// starts), radmix_deviance_cpp() (cross-validation) and
-// radmix_project_cpp() (starting values of Q). The others exist so that
-// each building block can be tested on its own.
+// decoding of the genotypes. Besides radmix_fit_cpp() (radmix_fit.cpp),
+// radmix_als_cpp() (radmix_als.cpp) and the passes of the SVD start
+// (radmix_block_svd.cpp), the R code of gt_radmix() only calls three
+// functions of this file: radmix_loglik_cpp() (to rank the SVD starts),
+// radmix_deviance_cpp() (cross-validation) and radmix_project_cpp()
+// (starting values of Q, and the fixed Q of the reference individuals of
+// a supervised analysis). The others exist so that each building block can
+// be tested on its own.
 //
 // The C++ functions trust their inputs (raw pointer arithmetic, no R calls
 // inside parallel regions), so every wrapper checks the dimensions of its
@@ -66,7 +68,8 @@ static const unsigned char* fixed_mask(const GenoView& geno,
 
 // Log-likelihood (a scalar) of q (K x I) and p (K x J) for the genotypes of
 // data (the output of radmix_prepare(), with an optional cross-validation
-// mask); the same arguments are used by the other passes below.
+// mask, or a source of genotype likelihoods; see radmix_geno_access.h); the
+// same arguments are used by the other passes below.
 // [[Rcpp::export]]
 double radmix_loglik_cpp(List data, NumericMatrix q, NumericMatrix p,
                          int n_cores) {
@@ -226,8 +229,9 @@ List radmix_qp_solve_cpp(const NumericMatrix& H, const NumericVector& grad,
 // Project each column of x onto the feasible set: the simplex (sum = 1, all
 // values at least 1e-5) if simplex is TRUE, as for q, or the box
 // [1e-5, 1 - 1e-5] otherwise, as for p. Returns a new matrix (x is not
-// modified). Used by radmix_check_init() for the starting values of Q, and
-// by the tests.
+// modified). Used by radmix_check_init() for the starting values of Q, by
+// radmix_check_supervised() for the fixed Q of the reference individuals,
+// and by the tests.
 // [[Rcpp::export]]
 NumericMatrix radmix_project_cpp(const NumericMatrix& x, bool simplex) {
   if (x.nrow() < 1) stop("'x' must have at least one row.");

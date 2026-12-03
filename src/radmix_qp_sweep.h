@@ -16,10 +16,11 @@
 // Newton step H^-1 grad; the constraints keep the column a valid set of
 // ancestry proportions (simplex) or allele frequencies (box).
 //
-// Called by newton_column() (radmix_kernels.cpp) for every column of q and
-// p, inside parallel regions: nothing here calls R, and all the state lives
-// in the caller's QPWork. (radmix_qp_solve_cpp(), in radmix_exports.cpp,
-// calls it from R for the tests.)
+// Called, through qp_solve_column_ridge(), by newton_column()
+// (radmix_kernels.cpp) for every column of q and p, inside parallel
+// regions: nothing here calls R, and all the state lives in the caller's
+// QPWork. (radmix_qp_solve_cpp(), in radmix_exports.cpp, calls both
+// functions from R for the tests.)
 
 #include <vector>
 
@@ -29,8 +30,6 @@ namespace radmix {
 // column of q), so that one object serves both blocks without allocations.
 // It is overwritten on every call, so each thread needs its own.
 struct QPWork {
-  // the number of ancestral populations (the dimension of each problem)
-  int K;
   // the tableau, column-major with leading dimension n (n = K + 2 for q,
   // K + 1 for p; only the first n * n entries are used)
   std::vector<double> tab;

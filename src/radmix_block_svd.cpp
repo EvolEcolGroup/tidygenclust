@@ -85,7 +85,8 @@ inline void read_locus(const GenoView& geno, size_t j, double* e1,
   }
 }
 
-// checks that a view has no cross-validation mask
+// Checks, with an R error, that a view has no cross-validation mask and
+// that n_cores is at least 1 (on the main thread, before any pass)
 void check_svd_view(const GenoView& geno, int n_cores) {
   if (geno.cv_masked())
     stop("The SVD start does not take a cross-validation mask.");
@@ -217,6 +218,8 @@ NumericVector radmix_dosage_freq_cpp(List data, int n_cores,
   NumericVector f(J);
   double* fp = f.begin();
   if (!geno.is_gl()) {
+    // genotypes: one locus per iteration, its alleles counted over the
+    // individuals genotyped there
 #pragma omp parallel for num_threads(n_cores) schedule(dynamic, 64)
     for (ptrdiff_t jj = 0; jj < (ptrdiff_t) J; jj++) {
       const size_t j = jj;
@@ -232,6 +235,9 @@ NumericVector radmix_dosage_freq_cpp(List data, int n_cores,
     }
     return f;
   }
+  // genotype likelihoods: one locus per iteration, whose likelihoods (for
+  // all the individuals, in buffers of each thread) are decoded once and
+  // then used by every EM step
 #pragma omp parallel num_threads(n_cores)
 {
   std::vector<double> e1(I), e2(I), obs(I);
@@ -239,12 +245,14 @@ NumericVector radmix_dosage_freq_cpp(List data, int n_cores,
   for (ptrdiff_t jj = 0; jj < (ptrdiff_t) J; jj++) {
     const size_t j = jj;
     read_locus(geno, j, e1.data(), e2.data(), obs.data());
+    // the number of individuals with data at the locus
     double n = 0.0;
     for (size_t i = 0; i < I; i++) n += obs[i];
     if (!(n > 0)) {
       fp[j] = 0.5;
       continue;
     }
+    // EM from x = 0.25: x <- sum E[g | D, x] / (2 n)
     double x = 0.25;
     for (int it = 0; it < max_iter; it++) {
       double s = 0.0;
@@ -318,7 +326,9 @@ NumericMatrix radmix_dosage_prod_cpp(List data, NumericVector f,
     }
 }
   } else {
-    // X' b: one locus at a time, over all the individuals
+    // X' b: one task per locus, which computes the dosages of all the
+    // individuals at the locus (slice by slice, into x), then the inner
+    // product of x with each column of b
     const double* bp = b.begin();
 #pragma omp parallel num_threads(n_cores)
 {
@@ -364,11 +374,13 @@ NumericMatrix radmix_dosage_prod_cpp(List data, NumericVector f,
 // loci or fewer, or whose G_i is singular. With r = 0, it only counts the
 // loci (one pass, without the dosages).
 //
-// One task per slice of individuals: it counts their loci with data, then
-// accumulates G_i and a' x_i over all the loci, for each individual the
-// rank-one terms a_j a_j' of whichever set is smaller, the loci with data
-// or those without (then G_i = sum_j a_j a_j' - the sum over the latter),
-// so that individuals with complete or nearly complete data cost little.
+// One task per slice of individuals: it counts their loci with data (a
+// first pass over the loci of the slice, without the dosages), then
+// accumulates G_i and a' x_i over all the loci (a second pass), for each
+// individual the rank-one terms a_j a_j' of whichever set is smaller, the
+// loci with data or those without (then G_i = sum_j a_j a_j' - the sum over
+// the latter), so that individuals with complete or nearly complete data
+// cost little.
 // The sums of each individual are in the order of the loci, so the results
 // do not depend on the number of threads.
 // [[Rcpp::export]]
@@ -401,6 +413,13 @@ List radmix_svd_lsq_cpp(List data, NumericVector f, NumericMatrix a,
   const ptrdiff_t n_slices = (ptrdiff_t) ((I + SLICE - 1) / SLICE);
 #pragma omp parallel num_threads(n_cores)
 {
+  // the buffers of each thread: e1, e2, obs and x, the likelihoods, data
+  // indicators and dosages of the slice at one locus (as slice_x_obs());
+  // for each individual of the slice, cnt its number of loci with data,
+  // use_missing whether it sums the terms of its loci without data, acc
+  // that sum (packed: G_i itself, or what is subtracted from g_all to give
+  // G_i) and ax its a' x_i; outer, a_j a_j' (packed); work and sol, the
+  // Cholesky factor and the solution u_i
   std::vector<double> e1(SLICE), e2(SLICE), obs(SLICE), x(SLICE),
     cnt(SLICE), acc(SLICE * P), ax(SLICE * R), outer(P), work(R * R),
     sol(R);
