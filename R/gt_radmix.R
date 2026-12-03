@@ -535,6 +535,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       stop("'step_tol' should be NULL or a positive number", call. = FALSE)
     }
   }
+  # (whole numbers, checked above, stored as integers from now on)
   k <- as.integer(k)
   n_runs <- as.integer(n_runs)
   n_folds <- as.integer(n_folds)
@@ -646,8 +647,9 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
     # cross-validation all use it
     data$gl_curvature <- gl_curvature
   }
-  # data larger than the memory are streamed (R/radmix_stream.R): the same
-  # results, with fewer reads of the backing file
+  # data larger than the memory are streamed, and genotypes in memory with
+  # many individuals have their Q-side passes in chunks of loci
+  # (R/radmix_stream.R): the same results, faster
   data <- radmix_stream_mode(data)
   # with as many clusters as individuals, each individual could form its own
   # ancestral population, so the model would not be identifiable
@@ -731,7 +733,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   # The SVD of the genotypes for the SVD starts (R/radmix_svd.R), with the
   # components needed by the largest k, computed once and shared by all the
   # runs (each k uses its first k + 5 components). It is computed after the
-  # RNG state is saved above, in case it draws random numbers.
+  # RNG state is saved above, as it can draw random numbers.
   if (svd_start) {
     if (verbose) {
       message(
@@ -773,6 +775,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   index <- 1
   for (this_k in k) {
     for (this_rep in seq_len(n_runs)) {
+      # each run starts from its own seed, if given
       if (!is.null(seed)) set.seed(seed[index])
       if (verbose) {
         message("Running k = ", this_k, ", run ", this_rep)
@@ -800,6 +803,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
         n_qn = n_qn, n_cores = n_cores,
         verbose = verbose
       )
+      # the log of a run starts with that of its SVD start
       if (svd_start) fit$log <- c(start$log, fit$log)
       # P has one row per locus, in the order of show_loci(x), and gives the
       # frequency of the alternate allele in each ancestral population (of
