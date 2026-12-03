@@ -188,6 +188,8 @@ gt_clumppling <- function(
   comm_min = 1e-6,
   comm_max = 1e-2
 ) {
+  # output_path is kept only to warn code written for the versions that
+  # called python, which wrote the results to files
   if (!is.null(output_path)) {
     warning(
       "'output_path' is deprecated and ignored: clumppling results are ",
@@ -211,6 +213,7 @@ gt_clumppling <- function(
   for (flag in c("use_rep", "merge", "use_best_pair", "test_comm")) {
     check_flag(get(flag), flag)
   }
+  # (a single finite number)
   is_number <- function(value) {
     is.numeric(value) && length(value) == 1 && is.finite(value)
   }
@@ -223,6 +226,7 @@ gt_clumppling <- function(
     stop("'comm_min' and 'comm_max' must be single non-negative numbers")
   }
 
+  # x holds the replicates (Q files are not read here)
   if (!inherits(x, "gt_admix")) {
     stop(
       "'x' must be a gt_admix object (Q files can be read with ",
@@ -249,6 +253,8 @@ gt_clumppling <- function(
 
   # now create the output object, with the same structure as the one
   # returned by previous versions of tidygenclust (which called python)
+  # the aligned Q matrix of each mode as a data.frame (columns V1, V2, ...),
+  # named after the mode (e.g. "K3M2")
   clump_res <- list()
   clump_res$aligned_modes <- lapply(clump_run$aligned_modes, as.data.frame)
   names(clump_res$aligned_modes) <- clump_run$mode_names
