@@ -12,21 +12,21 @@ of the \code{yaml} file used to create the \code{cadmixture86} environment, "aut
 (the default, the latest tested yaml) or NULL (the latest version of
 \code{ADMIXTURE} in bioconda). See \code{\link[=tgc_tools_install]{tgc_tools_install()}}.}
 
-\item{ci_install}{a boolean indicating if the installation is being run on
-continuous integration (CI) services. Default is FALSE. If TRUE, the
-function will look for the conda yaml file in the \code{inst/env_snapshots}
-folder of
-the package source directory, rather than in the installed package
-directory. This is useful when testing the package on CI services.}
+\item{ci_install}{boolean; if \code{TRUE}, the snapshots used with
+\code{conda_yaml = "auto"} are taken from the \code{inst/env_snapshots} folder of
+the source of the package, in the working directory (e.g. on continuous
+integration), rather than from the installed package (defaults to
+\code{FALSE}).}
 }
 \value{
 NULL (invisibly)
 }
 \description{
 \code{ADMIXTURE} (used by \code{\link[tidypopgen:gt_admixture]{tidypopgen::gt_admixture()}}) is an optional tool.
-This function adds it to an existing \code{ctidygenclust} environment (created
-with \code{\link[=tgc_tools_install]{tgc_tools_install()}}). Like the other optional tools, it is only
-available on Linux at the moment (see \code{\link[=tgc_tools_install]{tgc_tools_install()}}).
+This function adds its latest version in bioconda to an existing
+\code{ctidygenclust} environment (created with \code{\link[=tgc_tools_install]{tgc_tools_install()}}). Like
+the other optional tools, it is only available on Linux at the moment
+(see \code{\link[=tgc_tools_install]{tgc_tools_install()}}).
 }
 \examples{
 \dontrun{

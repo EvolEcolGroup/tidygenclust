@@ -9,8 +9,9 @@ tgc_fastmixture_install(
 )
 }
 \arguments{
-\item{fastmixture_hash}{a string with the commit hash of the \code{fastmixture}
-version to install. Default is the latest tested version.}
+\item{fastmixture_hash}{a string with the hash of the commit of the github
+repository of \code{fastmixture} to install (defaults to the latest tested
+version).}
 }
 \value{
 NULL (invisibly)

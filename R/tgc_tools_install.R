@@ -23,46 +23,41 @@
 #' existing environment).
 #' [tgc_tools_version()] reports the tools that are installed.
 #'
-#' @details For each tool, default to the latest version of these
-#'   packages that has been tested to work with `tidygenclust`. It is possible
-#'   to provide a more recent github commit for a specific tool, but this might
-#'   lead to incompatibilities and errors.
-#'
-#'   The conda environment is created from a conda yaml file with the
+#' @details The conda environment is created from a yaml file with the
 #'   versions of all the packages that have been tested on each operating
-#'   system (see `conda_yaml`); `fastmixture` is then installed from its
-#'   github repository, and `ADAMIXTURE` from PyPI, with `pip`, run in the
-#'   environment with `reticulate::conda_run2()`. If the installation fails
-#'   with the tested yaml, you can try `conda_yaml = NULL` to let conda
-#'   install the latest available packages.
+#'   system (see `conda_yaml`), including `ADMIXTURE` (from bioconda);
+#'   `fastmixture` is then installed from its github repository, and
+#'   `ADAMIXTURE` from PyPI, with `pip`. By default, each tool is installed in
+#'   the latest version tested with `tidygenclust`; other versions can be
+#'   chosen with `fastmixture_hash` and `adamixture_version`, but they might
+#'   not work. If the installation fails with the tested yaml file, try
+#'   `conda_yaml = NULL`, which lets conda install the latest available
+#'   packages.
 #'
-#' @param tools a vector with the tools to install, any of "fastmixture",
-#'   "admixture" and "adamixture". Defaults to all of them.
-#' @param reset a boolean used to reset the virtual environment. Only set to
-#'   TRUE if you have a broken virtual environment that you want to reset.
-#' @param fastmixture_hash a string with the commit hash of the `fastmixture`
-#'   version to install. Default is the latest tested version.
+#' @param tools a character vector with the tools to install, any of
+#'   "fastmixture", "admixture" and "adamixture" (defaults to all three).
+#' @param reset boolean; if `TRUE`, the conda environment is removed and
+#'   created again, and the tools that it held are installed again. Only use
+#'   it to repair a broken environment (defaults to `FALSE`).
+#' @param fastmixture_hash a string with the hash of the commit of the github
+#'   repository of `fastmixture` to install (defaults to the latest tested
+#'   version).
 #' @param adamixture_version a string with the version of `ADAMIXTURE` to
-#'   install from PyPI. Default is the latest tested version.
-#' @param conda_yaml A vector of string with the path for the `yaml` files used
-#'   for installation (one for `ctidygenclust` and, for osx only, one for
-#'   admixture in x86 compatibility mode). The value of each
-#'   string can either be "auto" (the default, select the latest available yaml
-#'   that has been tested to work on a given operating system), NULL (let conda
-#'   attempt to install the latest available packages from the internet), or a
-#'   path to a specific conda yaml found in "inst/env_snapshots". For "auto" or
-#'   NULL, it is also possible to provide a vector of length one, and the value
-#'   will apply to all the conda environments (e.g. `conda_yaml="auto"` is
-#'   equivalent to `conda_yaml = c("auto", "auto")` in osx); a single path is
-#'   used for `ctidygenclust` (and "auto" for the environment of ADMIXTURE on
-#'   osx). Tools that are not in `tools` are left out of the yaml files, as
-#'   is `fastmixture`, which is always installed from github.
-#' @param ci_install a boolean indicating if the installation is being run on
-#'   continuous integration (CI) services. Default is FALSE. If TRUE, the
-#'   function will look for the conda yaml file in the `inst/env_snapshots`
-#'   folder of
-#'   the package source directory, rather than in the installed package
-#'   directory. This is useful when testing the package on CI services.
+#'   install from PyPI (defaults to the latest tested version).
+#' @param conda_yaml the conda yaml file used to create the environment:
+#'   "auto" (the default) for the latest snapshot tested on this operating
+#'   system (in the `env_snapshots` folder of the package), `NULL` to let
+#'   conda install the latest available packages, or the path of a yaml
+#'   file. The tools that are not in `tools` are left out of the yaml file, as
+#'   is `fastmixture`, which is always installed from github. On osx (not
+#'   supported at the moment), a second value gives the yaml file of the
+#'   separate environment of `ADMIXTURE`, `cadmixture86` (a single path is
+#'   only used for `ctidygenclust`).
+#' @param ci_install boolean; if `TRUE`, the snapshots used with
+#'   `conda_yaml = "auto"` are taken from the `inst/env_snapshots` folder of
+#'   the source of the package, in the working directory (e.g. on continuous
+#'   integration), rather than from the installed package (defaults to
+#'   `FALSE`).
 #' @returns NULL (invisibly)
 #' @examples
 #' \dontrun{
@@ -248,9 +243,10 @@ tgc_fastmixture_install <-
 #' Add `ADMIXTURE` to the conda environment of `tidygenclust`
 #'
 #' `ADMIXTURE` (used by [tidypopgen::gt_admixture()]) is an optional tool.
-#' This function adds it to an existing `ctidygenclust` environment (created
-#' with [tgc_tools_install()]). Like the other optional tools, it is only
-#' available on Linux at the moment (see [tgc_tools_install()]).
+#' This function adds its latest version in bioconda to an existing
+#' `ctidygenclust` environment (created with [tgc_tools_install()]). Like
+#' the other optional tools, it is only available on Linux at the moment
+#' (see [tgc_tools_install()]).
 #'
 #' @param conda_yaml only used on OSX (not supported at the moment): the path
 #'   of the `yaml` file used to create the `cadmixture86` environment, "auto"
