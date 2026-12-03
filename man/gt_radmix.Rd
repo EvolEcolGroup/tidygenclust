@@ -46,7 +46,8 @@ seeds are used for each \code{k}) or of length \code{n_runs * length(k)}. The
 state of the global random number generator is restored on exit.
 Defaults to \code{NULL}, to draw from the global generator}
 
-\item{max_iter}{the maximum number of iterations (defaults to 1000)}
+\item{max_iter}{the maximum number of iterations (defaults to 1000; 0
+returns the starting values, after any EM priming)}
 
 \item{rtol}{the convergence threshold on the relative change in
 log-likelihood between iterations (defaults to 1e-8; see "Algorithm"
@@ -117,8 +118,8 @@ default). Not available for genotype likelihoods}
 \item{crossval}{boolean; should the cross-validation error be computed
 (defaults to \code{FALSE})?}
 
-\item{n_folds}{the number of folds of cross-validation (defaults to 5, as
-in ADMIXTURE)}
+\item{n_folds}{the number of folds of cross-validation, at least 2
+(defaults to 5, as in ADMIXTURE)}
 
 \item{cv_max_iter, cv_rtol}{the maximum number of iterations and the
 convergence threshold of the refit of each fold in cross-validation

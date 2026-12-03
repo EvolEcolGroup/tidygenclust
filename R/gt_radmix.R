@@ -363,7 +363,8 @@
 #'   seeds are used for each `k`) or of length `n_runs * length(k)`. The
 #'   state of the global random number generator is restored on exit.
 #'   Defaults to `NULL`, to draw from the global generator
-#' @param max_iter the maximum number of iterations (defaults to 1000)
+#' @param max_iter the maximum number of iterations (defaults to 1000; 0
+#'   returns the starting values, after any EM priming)
 #' @param rtol the convergence threshold on the relative change in
 #'   log-likelihood between iterations (defaults to 1e-8; see "Algorithm"
 #'   in the details)
@@ -419,8 +420,8 @@
 #'   default). Not available for genotype likelihoods
 #' @param crossval boolean; should the cross-validation error be computed
 #'   (defaults to `FALSE`)?
-#' @param n_folds the number of folds of cross-validation (defaults to 5, as
-#'   in ADMIXTURE)
+#' @param n_folds the number of folds of cross-validation, at least 2
+#'   (defaults to 5, as in ADMIXTURE)
 #' @param cv_max_iter,cv_rtol the maximum number of iterations and the
 #'   convergence threshold of the refit of each fold in cross-validation
 #'   (default to `max_iter`, and to 1e-7, or `rtol` if it is larger).
