@@ -193,8 +193,9 @@ radmix_block_svd_factors <- function(data, rank, n_cores = 1,
 #' the sample). Two corrections, as in [tidypopgen::predict.gt_pca()]:
 #'
 #' - `"least_squares"`: each row of U is refitted by least squares on the
-#'   loci at which the individual has data (`radmix_svd_lsq_cpp()`, one
-#'   pass over the data; the `lsqproject` of smartpca), on all the
+#'   loci at which the individual has data (`radmix_svd_lsq_cpp()`, two
+#'   passes over the data, one that counts the loci with data and one that
+#'   sums the terms of the fit; the `lsqproject` of smartpca), on all the
 #'   components of the SVD. The rows of individuals with no more loci than
 #'   components (whose fit is not defined) are left as they are.
 #' - `"plink"`: each row of U is divided by the fraction of loci at which
@@ -236,9 +237,9 @@ radmix_svd_scores <- function(data, factors, scores = "simple",
     scale[scale == 0] <- 1
     a <- factors$z / scale
   }
-  # one pass over the data: the number of loci with data of each
-  # individual and, for "least_squares", its refitted row of U (NaN where
-  # the fit is not defined)
+  # the number of loci with data of each individual (one pass over the
+  # data) and, for "least_squares", its refitted row of U (NaN where the
+  # fit is not defined; a second pass)
   res <- radmix_svd_lsq_cpp(data, factors$f, a, n_cores)
   factors$n_obs <- res$n_obs
   if (scores == "least_squares") {

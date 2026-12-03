@@ -180,17 +180,17 @@
 #'   loci with data), and hence their starting ancestry towards the mean of
 #'   the sample. For the SVD computed by passes over the data,
 #'   `svd_scores` corrects the scores of the individuals (their rows of U)
-#'   for this, at the cost of one more pass, as
-#'   [tidypopgen::predict.gt_pca()] corrects projections: `"least_squares"`
-#'   refits each individual by least squares on the loci at which it has
-#'   data (as `lsqproject` in smartpca), and `"plink"` divides its scores by
-#'   its fraction of loci with data (as PLINK 1.9 projects individuals). On
-#'   ancient DNA, `"least_squares"` gave starts of much higher likelihood,
-#'   which converged in fewer iterations to the same maximum. For genotype
-#'   likelihoods, the loci with data are those with reads, so the
-#'   corrections do not undo the shrinkage of the posterior dosages of
-#'   individuals of low depth. By default (`"simple"`), the scores are not
-#'   corrected, as in ADAMIXTURE.
+#'   for this, as [tidypopgen::predict.gt_pca()] corrects projections:
+#'   `"least_squares"` refits each individual by least squares on the loci
+#'   at which it has data (as `lsqproject` in smartpca), at the cost of two
+#'   more passes over the data, and `"plink"` divides its scores by its
+#'   fraction of loci with data (as PLINK 1.9 projects individuals), at the
+#'   cost of one. On ancient DNA, `"least_squares"` gave starts of much
+#'   higher likelihood, which converged in fewer iterations to the same
+#'   maximum. For genotype likelihoods, the loci with data are those with
+#'   reads, so the corrections do not undo the shrinkage of the posterior
+#'   dosages of individuals of low depth. By default (`"simple"`), the
+#'   scores are not corrected, as in ADAMIXTURE.
 #'
 #'   Fits from the SVD need fewer iterations (often less than half as many
 #'   as from random starts in our tests), and usually reach a good fit
