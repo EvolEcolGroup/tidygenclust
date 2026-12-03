@@ -151,7 +151,10 @@ radmix_svd_factors <- function(x, rank, n_cores = 1, max_grm = 20000) {
 #' @noRd
 radmix_block_svd_factors <- function(data, rank, n_cores = 1,
                                      n_power = 3) {
+  # the allele frequencies that centre and scale the dosages (one pass)
   f <- radmix_dosage_freq_cpp(data, n_cores)
+  # the number of random vectors: the rank, oversampled by 10 (Halko et al.
+  # 2011)
   n_vec <- rank + 10
   # the range of the dosages: Y = X Omega, refined by power iterations
   # (each product orthonormalised first, for numerical stability)
@@ -166,6 +169,9 @@ radmix_block_svd_factors <- function(data, rank, n_cores = 1,
   # B = W D V' gives X ~ (Qy V) D W'
   b <- radmix_dosage_prod_cpp(data, f, qy, TRUE, n_cores)
   sv <- svd(b, nu = rank, nv = rank)
+  # the factors of the expected allele frequencies, as those of
+  # radmix_svd_factors(): z = W D times the scale of each locus (1 for
+  # monomorphic loci, whose standardised dosages are all 0), and u = Qy V
   scale <- sqrt(2 * f * (1 - f))
   scale[scale == 0] <- 1
   list(
@@ -214,6 +220,7 @@ radmix_block_svd_factors <- function(data, rank, n_cores = 1,
 #' @noRd
 radmix_svd_scores <- function(data, factors, scores = "simple",
                               n_cores = 1) {
+  # the correction and its counts, reported in the log of the start
   factors$scores <- scores
   factors$n_obs <- NULL
   factors$n_unfitted <- 0
@@ -229,6 +236,9 @@ radmix_svd_scores <- function(data, factors, scores = "simple",
     scale[scale == 0] <- 1
     a <- factors$z / scale
   }
+  # one pass over the data: the number of loci with data of each
+  # individual and, for "least_squares", its refitted row of U (NaN where
+  # the fit is not defined)
   res <- radmix_svd_lsq_cpp(data, factors$f, a, n_cores)
   factors$n_obs <- res$n_obs
   if (scores == "least_squares") {
@@ -236,6 +246,7 @@ radmix_svd_scores <- function(data, factors, scores = "simple",
     factors$u[fitted, ] <- res$u[fitted, , drop = FALSE]
     factors$n_unfitted <- sum(!fitted)
   } else if (scores == "plink") {
+    # (individuals without any data keep their row)
     frac <- res$n_obs / data$n_loci
     has_data <- frac > 0
     factors$u[has_data, ] <- factors$u[has_data, , drop = FALSE] /
@@ -318,6 +329,8 @@ radmix_svd_start <- function(data, factors, k, n_starts = 3, n_cores = 1,
     als <- radmix_als_cpp(za, ua, w, init_p,
       max_iter = 1000, tol = 1e-4, n_cores = n_cores
     )
+    # the log-likelihood of the solution (a pass over the data), which
+    # chooses the start
     als$loglik <- radmix_loglik_cpp(data, als$q, als$p, n_cores)
     als$index <- s
     log <- add_log(log, paste0(
