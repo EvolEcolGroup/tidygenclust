@@ -19,10 +19,9 @@
 #'   of a supervised analysis (or `NULL`), passed to `radmix_fit()`: they
 #'   stay fixed in the fit of each fold
 #' @param max_iter,rtol,n_qn,n_cores passed to `radmix_fit()`
-#' @returns a list with elements `cv` (the cross-validation error),
-#'   `fold_cv` (the error of each fold), `fold_n` (the number of genotypes in
-#'   each fold) and `log` (log lines, one per fold plus a summary line in the
-#'   format used by ADMIXTURE)
+#' @returns a list with elements `cv` (the cross-validation error) and
+#'   `log` (log lines, one per fold plus a summary line in the format used by
+#'   ADMIXTURE)
 #' @keywords internal
 #' @noRd
 radmix_cv <- function(data, fit, k, n_folds, cv_seed, sup_q = NULL,
@@ -80,10 +79,5 @@ radmix_cv <- function(data, fit, k, n_folds, cv_seed, sup_q = NULL,
     log_lines,
     paste0("CV error (K=", k, "): ", formatC(cv, format = "f", digits = 5))
   )
-  list(
-    cv = cv,
-    fold_cv = fold_dev / fold_n,
-    fold_n = fold_n,
-    log = log_lines
-  )
+  list(cv = cv, log = log_lines)
 }
