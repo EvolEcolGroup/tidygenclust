@@ -6,9 +6,11 @@
 // (radmix_quasi_newton.cpp), to the Q of the SVD start (radmix_als.cpp) and,
 // through radmix_project_cpp() (radmix_exports.cpp), to the starting values
 // of Q given by the user (radmix_check_init() in R, which clamps those of P
-// itself). The Newton steps already stay within [0, 1], but the projections
-// remove rounding errors and impose the bounds eps and 1 - eps, and the
-// quasi-Newton point, which ignores the constraints, can land anywhere.
+// itself) and to the fixed Q of the reference individuals of a supervised
+// analysis (radmix_check_supervised()). The Newton steps already stay
+// within [0, 1], but the projections remove rounding errors and impose the
+// bounds eps and 1 - eps, and the quasi-Newton point, which ignores the
+// constraints, can land anywhere.
 //
 // project_q: the Euclidean projection of q[0..K-1] onto the shifted simplex
 //   {sum(q) == 1, q >= eps}, in place (K >= 1).

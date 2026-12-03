@@ -1,9 +1,11 @@
-#' Print version of the optional tools installed by `tidygenclust`
-#' @description This function returns the version of the optional tools
-#'   installed by [tgc_tools_install()]: `fastmixture`, `ADMIXTURE` and
-#'   `ADAMIXTURE`. Tools that are not installed have version NA.
-#' @return A list with the version of the optional tools installed by
-#' `tidygenclust`
+#' Versions of the optional tools installed by `tidygenclust`
+#'
+#' Returns the version of each optional tool installed by
+#' [tgc_tools_install()]: `fastmixture`, `ADMIXTURE` and `ADAMIXTURE`.
+#'
+#' @returns A list with the elements `fastmixture`, `admixture` and
+#'   `adamixture`: the version reported by each tool (a character string), or
+#'   `NA` if the tool is not installed or its version cannot be read.
 #' @examples
 #' \donttest{
 #' tgc_tools_version()
@@ -32,6 +34,7 @@ tgc_tools_version <- function() {
     )
   }
 
+  # fastmixture prints its version (e.g. "v1.3.0") on a single line
   fast_ver <- tool_output("fastmixture", "fastmixture", "--version")
   # ADMIXTURE prints a banner before its version number, which is the last
   # line of the output
@@ -41,6 +44,7 @@ tgc_tools_version <- function() {
     "adamixture", "python",
     c("-c", shQuote("import adamixture; print(adamixture.__version__)"))
   )
+  # the last line of the outputs of ADMIXTURE and ADAMIXTURE (NA stays NA)
   list(
     fastmixture = fast_ver,
     admixture = adm_ver[length(adm_ver)],

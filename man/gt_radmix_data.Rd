@@ -37,29 +37,39 @@ elements:
 \item \code{kind}: \code{"gl_source"};
 \item \code{version}: \code{1L}, the version of the interface;
 \item \code{fill}: an external pointer (made with \code{R_MakeExternalPtrFn()}) to a
-C function that fills the likelihoods of a block of individuals at one
-locus, tagged with the symbol \code{tidygenclust_gl_fill};
+C function that fills the likelihoods of a block of individuals at
+one locus, tagged with the symbol \code{tidygenclust_gl_fill};
 \item \code{ctx}: an external pointer to the data that the function reads (its
 context);
-\item \code{n_indiv}, \code{n_loci}: the numbers of individuals and loci, in the order
-of the rows of \code{x} and of \code{\link[tidypopgen:show_loci]{tidypopgen::show_loci()}} (which label the
-rows of Q and of P);
+\item \code{n_indiv}, \code{n_loci}: the numbers of individuals and loci, in the
+order of the rows of \code{x} and of \code{\link[tidypopgen:show_loci]{tidypopgen::show_loci()}} (which label
+the rows of Q and of P);
+\item optionally, for data larger than the memory, \code{prefetch}: an external
+pointer to a C function that asks the operating system to read a
+range of loci into memory, tagged with the symbol
+\code{tidygenclust_gl_prefetch} (called when \code{gt_radmix()} streams the
+data); and \code{locus_bytes}: the number of bytes of storage per locus,
+from which \code{gt_radmix()} decides whether to stream and sets the size
+of the chunks (without it, the data are streamed only when the option
+\code{tidygenclust.radmix_stream} is \code{TRUE});
 }
 
 and any other element that must stay alive while \code{gt_radmix()} uses
 the source (e.g. the file-backed matrix that the context points into).
-The C function is specified in the header
+The C functions are specified in the header
 \code{include/tidygenclust/radmix_gl_source.h} of the installed package,
 which a package can copy (or use with \code{LinkingTo: tidygenclust}):
-it gives the likelihoods of 1 and 2 copies of \code{allele2} relative to
-that of 0 copies, and whether each individual has data, and it is
-called from several threads, so it must not call R. The file
-\code{src/radmix_gl_source.cpp} of tidygenclust's sources is an example,
-used by its tests. \code{P} then gives the frequency of \code{allele2}.
-Starts from the SVD and imputed genotypes are not available for
-genotype likelihoods: \code{gt_radmix()} checks them itself,
-and calls a method with \code{x} alone (\code{use_imputed} is only given to the
-method for a \code{gen_tibble}, when it is \code{TRUE}).
+\code{fill} gives the likelihoods of 1 and 2 copies of \code{allele2} relative to
+that of 0 copies, and whether each individual has data. Both functions
+are called from several threads, so they must not call R. The file
+\code{src/radmix_gl_source.cpp} of tidygenclust's sources is an example (of
+\code{fill} only), used by its tests. \code{P} then gives the frequency of
+\code{allele2}.
+
+\code{gt_radmix()} calls a method with \code{x} alone, unless
+\code{use_imputed = TRUE}, which it passes on. Imputed genotypes are not
+available for genotype likelihoods: \code{gt_radmix()} refuses them itself,
+whether or not the method does.
 
 The list for a \code{gen_tibble} is internal to tidygenclust, and may
 change.

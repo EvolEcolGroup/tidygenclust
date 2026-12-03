@@ -14,8 +14,11 @@
 #' feasible set and accepted only if it improves on the log-likelihood of
 #' x0; otherwise x2 is used.
 #'
-#' @param data the output of `radmix_prepare()` (possibly with a
-#'   cross-validation mask, see `radmix_set_cv()`)
+#' @param data the data of `gt_radmix()`: the list returned by
+#'   `gt_radmix_data()` (genotypes, or a source of genotype likelihoods),
+#'   with the elements that `gt_radmix()` adds (`radmix_stream_mode()`,
+#'   `gl_curvature`), and possibly a cross-validation mask (see
+#'   `radmix_set_cv()`)
 #' @param k the number of ancestral populations
 #' @param init_q optional matrix (individuals x K) of starting ancestry
 #'   proportions
@@ -57,24 +60,14 @@ radmix_fit <- function(data, k, init_q = NULL, init_p = NULL,
   # radmix_fit_cpp(), so set.seed() makes fits reproducible
   # (gt_radmix() handles the seeds). Starting values are passed in the
   # user layout (individuals x K and loci x K), as are the estimates returned.
-  # The C++ function takes them as numeric matrices or NULL. (Rcpp would also
-  # convert an integer matrix, so this conversion only makes the storage
-  # mode explicit: the callers in the package already pass doubles.)
-  as_double_matrix <- function(x) {
-    if (is.null(x)) {
-      return(NULL)
-    }
-    storage.mode(x) <- "double"
-    x
-  }
+  # The C++ function takes them, and sup_q, as numeric matrices or NULL
+  # (Rcpp converts an integer matrix to doubles).
   radmix_fit_cpp(
     data,
-    k = k,
-    init_q = as_double_matrix(init_q),
-    init_p = as_double_matrix(init_p),
+    k = k, init_q = init_q, init_p = init_p,
     fix_q = fix_q, fix_p = fix_p, max_iter = max_iter, rtol = rtol,
     step_tol = step_tol,
     n_em_iter = n_em_iter, n_qn = n_qn, n_cores = n_cores,
-    verbose = verbose, sup_q = as_double_matrix(sup_q)
+    verbose = verbose, sup_q = sup_q
   )
 }

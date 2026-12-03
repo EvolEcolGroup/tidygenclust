@@ -146,12 +146,10 @@ test_that("the installers report a missing environment", {
     tgc_adamixture_install(),
     "'tidygenclust_no_such_env' does not exist"
   )
-  if (Sys.info()[["sysname"]] != "Darwin") {
-    expect_error(
-      tgc_admixture_install(),
-      "'tidygenclust_no_such_env' does not exist"
-    )
-  }
+  expect_error(
+    tgc_admixture_install(),
+    "'tidygenclust_no_such_env' does not exist"
+  )
   expect_error(tgc_tools_install(tools = "clumppling"), "should be one of")
 })
 

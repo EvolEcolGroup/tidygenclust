@@ -63,7 +63,8 @@ includes a detailed description of how to align multiple runs of
 clustering and compare them. There are also several articles in the "Articles"
 section of the website of the package:
 
-1) Benchmarking `gt_radmix()` against ADMIXTURE, fastmixture and ADAMIXTURE.
+1) Benchmarking `gt_radmix()` against ADMIXTURE, fastmixture, ADAMIXTURE and
+OpenADMIXTURE.jl.
 
 2) Benchmarking `gt_clumppling()` against the python clumppling.
 

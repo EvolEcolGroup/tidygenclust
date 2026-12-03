@@ -34,10 +34,10 @@ tidypopgen::theme_distruct
 tidypopgen::scale_fill_distruct
 
 # re-export gt_admixture(), the wrapper of the ADMIXTURE binary that
-# tgc_admixture_install() installs, so that it is available as
-# tidygenclust::gt_admixture(); it will later move into tidygenclust (and be
-# deprecated in tidypopgen), and code that calls it from tidygenclust will
-# keep working
+# tgc_admixture_install() installs (documented in tidypopgen), so that it is
+# available as tidygenclust::gt_admixture(); if it later moves into
+# tidygenclust (see dev_notes/admixture_move.md), code that calls it from
+# tidygenclust will keep working
 
 #' @importFrom tidypopgen gt_admixture
 #' @export

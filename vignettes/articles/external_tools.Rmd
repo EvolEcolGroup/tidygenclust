@@ -31,8 +31,7 @@ In this article, we show how to install the three programs and how to run
 them, alongside `gt_radmix()`, on the lizard *Anolis
 punctatus* dataset (Prates et al. 2018) used in the main vignette, and we check that
 the four programs give consistent ancestry proportions. For a comparison
-of their performance, see the article "Benchmarking gt_radmix() against
-ADMIXTURE, fastmixture and ADAMIXTURE".
+of their performance, see the article "Benchmarking gt_radmix()".
 
 `gt_radmix()` estimates individual ancestry proportions (Q) and ancestral
 allele frequencies (P) with the method and the algorithm of ADMIXTURE,

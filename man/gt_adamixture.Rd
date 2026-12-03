@@ -18,8 +18,8 @@ gt_adamixture(
 )
 }
 \arguments{
-\item{x}{either a \code{\link[tidypopgen:gen_tibble]{tidypopgen::gen_tibble}}, or the name of the binary plink
-file (without the .bed extension)}
+\item{x}{either a \code{\link[tidypopgen:gen_tibble]{tidypopgen::gen_tibble}}, or the prefix of a set of
+PLINK files (the path of the .bed file without its extension)}
 
 \item{k}{the number of ancestral components (clusters), either a single value
 or a vector}
@@ -38,7 +38,8 @@ less than \code{tol} between iterations (0.1)}
 
 \item{max_iter}{the maximum number of iterations (10000)}
 
-\item{no_freqs}{do not save P-matrix (TRUE)}
+\item{no_freqs}{boolean; if \code{TRUE} (the default), the P matrices are not
+returned}
 
 \item{cv}{the number of cross-validation folds, greater than 1 (NULL, no
 cross-validation)}
@@ -47,8 +48,13 @@ cross-validation)}
 (TRUE)?}
 }
 \value{
-an object of class \code{gt_admix}. See \code{\link[tidypopgen:gt_admixture]{tidypopgen::gt_admixture()}} for
-details. As for \code{\link[=gt_radmix]{gt_radmix()}}, the P matrices give the frequency of the
+an object of class \code{gt_admix} (see \code{\link[tidypopgen:gt_admixture]{tidypopgen::gt_admixture()}}):
+a list with the value of k of each run (\code{k}), their Q matrices (\code{Q}), P
+matrices (\code{P}, unless \code{no_freqs}) and cross-validation errors (\code{cv}, if
+\code{cv} is set), the name of the algorithm (\code{algorithm}) and, for a
+\code{gen_tibble}, the ids of the individuals (\code{id}) and, if it is grouped,
+their group (\code{group}). The runs are in the order of \code{k}, and then of the
+seeds. As for \code{\link[=gt_radmix]{gt_radmix()}}, the P matrices give the frequency of the
 alternate allele of each locus (for PLINK files, of the first allele in
 the bim file).
 }
