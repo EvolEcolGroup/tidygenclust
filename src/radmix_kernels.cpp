@@ -291,6 +291,15 @@ static_assert(TILE_J % 2 == 0, "TILE_J must be even");
 // (the blocked P-side Hessians store the d2 of a block of loci in rows of
 // TILE_I values)
 static_assert(TILE_J <= TILE_I, "TILE_J must not exceed TILE_I");
+// (a pass in chunks, streaming or chunk_q, adds up the buffered loci of the
+// blocked Q-side Hessians at the end of each chunk, made of whole blocks of
+// TILE_J loci: only with TILE_J a multiple of HB_L are the loci buffered in
+// the same groups as in one run over all of them, and the results
+// bit-identical to the usual layout, see accum_q_block(); a value of
+// -DRADMIX_TILE_J that breaks this must not compile)
+static_assert(TILE_J % HB_L == 0,
+              "TILE_J must be a multiple of HB_L, for passes in chunks to "
+              "give the same results as the usual layout");
 // (the bit mask of a training view gives one 64-bit word per slice, see
 // slice_geno())
 static_assert(TILE_I == 64, "slice_geno() requires TILE_I == 64");
