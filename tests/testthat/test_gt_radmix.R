@@ -396,10 +396,10 @@ test_that("a fixed Q is kept exactly at its starting value", {
 test_that("gt_radmix() fits genotype likelihoods given by another package", {
   # A package that stores genotype likelihoods gives them to gt_radmix()
   # through its method of gt_radmix_data(). Here, a grouped gen_tibble with a
-  # class of its own,
-  # whose method gives the likelihoods of hard calls of its genotypes
-  # (likelihood 1 for the observed genotype and 0 for the others, no data
-  # for a missing one), so that the fit is that of the genotypes.
+  # class of its own, whose method gives the likelihoods of hard calls of
+  # its genotypes (likelihood 1 for the observed genotype and 0 for the
+  # others, no data for a missing one), so that the fit is that of the
+  # genotypes.
   sim <- radmix_simulate_admixed(n = 30, m = 150, k = 2, seed = 2)
   hard_ll <- array(-Inf, c(dim(sim$genotypes), 3))
   for (gg in 0:2) {
