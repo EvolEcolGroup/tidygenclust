@@ -54,8 +54,7 @@
 // the work that only serves those columns: their quadratic programs, and
 // their sums over the loci wherever the block structure allows (see
 // q_side()). The P-side passes use every individual, fixed or not. Without
-// a mask (fixed = NULL, the default), every column is updated, exactly as
-// before the mask existed.
+// a mask (fixed = NULL, the default), every column is updated.
 //
 // Common arguments:
 //   geno     the genotypes (I individuals x J loci), see radmix_geno_access.h
@@ -84,18 +83,21 @@ double loglik(const GenoView& geno, const double* q, const double* p, int K,
 // p_new (K x J). The result is not projected: each column of q_new is on
 // the simplex, but p_new can be exactly 0 or 1 (see em()). If fixed is not
 // NULL, the individuals i with fixed[i] != 0 keep their column of q (see
-// "Fixed individuals" below).
+// "Fixed individuals" above).
 void em(const GenoView& geno, const double* q, const double* p, int K,
         double* q_new, double* p_new, int n_cores,
         const unsigned char* fixed = nullptr);
 
 // The gradient (K x I) and negative Hessian (K x K x I) of L with respect to
-// each column of q.
+// each column of q. (Only for the tests and data-raw/radmix/profile_eur.R,
+// through radmix_grad_q_cpp(): the fit uses them inside update_q(), without
+// storing them.)
 void grad_q(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores);
 
 // The gradient (K x J) and negative Hessian (K x K x J) of L with respect to
-// each column of p.
+// each column of p. (Only for the tests and data-raw/radmix/profile_eur.R,
+// through radmix_grad_p_cpp().)
 void grad_p(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores);
 

@@ -1,3 +1,8 @@
+# The passes over the genotypes of gt_radmix() (src/radmix_kernels.cpp,
+# through their wrappers in src/radmix_exports.cpp), against the reference
+# implementation in R (helper-radmix-reference.R), on genotypes and on
+# genotype likelihoods
+
 sim <- radmix_simulate_admixed(n = 60, m = 200, k = 3, missing = 0.05)
 
 test_that("kernels match the reference on simulated data with missing values", {
@@ -110,16 +115,15 @@ test_that("loglik handles extreme frequencies and non-integer dosages", {
   # non-integer dosages)
   dat <- inp$dat
   dat$lut[1:3] <- c(0, 0.7, 2)
-  geno <- dat
   g <- radmix_decode(dat)
   expect_true(any(g == 0.7, na.rm = TRUE))
   expect_equal(
-    radmix_loglik_cpp(geno, st$q, st$p, 2),
+    radmix_loglik_cpp(dat, st$q, st$p, 2),
     radmix_ref_loglik(g, inp$n, st$q, st$p),
     tolerance = 1e-10
   )
   expect_equal(
-    radmix_update_q_loglik_cpp(geno, st$q, st$p, 2)$loglik,
+    radmix_update_q_loglik_cpp(dat, st$q, st$p, 2)$loglik,
     radmix_ref_loglik(g, inp$n, st$q, st$p),
     tolerance = 1e-10
   )

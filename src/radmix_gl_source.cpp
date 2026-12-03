@@ -1,15 +1,15 @@
 // An example of a source of genotype likelihoods for gt_radmix(): the
 // likelihoods of every individual and locus held in memory, as dense
 // matrices. tidygenclust does not store genotype likelihoods itself: a
-// package that does implements the same
-// interface (inst/include/tidygenclust/radmix_gl_source.h) on its own
-// storage, and returns the source from its method of gt_radmix_data(). This
-// one is used by the tests (radmix_test_gl() in
-// tests/testthat/helper-radmix-data.R), so that the kernels can be checked
-// on genotype likelihoods without any other package, and it shows what a
-// source has to provide: a context, created and checked here in R's main
-// thread, and a function that only copies the likelihoods of a slice out of
-// it (called by the kernels from any thread).
+// package that does implements the same interface
+// (inst/include/tidygenclust/radmix_gl_source.h) on its own storage, and
+// returns the source from its method of gt_radmix_data(). This one is used
+// by the tests (radmix_test_gl() in tests/testthat/helper-radmix-data.R)
+// and by the benchmarks of data-raw/radmix/gl/, so that the kernels can be
+// checked on genotype likelihoods without any other package, and it shows
+// what a source has to provide: a context, created and checked here in R's
+// main thread, and a function that only copies the likelihoods of a slice
+// out of it (called by the kernels from any thread).
 
 #include <Rcpp.h>
 #include <tidygenclust/radmix_gl_source.h>
@@ -33,6 +33,7 @@ extern "C" void radmix_gl_dense_fill(const void* ctx, size_t i0, size_t ni,
                                      size_t j, double* e1, double* e2,
                                      double* obs) {
   const RadmixDenseGl* d = static_cast<const RadmixDenseGl*>(ctx);
+  // the offset of individual i0 at locus j in the column-major matrices
   const size_t off = j * d->n_indiv + i0;
   for (size_t ii = 0; ii < ni; ii++) {
     e1[ii] = d->e1[off + ii];
@@ -62,6 +63,8 @@ Rcpp::List radmix_gl_dense_source_cpp(const Rcpp::NumericMatrix& e1,
       Rcpp::stop("'e1' and 'e2' must be positive and finite.");
     if (obs[x] == NA_LOGICAL) Rcpp::stop("'obs' must not be NA.");
   }
+  // the context, a copy of the three matrices (obs as 0 and 1), owned by
+  // its external pointer (whose finaliser deletes it)
   Rcpp::XPtr<RadmixDenseGl> ctx(new RadmixDenseGl, true);
   ctx->n_indiv = n;
   ctx->e1.assign(e1.begin(), e1.end());
