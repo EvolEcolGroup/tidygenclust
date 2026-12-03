@@ -1,35 +1,35 @@
-#' autoplot for clumppling objects
+#' Plot the modes of a `gt_clumppling` object
 #'
-#' An autoplot method to generate quick visualisations for [`gt_clumppling`]
-#' objects. Available types are:
-#' - 'modes': all aligned modes in structure plots over a multipartite graph,
-#' where better alignment between the modes is indicated by the darker color of
-#' the edges connecting their structure plots (the colour scale of the costs of
-#' optimal alignment is shown in an empty cell of the grid, if there is one),
-#' and the number of replicates in each mode is given in brackets.
-#' - 'modes_within_k': all the modes with `k` clusters, in a series of
-#' structure plots.
-#' - 'major_modes': the major modes of each K aligned in a series of structure
-#' plots.
-#' - 'all_modes': all aligned modes in a series of structure plots.
+#' `autoplot()` draws the modes of a [`gt_clumppling`] object as structure
+#' plots, for a quick inspection of the results.
 #'
-#' `autoplot` produces simple plots to quickly inspect an object. They are not
-#' customisable; we recommend that you use `ggplot2` to produce publication
-#' ready plots.
+#' The types of plot are:
+#' - "modes" (the default): all the modes on a grid, with one row per K and
+#'   one column per rank of the modes, linked as a multipartite graph whose
+#'   edges join the modes of consecutive values of K. Darker edges mean better
+#'   alignments (lower costs); their colour scale is shown in an empty cell of
+#'   the grid, if there is one. The number of replicates of each mode is given
+#'   in brackets.
+#' - "modes_within_k": the modes with K = `k`, one above the other.
+#' - "major_modes": the major mode of each K, one above the other.
+#' - "all_modes": all the modes, one above the other.
 #'
-#' If you would like to generate an annotated autoplot, ensure that all
-#' individuals from the same population are adjacent to one another in the
-#' Q-matrix or gt_admix object supplied to gt_clumppling. Autoplot 'group'
-#' argument requires that all individuals from the same group are adjacent.
+#' These plots are not customisable: for publication-ready figures, use
+#' `ggplot2` with the ancestry proportions of the modes given by
+#' [`tidy()`][tidy.gt_clumppling()].
 #'
 #' @param object a [`gt_clumppling`] object
-#' @param type the type of plot, one of 'modes', 'modes_within_k', 'major_modes'
-#'   or 'all_modes'.
-#' @param group a vector of membership to a-priori groups (e.g. populations).
-#'   Note that individuals from the same group need to be adjacent to each other
-#' @param k the k value to be plotted if 'type' is 'modes_within_k'
-#' @param ... not used at the moment
-#' @returns a plot
+#' @param type the type of plot, one of "modes" (the default),
+#'   "modes_within_k", "major_modes" and "all_modes" (see Details)
+#' @param group an optional vector (character or factor) with the group (e.g.
+#'   the population) of each individual, used to draw and label the boundaries
+#'   between groups. The individuals of each group must be adjacent (see
+#'   `tidypopgen::gt_admix_reorder_q()`). Defaults to `NULL` (no groups).
+#' @param k for `type = "modes_within_k"`, the value of K whose modes are
+#'   plotted (one of the values in `object$K_range`). Defaults to `NULL`;
+#'   required for that type, ignored by the others.
+#' @param ... not used (must be empty)
+#' @returns a `patchwork` object (a ggplot), drawn when printed
 #' @examples
 #' # the runs of ADMIXTURE for K = 2 to 5 of the Cape Verde example of
 #' # clumppling, aligned into modes
@@ -51,7 +51,6 @@
 #' autoplot(clump_res, type = "modes_within_k", k = 3)
 #' @rdname autoplot_gt_clumppling
 #' @export
-
 autoplot.gt_clumppling <- function(
   object,
   type = c("modes", "modes_within_k", "major_modes", "all_modes"),
@@ -71,18 +70,14 @@ autoplot.gt_clumppling <- function(
     # values equals the number of distinct values
     if (length(rle(group)$values) != length(unique(group))) {
       stop(
-        paste0(
-          "values in 'group' are not ordered (they should be ",
-          "in consecutive blocks, one per group)"
-        )
+        "values in 'group' are not ordered (they should be ",
+        "in consecutive blocks, one per group)"
       )
     }
     if (length(group) != object$N) {
       stop(
-        paste0(
-          "'group' should be of the same length ",
-          "as the original data (as found in object$N)"
-        )
+        "'group' should be of the same length ",
+        "as the original data (as found in object$N)"
       )
     }
     # the position of the last individual of each group, with the groups in
@@ -151,18 +146,20 @@ plot_mode_list <- function(object, labels, y_labels, group_x) {
   }, labels, y_labels, USE.NAMES = FALSE)
 }
 
-# a compact q plot to use as a panel
-# @param q_tidied a q values tidied with tidy
-# @param y_lab the y label if present
-# @param group_x the x values where groups switch, a black line will be
-#   plotted here
+# A compact structure plot of the Q matrix of a mode, used as a panel by
+# autoplot.gt_clumppling() and plot_modes()
+# @param q_tidied the Q matrix of a mode, tidied with tidy_q()
+# @param y_lab the label of the y axis ("" for none)
+# @param group_x the position of the last individual of each group, named
+#   after the groups (see autoplot.gt_clumppling()), or NULL: a vertical line
+#   is drawn after each group, and the groups are labelled on the x axis
 plot_q <- function(q_tidied, y_lab = "", group_x) {
   # a structure plot: one bar per individual (at x = its index), split into
   # its membership to each cluster. Bars have width 1, so that there is no
   # space between individuals, and the clusters are stacked in reverse order
   # (the first cluster at the bottom); the distruct theme and colours are the
-  # ones used by tidypopgen for gt_admix objects
-  # the bars are drawn at positions 1 to N: after
+  # ones used by tidypopgen for gt_admix objects.
+  # The bars are drawn at positions 1 to N: after
   # subset_gt_clumppling(indivs = ), the ids are the original indices of the
   # individuals (e.g. 301 to 399), whereas the boundaries of the groups
   # (group_x) and the annotations of plot_modes() count from the first
@@ -226,7 +223,7 @@ plot_q <- function(q_tidied, y_lab = "", group_x) {
       )
   } else {
     # without groups, the individual indices on the x axis are not useful
-    plt <- plt + ggplot2::theme(axis.text.x = ggplot2::element_blank(), )
+    plt <- plt + ggplot2::theme(axis.text.x = ggplot2::element_blank())
   }
 
   plt

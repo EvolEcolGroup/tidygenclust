@@ -31,7 +31,8 @@ clumppling_run <- function(q_data, cd_method = "louvain", cd_res = 1,
 
   # align within K, and detect and extract modes; the results are lists with
   # one element per K (in increasing order), named "K2", "K3", ...
-  cd_res_list <- list()
+  # (modes_by_k is cd_res_list in py_rclumppling.py)
+  modes_by_k <- list()
   for (k in k_range) {
     # the replicates with this K, in their order in the input (replicate r
     # of this K is named "<i>_K<k>R<r>", see clumppling_prepare_q_list())
@@ -51,7 +52,7 @@ clumppling_run <- function(q_data, cd_method = "louvain", cd_res = 1,
     # 3. representative and average Q matrix, and statistics, of each mode
     # (named "K<k>M1", "K<k>M2", ...)
     k_label <- paste0("K", k)
-    cd_res_list[[k_label]] <- clumppling_extract_modes(modes,
+    modes_by_k[[k_label]] <- clumppling_extract_modes(modes,
       aligned$cost, q_names_k, q_list_k, aligned$pattern,
       label_prefix = paste0(k_label, "M")
     )
@@ -60,8 +61,8 @@ clumppling_run <- function(q_data, cd_method = "louvain", cd_res = 1,
   # align modes across K: each mode is summarised by the Q matrix of its
   # representative replicate (use_rep) or by the average of its replicates
   # (aligned to the representative); both lists have one element per K
-  mode_names_list <- lapply(cd_res_list, function(x) x$mode_stats$Mode)
-  q_modes_list <- lapply(cd_res_list, function(x) {
+  mode_names_list <- lapply(modes_by_k, function(x) x$mode_stats$Mode)
+  q_modes_list <- lapply(modes_by_k, function(x) {
     if (use_rep) x$rep_q_modes else x$avg_q_modes
   })
   across_k <- clumppling_align_across_k(k_range, q_modes_list,
@@ -85,10 +86,11 @@ clumppling_run <- function(q_data, cd_method = "louvain", cd_res = 1,
   )
 
   # all modes, by increasing K and then by mode number; the data.frames of
-  # the different K are stacked, as pd.concat() in python
+  # the different K are stacked by rbind_by_k(), as by pd.concat() over
+  # cd_res_list in py_rclumppling.py
   mode_names <- unlist(mode_names_list, use.names = FALSE)
-  rbind_cd <- function(element) {
-    out <- do.call(rbind, unname(lapply(cd_res_list, `[[`, element)))
+  rbind_by_k <- function(element) {
+    out <- do.call(rbind, unname(lapply(modes_by_k, `[[`, element)))
     rownames(out) <- NULL
     out
   }
@@ -98,7 +100,7 @@ clumppling_run <- function(q_data, cd_method = "louvain", cd_res = 1,
     mode_names = mode_names,
     aligned_modes = unname(aligned_qs[mode_names]),
     cost_acrossK = across_k$cost_acrossK,
-    mode_stats = rbind_cd("mode_stats"),
-    mode_alignment = rbind_cd("align_info")
+    mode_stats = rbind_by_k("mode_stats"),
+    mode_alignment = rbind_by_k("align_info")
   )
 }

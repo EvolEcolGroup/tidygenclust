@@ -129,7 +129,7 @@ test_that("community detection methods give the same modes as python", {
       info = method
     )
   }
-  # with the test for community structure (not available in tidygenclust)
+  # with the test for community structure (test_comm)
   res <- gt_clumppling(capeverde, test_comm = TRUE, seed = 42)
   py_modes <- communities_to_modes(lapply(
     ref$capeverde_within_k,

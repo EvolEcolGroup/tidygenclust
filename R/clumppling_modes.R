@@ -60,10 +60,12 @@ clumppling_find_repr_modes <- function(modes, cost_mat) {
 #' @param pattern the alignment patterns between replicates (see
 #'   `clumppling_align_within_k()`)
 #' @param label_prefix prefix for the mode labels (e.g. "K3M")
-#' @returns a list with elements `modes`, `repr_modes`, `mode_stats` (a
-#'   data.frame), `align_info` (a data.frame with the alignment of each
-#'   replicate to the representative of its mode), `rep_q_modes` and
-#'   `avg_q_modes`
+#' @returns a list with elements `repr_modes` (the index of the
+#'   representative of each mode), `mode_stats` (a data.frame),
+#'   `align_info` (a data.frame with the alignment of each replicate to the
+#'   representative of its mode), `rep_q_modes` and `avg_q_modes` (lists with
+#'   the Q matrix of the representative and the average Q matrix of each
+#'   mode)
 #' @keywords internal
 #' @noRd
 clumppling_extract_modes <- function(modes, cost_mat, q_names, q_list,
@@ -131,7 +133,6 @@ clumppling_extract_modes <- function(modes, cost_mat, q_names, q_list,
     )
   }
   list(
-    modes = modes,
     repr_modes = repr_modes,
     mode_stats = do.call(rbind, mode_stats),
     align_info = do.call(rbind, align_info),

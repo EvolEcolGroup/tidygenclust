@@ -10,8 +10,8 @@
 #'
 #' Each matrix is validated and rescaled, matrices with K = 1 are dropped, and
 #' the remaining ones are grouped by K and named as the processed files of
-#' clumppling (e.g. "3_K2R1" is the first replicate with K = 2, and the third
-#' matrix overall once sorted by K).
+#' clumppling (e.g. with four replicates with K = 2, "5_K3R1" is the first
+#' replicate with K = 3, and the fifth matrix once sorted by K).
 #' @param q_list a list of Q matrices (individuals x K), e.g. the element `Q`
 #'   of a `gt_admix` object
 #' @param tolerance tolerance used to check that rows sum to 1
