@@ -71,8 +71,8 @@ parts:
   log-likelihoods they reach.
 
 We also compare the memory used by the programs, which is important for large
-dataset. The other packages store the genotypes in a 2-bit
-packed encoding, whilst gt_radmix() use a byte per genotype with memory mapping,
+datasets. The other packages store the genotypes in a 2-bit
+packed encoding, whilst `gt_radmix()` uses a byte per genotype with memory mapping,
 meaning that, whilst it uses more memory, it can also effectively stream data
 when it runs out of memory. The section
 [Data larger than the memory](#data-larger-than-the-memory),
