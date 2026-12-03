@@ -16,10 +16,10 @@
 #' `FALSE` (neither: the usual layout), or `NULL` (the default) to stream
 #' when the bytes of the backing file read by a pass exceed `0.8` times the
 #' memory available (`radmix_mem_available()`), and to use `chunk_q`
-#' otherwise. The option `tidygenclust.radmix_chunk_mb` sets the size of
-#' the chunks (in MB; by default, when streaming, a sixteenth of the memory
-#' available, between 16 and 256 MB, and in memory
-#' `radmix_chunk_q_mb()`).
+#' otherwise (any other value is an error). The option
+#' `tidygenclust.radmix_chunk_mb` sets the size of the chunks (in MB; by
+#' default, when streaming, a sixteenth of the memory available, between 16
+#' and 256 MB, and in memory `radmix_chunk_q_mb()`).
 #'
 #' @param data the data of `gt_radmix()`
 #' @returns `data`, with `stream` and `chunk_q` (`TRUE` or `FALSE`),
@@ -33,6 +33,13 @@ radmix_stream_mode <- function(data) {
   # stream if the option says so or, by default, if a pass reads more than
   # 0.8 times the memory available (never when its size is unknown)
   opt <- getOption("tidygenclust.radmix_stream", default = NULL)
+  # (any other value is an error: e.g. "yes", NA or 1 would turn streaming
+  # off below, but leave the chunks in memory on)
+  if (!(is.null(opt) || isTRUE(opt) || isFALSE(opt))) {
+    stop("option 'tidygenclust.radmix_stream' must be TRUE, FALSE or NULL",
+      call. = FALSE
+    )
+  }
   stream <- if (is.null(opt)) {
     is.finite(bytes) && bytes > 0.8 * mem
   } else {
@@ -54,7 +61,13 @@ radmix_stream_mode <- function(data) {
       radmix_chunk_q_mb()
     }
   }
-  if (!(length(chunk_mb) == 1 && is.numeric(chunk_mb) && chunk_mb > 0)) {
+  # a single positive number: a numeric NA (NA_real_, NaN) is excluded
+  # before the comparison, which would give NA (and an obscure error from
+  # if()); Inf is accepted, and gives a single chunk of all the loci (the C++
+  # code caps the number of loci of a chunk)
+  valid_mb <- length(chunk_mb) == 1 && is.numeric(chunk_mb) &&
+    !is.na(chunk_mb) && chunk_mb > 0
+  if (!valid_mb) {
     stop("option 'tidygenclust.radmix_chunk_mb' must be a positive number",
       call. = FALSE
     )

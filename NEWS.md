@@ -10,6 +10,9 @@
   `"plink"`)
 * `gt_radmix()`: fix a spurious warning about a missing cgroup file on Linux
   (e.g. for processes in the root cgroup)
+* `gt_radmix()`: fix the checks of its options: `tidygenclust.radmix_stream`
+  must be `TRUE`, `FALSE` or `NULL`, and `tidygenclust.radmix_chunk_mb = NA`
+  gives a clear error
 
 # tidygenclust 0.2.0
 * `gt_radmix()` streams data larger than the memory: its passes read the

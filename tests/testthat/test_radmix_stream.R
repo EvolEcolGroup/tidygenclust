@@ -139,6 +139,33 @@ test_that("streaming is chosen from the size of the data", {
   expect_identical(s$chunk_bytes, 2 * 2^20)
   withr::local_options(tidygenclust.radmix_chunk_mb = -1)
   expect_error(radmix_stream_mode(dat), "radmix_chunk_mb")
+  # a numeric NA used to fail in if() with an obscure error
+  for (bad_mb in list(NA, NA_real_, NaN, "2", c(1, 2))) {
+    withr::with_options(
+      list(tidygenclust.radmix_chunk_mb = bad_mb),
+      expect_error(
+        radmix_stream_mode(dat),
+        "option 'tidygenclust.radmix_chunk_mb' must be a positive number"
+      )
+    )
+  }
+  # Inf is a single chunk of all the loci
+  withr::with_options(
+    list(tidygenclust.radmix_chunk_mb = Inf),
+    expect_identical(radmix_stream_mode(dat)$chunk_bytes, Inf)
+  )
+  # values of the streaming option other than TRUE, FALSE and NULL used to
+  # turn streaming off but leave the chunks in memory on
+  withr::local_options(tidygenclust.radmix_chunk_mb = NULL)
+  for (bad_stream in list("yes", NA, 1, c(TRUE, TRUE))) {
+    withr::with_options(
+      list(tidygenclust.radmix_stream = bad_stream),
+      expect_error(
+        radmix_stream_mode(dat),
+        "option 'tidygenclust.radmix_stream' must be TRUE, FALSE or NULL"
+      )
+    )
+  }
   # the memory available is a positive number of bytes
   expect_gt(radmix_mem_available(), 0)
   # a source of genotype likelihoods without locus_bytes has no known size
