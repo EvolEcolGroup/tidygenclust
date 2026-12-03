@@ -136,12 +136,13 @@ radmix_prepare <- function(x, use_imputed = FALSE) {
   rows <- vctrs::vec_data(x$genotypes)
   cols <- tidypopgen::show_loci(x)$big_index
 
-  # decode raw bytes ourselves rather than relying on the live code256
-  # Bytes 0, 1 and 2 are the counts of the alternate allele (R indices 1:3
-  # correspond to bytes 0:2). Imputed genotypes are stored as bytes 4, 5 and
-  # 6 (bigsnpr's CODE_IMPUTE_PRED), and are only used if requested. Every
-  # other byte (including 3, the code for missing data) maps to NA, which the
-  # C++ code treats as missing.
+  # Decode the raw bytes with our own table rather than with the code256 of
+  # the FBM, which gt_set_imputed() switches between the raw calls and the
+  # imputed values. Bytes 0, 1 and 2 are the counts of the alternate allele
+  # (R indices 1:3 correspond to bytes 0:2). Imputed genotypes are stored as
+  # bytes 4, 5 and 6 (bigsnpr's CODE_IMPUTE_PRED), and are only used if
+  # requested. Every other byte (including 3, the code for missing data)
+  # maps to NA, which the C++ code treats as missing.
   lut <- rep(NA_real_, 256)
   lut[1:3] <- 0:2
   if (use_imputed) {
@@ -227,11 +228,11 @@ radmix_set_cv <- function(data, cv = NULL) {
     data$cv <- list(mode = 0L, fold = 1L, n_folds = 1L, seed = 0)
     return(data)
   }
-  # The C++ code checks the seed too, but is.finite() also rejects Inf,
-  # which it would let through before casting the seed to a 64-bit integer.
-  # (fold and n_folds are checked in C++.)
-  # (below 2^53, the largest integer that a double holds exactly; the C++
-  # code converts it to a 64-bit integer)
+  # The seed must be a non-negative integer below 2^53, the largest integer
+  # that a double holds exactly (the C++ code casts it to a 64-bit
+  # integer). The C++ code checks it too; checking it here also rejects a
+  # seed that is not a single number with the same message. (fold and
+  # n_folds are checked in C++.)
   seed_ok <- length(cv$seed) == 1 && is.finite(cv$seed) && cv$seed >= 0 &&
     cv$seed < 2^53 && cv$seed == floor(cv$seed)
   if (!seed_ok) {
