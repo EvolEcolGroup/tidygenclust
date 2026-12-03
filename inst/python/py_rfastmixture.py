@@ -7,7 +7,7 @@
 # this file, as modified (see inst/COPYRIGHTS).
 #
 # Modified by Andrea Manica for use with tidygenclust, September 2024 to
-# November 2026: the arguments come from R instead of the command line, the
+# December 2026: the arguments come from R instead of the command line, the
 # estimates are returned to R instead of being written to files, the
 # genotypes can be read from the backing file of a gen_tibble, and the
 # numbers of threads are limited with threadpoolctl.
