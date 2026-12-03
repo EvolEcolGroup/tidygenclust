@@ -204,114 +204,62 @@ gt_fastmixture <- function(
   index <- 1
   for (this_k in as.integer(k)) {
     for (this_rep in seq_len(n_runs)) {
-      # the two namespaces only differ in the cross-validation arguments;
-      # integer arguments are converted explicitly, as python's argparse
-      # would do (R numbers are passed to python as floats)
-      if (is.null(cv)) {
-        rfastmixture_args <- argparse$Namespace(
-          bfile = bfile,
-          K = this_k,
-          threads = as.integer(threads),
-          seed = as.integer(seed[this_rep]),
-          iter = as.integer(iter),
-          tole = tole,
-          batches = as.integer(batches),
-          supervised = supervised,
-          check = as.integer(check),
-          power = as.integer(power),
-          chunk = as.integer(chunk),
-          subsample = subsample,
-          min_subsample = as.integer(min_subsample),
-          max_subsample = as.integer(max_subsample),
-          als_iter = as.integer(als_iter),
-          als_tole = als_tole,
-          no_freqs = no_freqs,
-          random_init = random_init,
-          plink = plink,
-          fbm_dim = fbm_dim,
-          rows = rows,
-          cols = cols,
-          projection = NULL,
-          cv = NULL,
-          cv_tole = NULL
-        )
-        fastmixture_res <- py_rfastmixture$fastmixture_run(
-          args = rfastmixture_args
-        )
-      } else if (cv > 1) {
-        rfastmixture_args <- argparse$Namespace(
-          bfile = bfile,
-          K = this_k,
-          threads = as.integer(threads),
-          seed = as.integer(seed[this_rep]),
-          iter = as.integer(iter),
-          tole = tole,
-          batches = as.integer(batches),
-          supervised = supervised,
-          check = as.integer(check),
-          power = as.integer(power),
-          chunk = as.integer(chunk),
-          subsample = subsample,
-          min_subsample = as.integer(min_subsample),
-          max_subsample = as.integer(max_subsample),
-          als_iter = as.integer(als_iter),
-          als_tole = als_tole,
-          no_freqs = no_freqs,
-          random_init = random_init,
-          plink = plink,
-          fbm_dim = fbm_dim,
-          rows = rows,
-          cols = cols,
-          projection = NULL,
-          cv = as.integer(cv),
-          cv_tole = cv_tole
-        )
-        fastmixture_res <- py_rfastmixture$fastmixture_run(
-          args = rfastmixture_args
-        )
-      }
+      # the fields of the namespace are the command line options of
+      # fastmixture; integer arguments are converted explicitly, as python's
+      # argparse would do (R numbers are passed to python as floats), and
+      # the cross-validation settings are None without cross-validation
+      rfastmixture_args <- argparse$Namespace(
+        bfile = bfile,
+        K = this_k,
+        threads = as.integer(threads),
+        seed = as.integer(seed[this_rep]),
+        iter = as.integer(iter),
+        tole = tole,
+        batches = as.integer(batches),
+        supervised = supervised,
+        check = as.integer(check),
+        power = as.integer(power),
+        chunk = as.integer(chunk),
+        subsample = subsample,
+        min_subsample = as.integer(min_subsample),
+        max_subsample = as.integer(max_subsample),
+        als_iter = as.integer(als_iter),
+        als_tole = als_tole,
+        no_freqs = no_freqs,
+        random_init = random_init,
+        plink = plink,
+        fbm_dim = fbm_dim,
+        rows = rows,
+        cols = cols,
+        projection = NULL,
+        cv = if (is.null(cv)) NULL else as.integer(cv),
+        cv_tole = if (is.null(cv)) NULL else cv_tole
+      )
+      fastmixture_res <- py_rfastmixture$fastmixture_run(
+        args = rfastmixture_args
+      )
 
       # the python function returns Q alone, or a tuple (a list in R) of Q,
       # P (unless no_freqs) and the cross-validation results (if cv, a dict
-      # with the average and standard deviation of the error over folds)
-      if (no_freqs) {
-        if (is.null(cv)) {
-          q_matrix <- tidypopgen::q_matrix(fastmixture_res)
-          adm_list$Q[[index]] <- q_matrix
-          adm_list$k <- sapply(adm_list$Q, ncol)
-        } else {
-          q_matrix <- tidypopgen::q_matrix(fastmixture_res[[1]])
-          adm_list$Q[[index]] <- q_matrix
-          adm_list$k <- sapply(adm_list$Q, ncol)
-          adm_list$cv <- c(
-            adm_list$cv,
-            fastmixture_res[[2]]$avg
-          )
-        }
-      } else {
-        if (is.null(cv)) {
-          names(fastmixture_res) <- c("Q", "P")
-          q_matrix <- tidypopgen::q_matrix(fastmixture_res$Q)
-          p_matrix <- as.matrix(fastmixture_res$P)
-          adm_list$Q[[index]] <- q_matrix
-          adm_list$P[[index]] <- p_matrix
-          adm_list$k <- sapply(adm_list$Q, ncol)
-        } else {
-          names(fastmixture_res) <- c("Q", "P", "cv")
-          q_matrix <- tidypopgen::q_matrix(fastmixture_res$Q)
-          p_matrix <- as.matrix(fastmixture_res$P)
-          adm_list$Q[[index]] <- q_matrix
-          adm_list$P[[index]] <- p_matrix
-          adm_list$k <- sapply(adm_list$Q, ncol)
-          adm_list$cv <- c(
-            adm_list$cv,
-            fastmixture_res$cv$avg
-          )
-        }
+      # with the average and standard deviation of the error over folds,
+      # always the last element): Q alone is wrapped in a list, so that Q is
+      # always the first element and P the second
+      if (no_freqs && is.null(cv)) {
+        fastmixture_res <- list(fastmixture_res)
+      }
+      adm_list$Q[[index]] <- tidypopgen::q_matrix(fastmixture_res[[1]])
+      if (!no_freqs) {
+        adm_list$P[[index]] <- as.matrix(fastmixture_res[[2]])
+      }
+      if (!is.null(cv)) {
+        cv_res <- fastmixture_res[[length(fastmixture_res)]]
+        adm_list$cv <- c(adm_list$cv, cv_res$avg)
       }
       index <- index + 1
     }
   }
+  # the value of k of each run (the number of columns of its Q matrix)
+  adm_list$k <- sapply(adm_list$Q, ncol)
 
   # return list, as a gt_admix object (like tidypopgen::gt_admixture())
   class(adm_list) <- c("gt_admix", class(adm_list))
