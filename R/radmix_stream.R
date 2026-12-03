@@ -30,6 +30,8 @@
 radmix_stream_mode <- function(data) {
   bytes <- radmix_data_bytes(data)
   mem <- radmix_mem_available()
+  # stream if the option says so or, by default, if a pass reads more than
+  # 0.8 times the memory available (never when its size is unknown)
   opt <- getOption("tidygenclust.radmix_stream", default = NULL)
   stream <- if (is.null(opt)) {
     is.finite(bytes) && bytes > 0.8 * mem
@@ -39,6 +41,8 @@ radmix_stream_mode <- function(data) {
   # genotypes in memory: the Q side in chunks (with one segment), unless
   # the option asks for the usual layout
   chunk_q <- !stream && !isFALSE(opt) && !identical(data$kind, "gl_source")
+  # the size of the chunks, in MB: the option, or a default that depends
+  # on the mode
   chunk_mb <- getOption("tidygenclust.radmix_chunk_mb", default = NULL)
   if (is.null(chunk_mb)) {
     chunk_mb <- if (stream) {
@@ -55,6 +59,7 @@ radmix_stream_mode <- function(data) {
       call. = FALSE
     )
   }
+  # the elements read by the C++ code (data_bytes is only informative)
   data$stream <- stream
   data$chunk_q <- chunk_q
   data$chunk_bytes <- chunk_mb * 2^20
@@ -101,6 +106,7 @@ radmix_mem_available <- function() {
     return(Inf)
   }
   lines <- readLines(meminfo, warn = FALSE)
+  # (a line such as "MemAvailable:   12345678 kB", absent from old kernels)
   avail <- grep("^MemAvailable:", lines, value = TRUE)
   mem <- if (length(avail) == 1) {
     as.numeric(sub("^MemAvailable:\\s+(\\d+).*", "\\1", avail)) * 1024
@@ -118,12 +124,15 @@ radmix_cgroup_available <- function() {
   cg <- tryCatch(readLines("/proc/self/cgroup", warn = FALSE),
     error = function(e) character(0)
   )
+  # the number on the first line of a file (NA if it cannot be read, or is
+  # not a number, as "max", which cgroup v2 writes for no limit)
   read_num <- function(f) {
     v <- tryCatch(readLines(f, n = 1, warn = FALSE),
       error = function(e) NA_character_
     )
     suppressWarnings(as.numeric(v))
   }
+  # the value of `key` in a memory.stat file (0 if it cannot be read)
   read_stat <- function(f, key) {
     v <- tryCatch(readLines(f, warn = FALSE),
       error = function(e) character(0)
@@ -134,7 +143,9 @@ radmix_cgroup_available <- function() {
     }
     as.numeric(sub(".* ", "", v))
   }
-  # cgroup v1: the memory controller
+  # cgroup v1: the line of the memory controller in /proc/self/cgroup
+  # ("<id>:<controllers>:<path>"); without a limit, memory.limit_in_bytes
+  # holds a number close to 2^63, hence the test below
   v1 <- grep("^[0-9]+:([^:]*,)?memory(,[^:]*)?:", cg, value = TRUE)
   if (length(v1) == 1) {
     dir <- file.path("/sys/fs/cgroup/memory", sub("^[^:]*:[^:]*:", "", v1))
@@ -146,7 +157,7 @@ radmix_cgroup_available <- function() {
     }
     return(Inf)
   }
-  # cgroup v2
+  # cgroup v2: the line "0::<path>"
   v2 <- grep("^0::", cg, value = TRUE)
   if (length(v2) == 1) {
     dir <- file.path("/sys/fs/cgroup", sub("^0::", "", v2))
