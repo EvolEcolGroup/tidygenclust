@@ -147,3 +147,27 @@ test_that("streaming is chosen from the size of the data", {
   gl$locus_bytes <- 20
   expect_identical(radmix_data_bytes(gl), 100)
 })
+
+test_that("missing cgroup files give no limit, without warnings", {
+  # the file that gives the cgroup of the process, and the mount point of
+  # the cgroup file systems, in a temporary directory
+  root <- withr::local_tempdir()
+  cgroup <- file.path(root, "cgroup")
+  # cgroup v2, a process in the root cgroup "0::/", which has no memory.max
+  # (missing files used to give warnings, which reached gt_radmix())
+  writeLines("0::/", cgroup)
+  expect_no_warning(avail <- radmix_cgroup_available(cgroup, root))
+  expect_identical(avail, Inf)
+  # cgroup v1 without the memory files, and no file for the cgroup
+  writeLines("4:memory:/user.slice", cgroup)
+  expect_no_warning(avail <- radmix_cgroup_available(cgroup, root))
+  expect_identical(avail, Inf)
+  expect_no_warning(avail <- radmix_cgroup_available(tempfile(), root))
+  expect_identical(avail, Inf)
+  # with the files: the limit minus the memory used outside the page cache
+  writeLines("0::/", cgroup)
+  writeLines("1000", file.path(root, "memory.max"))
+  writeLines("600", file.path(root, "memory.current"))
+  writeLines(c("anon 400", "file 100"), file.path(root, "memory.stat"))
+  expect_identical(radmix_cgroup_available(cgroup, root), 500)
+})

@@ -119,21 +119,40 @@ radmix_mem_available <- function() {
 # The room under the memory limit of the cgroup of this process (Inf if
 # there is no limit or it cannot be read): the limit minus the memory
 # charged to the cgroup, not counting its page cache (which the kernel
-# reclaims under the limit)
-radmix_cgroup_available <- function() {
-  cg <- tryCatch(readLines("/proc/self/cgroup", warn = FALSE),
-    error = function(e) character(0)
-  )
-  # the number on the first line of a file (NA if it cannot be read, or is
-  # not a number, as "max", which cgroup v2 writes for no limit)
+# reclaims under the limit). `cgroup` (the file that gives the cgroup of the
+# process) and `root` (where the cgroup file systems are mounted) are
+# arguments only so that the tests can point them to files of their own
+radmix_cgroup_available <- function(cgroup = "/proc/self/cgroup",
+                                    root = "/sys/fs/cgroup") {
+  # (a missing file is not opened, as in read_num() below)
+  cg <- if (file.exists(cgroup)) {
+    tryCatch(readLines(cgroup, warn = FALSE),
+      error = function(e) character(0)
+    )
+  } else {
+    character(0)
+  }
+  # the number on the first line of a file (NA if it does not exist, cannot
+  # be read, or is not a number, as "max", which cgroup v2 writes for no
+  # limit). A missing file is common (e.g. no memory.max for a process in
+  # the root cgroup "0::/", or v1 without the memory files), and is not
+  # opened: readLines() would warn about it before failing, and the warning
+  # would reach the user of gt_radmix()
   read_num <- function(f) {
+    if (!file.exists(f)) {
+      return(NA_real_)
+    }
     v <- tryCatch(readLines(f, n = 1, warn = FALSE),
       error = function(e) NA_character_
     )
     suppressWarnings(as.numeric(v))
   }
-  # the value of `key` in a memory.stat file (0 if it cannot be read)
+  # the value of `key` in a memory.stat file (0 if it does not exist or
+  # cannot be read; a missing file is not opened, as in read_num())
   read_stat <- function(f, key) {
+    if (!file.exists(f)) {
+      return(0)
+    }
     v <- tryCatch(readLines(f, warn = FALSE),
       error = function(e) character(0)
     )
@@ -148,7 +167,7 @@ radmix_cgroup_available <- function() {
   # holds a number close to 2^63, hence the test below
   v1 <- grep("^[0-9]+:([^:]*,)?memory(,[^:]*)?:", cg, value = TRUE)
   if (length(v1) == 1) {
-    dir <- file.path("/sys/fs/cgroup/memory", sub("^[^:]*:[^:]*:", "", v1))
+    dir <- file.path(root, "memory", sub("^[^:]*:[^:]*:", "", v1))
     limit <- read_num(file.path(dir, "memory.limit_in_bytes"))
     used <- read_num(file.path(dir, "memory.usage_in_bytes"))
     cache <- read_stat(file.path(dir, "memory.stat"), "cache")
@@ -160,7 +179,7 @@ radmix_cgroup_available <- function() {
   # cgroup v2: the line "0::<path>"
   v2 <- grep("^0::", cg, value = TRUE)
   if (length(v2) == 1) {
-    dir <- file.path("/sys/fs/cgroup", sub("^0::", "", v2))
+    dir <- file.path(root, sub("^0::", "", v2))
     limit <- read_num(file.path(dir, "memory.max"))
     used <- read_num(file.path(dir, "memory.current"))
     cache <- read_stat(file.path(dir, "memory.stat"), "file")

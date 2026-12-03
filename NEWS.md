@@ -8,6 +8,8 @@
 * new `svd_scores` argument of `gt_radmix()`: corrects the randomised SVD
   start for individuals with many missing genotypes (`"least_squares"` or
   `"plink"`)
+* `gt_radmix()`: fix a spurious warning about a missing cgroup file on Linux
+  (e.g. for processes in the root cgroup)
 
 # tidygenclust 0.2.0
 * `gt_radmix()` streams data larger than the memory: its passes read the
