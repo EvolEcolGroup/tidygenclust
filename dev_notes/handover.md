@@ -1,63 +1,52 @@
 # tidygenclust: handover
 
-Updated 2026-11-28 (laptopX1): 0.2.0 is on `main` and `dev` (same tree),
-ready for Andrea to submit to CRAN: `main`'s #40 merged into `dev` (#43),
-tidypopgen (>= 1.1.0) from CRAN, examples (#45, #47), the fix of undefined
-behaviour found by R-hub's m1-san (#50), Joan Saurina as author, the R-hub
-workflow (#48) and `cran-comments.md` (#52, #53). Checks: `--as-cran`
-locally, win-builder (1 note: new submission, spelling), R-hub linux,
-m1-san, macos-arm64 and windows (all OK), CI green.
-Then #54 re-exported `tidypopgen::gt_admixture()` (the first step of
-moving it into tidygenclust, `admixture_move.md`), listed it under
-ADMIXTURE in the reference index and reordered the tools (managing,
-ADMIXTURE, ADAMIXTURE, fastmixture); #55 brought it to `main`, version
-still 0.2.0. The remote checks above predate #54; CI passed on #54 and #55.
-`summary.md` first. History is in `progress.md`; designs are in the topic
-documents listed in `README.md`.
+Updated 2026-12-03 (laptopX1). The clean-up before CRAN is on the branch
+`cleanup` (PR #58 into `dev`, version 0.2.0.9002): five branches by
+area, merged, then five fixes Andrea chose; results identical to `dev`,
+`R CMD check --as-cran` with the 2 NOTEs of `dev`. The report, with the
+findings left open, is `cleanup_2026-12.md`. 0.2.0 is still on `main`,
+prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
+`progress.md`; designs are in the topic documents listed in `README.md`.
 
 ## Branches
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
+| `cleanup` | the clean-up before CRAN: the five branches below merged, three `data-raw/` leftovers removed, five fixes with tests, 0.2.0.9002, `cleanup_2026-12.md` | `dev` (c564864) | yes | no (PR #58) |
+| `cleanup_radmix_r`, `cleanup_radmix_kernels`, `cleanup_radmix_solvers`, `cleanup_clumppling`, `cleanup_tools` | the clean-up by area (merged into `cleanup` with merge commits, so their hashes stay in its history) | `dev` (c564864) | no | into `cleanup`; delete once the PR merges |
+| `svd_shrinkage` | `svd_scores` (#57) | `dev` | yes | yes (#57): delete, local and origin |
 | `hgdp_plots` | Eirlys's HGDP plotting script (Jan 2025); `dev` has her later version (June 2025) | old `dev` | yes | no: kept until some runs are redone (Andrea, 28 Nov) |
 | `cran_submission` | `main` at the R-hub run (rhub_check needs a branch) | `main` | yes | delete after the submission |
-| `svd_shrinkage` | `svd_scores` of `gt_radmix()` (corrects the SVD start for missing data), 0.2.0.9001, AADR comparison in `admixture_implementation.md`; `svd_weights` dropped (tag `archive/svd-weights`) | `dev` (6604f48) | yes | PR #57 open |
 | `windows` | Ondra's experimental Windows support through WSL2 (`R/wsl_backend.R`, `vignettes/windows.Rmd`, a CI workflow, tests; Oct 2026); its adamixture commits are in `dev` (#30) | `dev` (June) | yes | no PR |
 
-`main` and `dev` have the same tree (0.2.0; `main` has extra merge
-commits; `dev` also has later `dev_notes/`). `reexport_gt_admixture`
-(#54) was deleted when merged (28 Nov).
-
-Deleted 28 Nov (Andrea's go-ahead): `ccr-fd217561-izn297` and
-`adamixture-1.9.6-benchmark` (origin; the first is in `dev` through #41,
-the second, PR #39, was integrated in the article's rewrite), and the
-local `ada196_article`, `radmix_review_fixes` and
-`adamixture-1.9.6-benchmark` (all inside #41).
-Deleted 20 Nov: the local `radmix_extensions` and
-`data-raw/radmix/perf_verification/` (its one file not in the tag
-`archive/radmix-perf-verify` moved to
-`/media/andrea/annex/tmp/claude/tidygenclust/kept/`). Deleted 18 and 17
-Nov: see `progress.md`.
+The worktrees of the five area branches and of `cleanup` are in
+`/media/andrea/annex/tmp/claude/tidygenclust/` (laptopX1), with the
+helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
+`identity_compare.R`, `roxy_doc.R`, the briefs of the agents).
 
 ## Next tasks
 
-### 0. **P2** [review] PR #57 (`svd_shrinkage`): `svd_scores`
+### 0. **P2** [review] PR #58 (`cleanup`): the clean-up before CRAN
 
-- Andrea chose (2 Dec) to keep `svd_scores` only (default `"simple"`)
-  and drop `svd_weights` (tag `archive/svd-weights`). The corrections
-  raise the start's log-likelihood by 1.5 million units and save a few
-  iterations, but did not change the mode reached on the AADR
-  (`admixture_implementation.md`, "`svd_scores`").
-- Done when: CI green and Andrea merges (squash; the version is already
-  bumped to 0.2.0.9001, NEWS item in place). Then delete the branch.
+- Read `cleanup_2026-12.md`: section 4 lists the changes of behaviour (the
+  five fixes), section 5 every commit with a box to tick.
+- Done when: CI green and Andrea merges (merge commit or squash: the area
+  branches are merged with merge commits, so a merge keeps their hashes).
+  Then delete the five `cleanup_*` branches and their worktrees
+  (`git worktree remove`), `svd_shrinkage` (local and origin), and
+  `~/project_temp/claude/tidygenclust/cleanup/` on manica01 (1.1 GB).
 
-### 1. **P2** [andrea] submit 0.2.0 to CRAN
+### 1. **P2** [decide] which version goes to CRAN
 
-- `devtools::submit_cran()` from `main` (the examples, #45-#47, are on `main`);
-  `cran-comments.md` is ready. Then delete the branch `cran_submission`.
-  After acceptance: tag the release, then
-  bump `dev` to 0.2.0.9000 (re-add `Remotes: EvolEcolGroup/tidypopgen@dev`
-  only if `dev` needs unreleased tidypopgen).
+- 0.2.0 on `main` was prepared and checked on 28 Nov (win-builder, R-hub,
+  `cran-comments.md`). `dev` now has `init = "svd_block"`, `svd_scores`
+  and the clean-up (its documentation is clearer and five small bugs are
+  fixed). Options: submit 0.2.0 from `main` as prepared; or bring `dev`
+  to `main` as 0.3.0 (NEWS, remote checks again: win-builder, R-hub, the
+  m1-san run). Recommendation: 0.3.0 from `dev`, since the clean-up is
+  what CRAN reviewers read.
+- Then `devtools::submit_cran()` from `main`; after acceptance tag the
+  release, delete `cran_submission`, and bump `dev`.
 
 ### 2. **P3** [claude] move `gt_admixture()` into tidygenclust (Phase 2)
 
@@ -72,7 +61,15 @@ Nov: see `progress.md`.
 - Settle on the way: autosomes only in `gt_radmix()` too, and one behaviour
   for several grouping variables.
 
-### 3. **P3** [cleanup] the article's data on manica01
+### 3. **P3** [decide] the open findings of the clean-up
+
+- `cleanup_2026-12.md`, section 6, "Decision needed": the `chunk` default
+  of `gt_fastmixture()` (8192, fastmixture's is 4096); the order of EM
+  priming in projections; the unread best/major pair summaries of
+  clumppling; the growth of `inst/env_snapshots/`; `Inf` and tiny values
+  of `tidygenclust.radmix_chunk_mb`.
+
+### 4. **P3** [cleanup] the article's data on manica01
 
 - `~/project_temp/claude/tidygenclust/stream/` (about 75 GB: builds,
   benchmark data, the article's `mid/` and `large/`): delete when Andrea
@@ -124,3 +121,5 @@ Nov: see `progress.md`.
   quasi-Newton step, by verbose EM priming and by the SVD start).
 - Move the notes still in `data-raw/radmix/` (`Notes_to_do`, `gl/REPORT.md`)
   into `dev_notes/`.
+- Hot-path leads from the clean-up (need benchmarks):
+  `cleanup_2026-12.md`, section 6, "Hot paths".
