@@ -43,7 +43,8 @@ copies of the parameters to 10.
 | 2026-11-15 | refits of cross-validation to `cv_rtol = 1e-7` instead of `rtol` | CV passes 0.46 of before on EUR_subset, 0.89 on the HGDP (see "Cross-validation refits") | CV errors biased by at most 2e-4, same K chosen |
 | 2026-12-06 | box-QP Block Principal Pivoting Cholesky + AVX2 upper-triangle `sweep_upper()` (`qp_bpp_avx`, #60) | 0.85–0.93x at K = 10–20 on EUR/HGDP/GLs (8 P-cores, 8P+8E, 4P+4E, 8E, 8P+16E), neutral at K <= 5; QP share on HGDP K = 20 drops from 22.4% to 6.5% (99.95% BPP hit rate after iter 4) | exact [0, 1]^K box QP (within ~1e-5 of Jennrich–Sampson's `small = 1e-5` boundary clamp); thread-invariant |
 | 2026-12-06 | Pair-Montgomery simultaneous inversion (Montgomery 1987) in `slice_coef()` (`pair_montgomery`, #61) | halves divisions per genotype in registers (zero extra arrays); 0.916–0.941x on HGDP K = 3–10 (1P/8P), 0.925–0.938x on AADR K = 5–8, 0.953–0.967x on GLs, 0.886–0.952x on mixed P+E (`4P+4E`, `8P+8E`, `unpin16`, `8P+16E`), 0.780–0.830x on `8E`, 0.990x at K = 20; beats 2-vec/4-vec Montgomery and AVX2 `vrcpps`+NR | bit-identical on homozygotes, pseudohaploids and missing calls; <= 1 ULP on heterozygotes (`max|dQ| <= 1.5e-11`); thread-invariant |
-| 2026-12-06 | Zero-spill 2-locus register-blocked `qp = Q * P` (`slice_qp_pair()`, `slice_qp_one()`, `qp_reg_block`) | 8-individual (2 `ymm`) chunks keep both loci's `qp` accumulators strictly in registers across `k = 0..K-1` and halve `qT` reads; 0.901x (`1P K=10`), 0.932–0.936x (`8P K=10–20`), 0.910–0.925x (`4P+4E`, `8P+8E` K=10), 0.934x (`8E K=10`), 0.953–0.979x (`K=3–5`) | bit-identical (`Q`, `P`, `LL` identical to `dev` and across 1 vs 8 threads) |
+| 2026-12-06 | Zero-spill 2-locus register-blocked `qp = Q * P` (`slice_qp_pair()`, `slice_qp_one()`, `qp_reg_block`, #62) | 8-individual (2 `ymm`) chunks keep both loci's `qp` accumulators strictly in registers across `k = 0..K-1` and halve `qT` reads; 0.901x (`1P K=10`), 0.932–0.936x (`8P K=10–20`), 0.910–0.925x (`4P+4E`, `8P+8E` K=10), 0.934x (`8E K=10`), 0.953–0.979x (`K=3–5`) | bit-identical (`Q`, `P`, `LL` identical to `dev` and across 1 vs 8 threads) |
+| 2026-12-06 | Hoisted P-side `qq`, SIMD Q-side `hess_buffer()`, multiversioned 2-locus `loglik()`, and zero-padding `6x8` `hess_block()` (`hess_opt`) | closes the remaining `-march=native`/`-O3` gap and upgrades `hess_block()` to 12 `ymm` accumulators with exact `4/2/1` tail strips; 0.903x (`8P K=10`), 0.863x (`8P K=20`), 0.915x (`4P+4E K=10`), 0.906x (`8P+8E K=10`), 0.863x (`8P+8E K=20`), 0.955–0.960x (`8E K=10–20`), neutral at K = 3 | `Q` and `P` bit-identical (`max|dQ| = max|dP| = 0`), `LL` within 1 ULP (`1.5e-8` on `-1e8`), strictly thread-invariant |
 
 The changes of 13 and 15 November were made on the branches `newspeed` and
 `supervised` (from b5999cc), measured on the desktop on 15 November, and
@@ -432,18 +433,13 @@ Listed so that they are not retried without new evidence.
 
 ## Leads not pursued yet
 
-- `-march=native` is 11-16% faster than the multiversioned build (desktop),
-  mostly in the log-likelihood (0.59-0.64 of the baseline with
-  `-march=native`, 0.86-0.89 multiversioned) and in code outside the cloned
-  kernels. Partly addressed on 2026-11-13: `slice_geno()` and
-  `slice_coef()` were outside the clones (now inlined into them), and the
-  log-likelihood now mostly runs inside the clone of the fused pass. To
-  check on the desktop: what is left between the multiversioned build and
-  `-march=native`; a vectorisable `log()` would only replace the 8 batched
-  logarithms per 64 genotypes.
-- `-O3` saves 2-5% of a fit with identical results, from inlining or loop
-  unswitching rather than vectorisation; which loops is not known, and a
-  package should not override R's optimisation flags.
+- (Largely closed 2026-12-06, desktop) After PRs #60–62, `-march=native`
+  was down to 0.973–0.996x at K = 3–10 (0.954x at K = 20) and `-O3` to
+  0.982–1.000x at K = 3–10 (0.959x at K = 20). `perf` pinpointed the
+  remaining gaps to uncloned `sum_slices` (`loglik()`, 1.5–2.5%),
+  unvectorised `hess_buffer()` (3.2–4.6%), and repeated strided `qq`
+  computation in `accum_p_block()` (3.0–4.7%), all fixed in `hess_opt`.
+  What remains is ~1–2% from `-march=native` microarchitecture tuning.
 - (Done 2026-11-15: the refits of cross-validation stop at
   `cv_rtol = 1e-7` by default, see "Cross-validation refits".)
 - (Done 2026-11-13, as a bit mask rather than a decoded copy of the
@@ -469,7 +465,10 @@ Listed so that they are not retried without new evidence.
   and `-DRADMIX_OMP_SCHEDULE`, for benchmarks.)
 - (Done 2026-11-18: the fused pass of supervised fits, split between the
   free individuals and the references, see above.)
-- For K >= 8, single-precision Hessians or BLAS products (admixer: 6-35%).
+- Note on `admixer`-derived ideas (damped QN retries, mini-batch warm-up,
+  single-precision Hessians): `admixer` is currently an unpublished preview,
+  so we are intentionally holding off on borrowing ideas from it until it
+  is published and can be properly credited (Andrea, 6 Dec 2026).
 
 ## How to measure
 

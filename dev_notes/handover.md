@@ -3,10 +3,12 @@
 Updated 2026-12-06. PR #58 (`cleanup`, 0.2.0.9002), PR #60 (`qp_bpp_avx`,
 0.2.0.9003: BPP Cholesky + AVX2 upper-triangle QP solver), PR #61
 (`pair_montgomery`, 0.2.0.9004: Pair-Montgomery batch inversion in
-`slice_coef()`), and `qp_reg_block` (0.2.0.9005: zero-spill 2-locus
-register-blocked `qp = Q * P`, 6–10% faster at K = 10–20 and 2–5% at
-K = 3–5, bit-identical) are merged into `dev`. 0.2.0 is still on `main`,
-prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
+`slice_coef()`), PR #62 (`qp_reg_block`, 0.2.0.9005: zero-spill 2-locus
+register-blocked `qp = Q * P`), and `hess_opt` (0.2.0.9006: hoisted P-side
+`qq`, SIMD `hess_buffer()`, multiversioned 2-locus `loglik()`, and
+zero-padding `6x8` `hess_block()`, 9–14% faster at K = 10–20 on P/mixed
+cores and 4–5% on E-cores, bit-identical `Q`/`P`) are merged into `dev`.
+0.2.0 is still on `main`, prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
 `progress.md`; designs are in the topic documents listed in `README.md`.
 
 ## Branches

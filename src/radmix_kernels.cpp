@@ -231,61 +231,90 @@ static const int HESS_BLOCK_MIN_K = RADMIX_HESS_BLOCK_MIN_K;
 // side buffers all the individuals of a tile), HB_P pairs (k, k2), and HB_V
 // individuals (Q side; loci on the P side) per group of accumulators
 static const int HB_L = 16;
-static const int HB_P = 4;
+static const int HB_P = 6;
 static const int HB_V = 8;
-// the number of pairs (k, k2) of the buffers, padded to a multiple of HB_P
 static inline size_t hess_pairs_pad(size_t n_pair) {
-  return (n_pair + HB_P - 1) / HB_P * HB_P;
+  return n_pair;
+}
+
+template <int NP>
+static RADMIX_INLINE void hess_strip(const double* __restrict d2b,
+                                     const double* __restrict ppb, int nl,
+                                     size_t pr, size_t npair_pad,
+                                     size_t ni_pad, double* __restrict hT) {
+  for (size_t ii0 = 0; ii0 < ni_pad; ii0 += HB_V) {
+    double acc[NP][HB_V];
+#pragma GCC unroll 6
+    for (int q = 0; q < NP; q++)
+#pragma omp simd
+      for (int v = 0; v < HB_V; v++) acc[q][v] = 0.0;
+    for (int l = 0; l < nl; l++) {
+      const double* __restrict x = d2b + (size_t) l * TILE_I + ii0;
+      const double* __restrict c = ppb + (size_t) l * npair_pad + pr;
+#pragma GCC unroll 6
+      for (int q = 0; q < NP; q++) {
+        const double cq = c[q];
+#pragma omp simd
+        for (int v = 0; v < HB_V; v++) acc[q][v] += x[v] * cq;
+      }
+    }
+#pragma GCC unroll 6
+    for (int q = 0; q < NP; q++) {
+      double* __restrict h = hT + TILE_I * (pr + (size_t) q) + ii0;
+#pragma omp simd
+      for (int v = 0; v < HB_V; v++) h[v] += acc[q][v];
+    }
+  }
 }
 
 // The Hessian sums of nl buffered loci (see above): d2b (nl x TILE_I, zero
-// beyond the first ni individuals) and ppb (nl x npair_pad, zero beyond
-// n_pair), added into hT (n_pair x TILE_I).
+// beyond the first ni individuals) and ppb (nl x npair_pad), added into
+// hT (n_pair x TILE_I). Uses a 6x8 register-blocked main loop (12 AVX2
+// accumulators, zero spills) plus exact 4/2/1 tail strips so no padding
+// pairs are ever computed.
 static RADMIX_INLINE void hess_block(const double* __restrict d2b,
                                      const double* __restrict ppb, int nl,
                                      size_t n_pair, size_t npair_pad,
                                      size_t ni, double* __restrict hT) {
   const size_t ni_pad = (ni + HB_V - 1) / HB_V * HB_V;
-  for (size_t pr = 0; pr < n_pair; pr += HB_P) {
-    const size_t npr = std::min((size_t) HB_P, n_pair - pr);
-    for (size_t ii0 = 0; ii0 < ni_pad; ii0 += HB_V) {
-      double acc[HB_P][HB_V];
-#pragma GCC unroll 4
-      for (int q = 0; q < HB_P; q++)
-#pragma omp simd
-        for (int v = 0; v < HB_V; v++) acc[q][v] = 0;
-      for (int l = 0; l < nl; l++) {
-        const double* x = d2b + (size_t) l * TILE_I + ii0;
-        const double* c = ppb + (size_t) l * npair_pad + pr;
-#pragma GCC unroll 4
-        for (int q = 0; q < HB_P; q++) {
-          const double cq = c[q];
-#pragma omp simd
-          for (int v = 0; v < HB_V; v++) acc[q][v] += x[v] * cq;
-        }
-      }
-      for (size_t q = 0; q < npr; q++) {
-        double* h = hT + TILE_I * (pr + q) + ii0;
-#pragma omp simd
-        for (int v = 0; v < HB_V; v++) h[v] += acc[q][v];
-      }
-    }
+  size_t pr = 0;
+  for (; pr + HB_P <= n_pair; pr += HB_P)
+    hess_strip<HB_P>(d2b, ppb, nl, pr, npair_pad, ni_pad, hT);
+  if (pr + 4 <= n_pair) {
+    hess_strip<4>(d2b, ppb, nl, pr, npair_pad, ni_pad, hT);
+    pr += 4;
   }
+  if (pr + 2 <= n_pair) {
+    hess_strip<2>(d2b, ppb, nl, pr, npair_pad, ni_pad, hT);
+    pr += 2;
+  }
+  if (pr < n_pair)
+    hess_strip<1>(d2b, ppb, nl, pr, npair_pad, ni_pad, hT);
 }
 
 // Buffer the d2 of one locus (ni values, then zeros) and the products of
 // its frequencies (n_pair values, then zeros) as row l of d2b and ppb.
-static RADMIX_INLINE void hess_buffer(const double* d2, const double* pj,
-                                      int K, size_t ni, int l, double* d2b,
-                                      double* ppb, size_t npair_pad) {
-  double* x = d2b + (size_t) l * TILE_I;
+static RADMIX_INLINE void hess_buffer(const double* __restrict d2,
+                                      const double* __restrict pj,
+                                      int K, size_t ni, int l,
+                                      double* __restrict d2b,
+                                      double* __restrict ppb,
+                                      size_t npair_pad) {
+  double* __restrict x = d2b + (size_t) l * TILE_I;
   for (size_t ii = 0; ii < ni; ii++) x[ii] = d2[ii];
-  for (size_t ii = ni; ii < TILE_I; ii++) x[ii] = 0;
-  double* c = ppb + (size_t) l * npair_pad;
+  for (size_t ii = ni; ii < TILE_I; ii++) x[ii] = 0.0;
+  double* __restrict c = ppb + (size_t) l * npair_pad;
   size_t pr = 0;
-  for (int k = 0; k < K; k++)
-    for (int k2 = k; k2 < K; k2++) c[pr++] = pj[k] * pj[k2];
-  for (; pr < npair_pad; pr++) c[pr] = 0;
+  for (int k = 0; k < K; k++) {
+    const double pk = pj[k];
+    const int len = K - k;
+    const double* __restrict pjk = pj + k;
+    double* __restrict ck = c + pr;
+#pragma omp simd
+    for (int d = 0; d < len; d++) ck[d] = pk * pjk[d];
+    pr += (size_t) len;
+  }
+  for (; pr < npair_pad; pr++) c[pr] = 0.0;
 }
 static_assert(TILE_J % 2 == 0, "TILE_J must be even");
 // (the blocked P-side Hessians store the d2 of a block of loci in rows of
@@ -1634,7 +1663,7 @@ RADMIX_MULTIVERSION
 static void accum_p_block(const GenoView& geno, const double* qT,
                           const double* p, int K, size_t j0, size_t j1,
                           double* out1, double* out2, Slice* s,
-                          double* pB) {
+                          double* pB, const double* qq_all) {
   const size_t I = geno.nrow(), nj = j1 - j0, KK = (size_t) K * K;
   // out2 holds a K x K matrix per locus with NEWTON, K values otherwise
   const size_t n2 = NEWTON ? KK : K;
@@ -1661,8 +1690,9 @@ static void accum_p_block(const GenoView& geno, const double* qT,
   // beyond the last locus stay at zero
   const size_t n_pair = (size_t) K * (K + 1) / 2;
   const size_t npair_pad = hess_pairs_pad(n_pair);
-  double* qq = pB;
-  double* d2t = BLOCK ? qq + TILE_I * npair_pad : nullptr;
+  double* qq_tile = (BLOCK && qq_all == nullptr) ? pB : nullptr;
+  double* d2t = BLOCK ? (qq_all != nullptr ? pB : qq_tile + TILE_I * npair_pad)
+                      : nullptr;
   double* hp = BLOCK ? d2t + TILE_I * TILE_I : nullptr;
   if (BLOCK) {
     std::fill(d2t, d2t + TILE_I * TILE_I, 0.0);
@@ -1670,17 +1700,21 @@ static void accum_p_block(const GenoView& geno, const double* qT,
   }
   for (size_t i0 = 0; i0 < I; i0 += TILE_I) {
     const size_t i1 = std::min(I, i0 + TILE_I), ni = i1 - i0;
+    const double* qq = nullptr;
     if (BLOCK) {
-      // the products of the ancestry proportions of each individual of the
-      // tile, reused by every locus of the block
-      for (size_t ii = 0; ii < ni; ii++) {
-        double* c = qq + ii * npair_pad;
-        size_t pr = 0;
-        for (int k = 0; k < K; k++) {
-          const double qk = qT[I * k + i0 + ii];
-          for (int k2 = k; k2 < K; k2++) c[pr++] = qk * qT[I * k2 + i0 + ii];
+      if (qq_all != nullptr) {
+        qq = qq_all + i0 * npair_pad;
+      } else {
+        for (size_t ii = 0; ii < ni; ii++) {
+          double* c = qq_tile + ii * npair_pad;
+          size_t pr = 0;
+          for (int k = 0; k < K; k++) {
+            const double qk = qT[I * k + i0 + ii];
+            for (int k2 = k; k2 < K; k2++) c[pr++] = qk * qT[I * k2 + i0 + ii];
+          }
+          for (; pr < npair_pad; pr++) c[pr] = 0.0;
         }
-        for (; pr < npair_pad; pr++) c[pr] = 0;
+        qq = qq_tile;
       }
     }
     // loci j0 + jj and j0 + jj + 1 (the second is the padding locus, with
@@ -1803,10 +1837,37 @@ static void p_side(const GenoView& geno, const double* qT, const double* p,
     (block ? accum_p_block<NEWTON, false, true> :
      accum_p_block<NEWTON, false, false>);
   // the size of the buffers of the blocked Hessians of accum_p_block() (qq,
-  // d2t and hp, see there)
+  // d2t and hp, see there). Precompute qq once for all individuals when it
+  // fits within 64 MB (8M doubles), avoiding recomputation across all locus
+  // blocks and eliminating strided reads of qT.
+  const size_t I = geno.nrow();
   const size_t n_pair = (size_t) K * (K + 1) / 2;
+  const size_t npair_pad = hess_pairs_pad(n_pair);
+  const bool precompute_qq =
+    block && npair_pad > 0 && (I <= (8u << 20) / npair_pad);
+  std::vector<double> qq_all(precompute_qq ? I * npair_pad : 0);
+  if (precompute_qq) {
+    std::vector<double> qi(K);
+    for (size_t ii = 0; ii < I; ii++) {
+      for (int k = 0; k < K; k++) qi[k] = qT[I * k + ii];
+      double* __restrict c = qq_all.data() + ii * npair_pad;
+      size_t pr = 0;
+      for (int k = 0; k < K; k++) {
+        const double qk = qi[k];
+        const int len = K - k;
+        const double* __restrict qik = qi.data() + k;
+        double* __restrict ck = c + pr;
+#pragma omp simd
+        for (int d = 0; d < len; d++) ck[d] = qk * qik[d];
+        pr += (size_t) len;
+      }
+      for (; pr < npair_pad; pr++) c[pr] = 0.0;
+    }
+  }
+  const double* qq_ptr = precompute_qq ? qq_all.data() : nullptr;
   const size_t p_scratch = block ?
-    TILE_I * (hess_pairs_pad(n_pair) + TILE_I) + n_pair * TILE_I : 0;
+    (precompute_qq ? 0 : TILE_I * npair_pad) + TILE_I * TILE_I +
+    n_pair * TILE_I : 0;
   if (geno.stream()) {
     // streaming (see "Streaming" at the top): the blocks chunk by chunk,
     // with the chunks in order or in reverse order; each block is
@@ -1835,7 +1896,7 @@ static void p_side(const GenoView& geno, const double* qT, const double* p,
         const ptrdiff_t bl = b0 + x;
         const size_t j0 = bl * TILE_J, j1 = std::min(J, j0 + TILE_J);
         accum(geno, qT, p, K, j0, j1, out1.data(), out2.data(), s,
-              pB.data());
+              pB.data(), qq_ptr);
         finish(j0, j1, out1.data(), out2.data());
       }
 }
@@ -1852,7 +1913,7 @@ static void p_side(const GenoView& geno, const double* qT, const double* p,
 #pragma omp for schedule(RADMIX_OMP_SCHEDULE)
   for (ptrdiff_t bl = 0; bl < nb; bl++) {
     const size_t j0 = bl * TILE_J, j1 = std::min(J, j0 + TILE_J);
-    accum(geno, qT, p, K, j0, j1, out1.data(), out2.data(), s, pB.data());
+    accum(geno, qT, p, K, j0, j1, out1.data(), out2.data(), s, pB.data(), qq_ptr);
     finish(j0, j1, out1.data(), out2.data());
   }
 }
@@ -1937,20 +1998,81 @@ static void sum_slices(const GenoView& geno, const double* q, const double* p,
 // The log-likelihood (see radmix_kernels.h): the sum of loglik_slice() (or
 // of loglik_gl_slice(), for genotype likelihoods) over all the slices. (The
 // kind of data is tested once, outside the pass: see slice_gl().)
+template <bool GL>
+RADMIX_MULTIVERSION
+static double loglik_block(const GenoView& geno, const double* qT,
+                           const double* p, int K, size_t j0, size_t j1,
+                           Slice s[2]) {
+  const size_t I = geno.nrow();
+  double acc = 0.0;
+  for (size_t j = j0; j < j1; j += 2) {
+    const bool two = j + 1 < j1;
+    const double* pj = p + K * j;
+    const double* pj2 = two ? pj + K : pj;
+    double a0 = 0.0, a1 = 0.0;
+    for (size_t i0 = 0; i0 < I; i0 += TILE_I) {
+      const size_t i1 = std::min(I, i0 + TILE_I), ni = i1 - i0;
+      if (two) {
+        slice_qp_pair(qT, pj, pj2, K, i0, ni, I, s[0].qp.data(),
+                      s[1].qp.data());
+        slice_geno<GL, true>(geno, qT, pj, K, j, i0, i1, s[0]);
+        slice_geno<GL, true>(geno, qT, pj2, K, j + 1, i0, i1, s[1]);
+        a0 += GL ? loglik_gl_slice(ni, s[0]) : loglik_slice(ni, s[0]);
+        a1 += GL ? loglik_gl_slice(ni, s[1]) : loglik_slice(ni, s[1]);
+      } else {
+        slice_geno<GL>(geno, qT, pj, K, j, i0, i1, s[0]);
+        a0 += GL ? loglik_gl_slice(ni, s[0]) : loglik_slice(ni, s[0]);
+      }
+    }
+    acc += a0;
+    if (two) acc += a1;
+  }
+  return acc;
+}
+
 double loglik(const GenoView& geno, const double* q, const double* p, int K,
               int n_cores) {
-  double ll;
-  if (geno.is_gl()) {
-    sum_slices<1, true>(geno, q, p, K, n_cores, &ll,
-                        [](size_t ni, Slice& s, double* acc) {
-                          acc[0] += loglik_gl_slice(ni, s);
-                        });
+  const size_t I = geno.nrow(), J = geno.ncol();
+  std::vector<double> qT = transpose(q, K, I);
+  const ptrdiff_t nb = (ptrdiff_t) n_blocks(J, TILE_J);
+  std::vector<double> partial(nb, 0.0);
+  const auto blk = geno.is_gl() ? loglik_block<true> : loglik_block<false>;
+  if (geno.stream()) {
+    const bool backward = geno.direction(false);
+    const size_t cb = chunk_blocks(geno), n_chunks = n_blocks(nb, cb);
+    Prefetcher prefetcher(geno);
+    for (size_t cc = 0; cc < n_chunks; cc++) {
+      const size_t c = backward ? n_chunks - 1 - cc : cc;
+      const ptrdiff_t b0 = c * cb, b1 = std::min((size_t) nb, (c + 1) * cb);
+      if (cc + 1 < n_chunks) {
+        const size_t cn = backward ? c - 1 : c + 1;
+        prefetcher.start(cn * cb * TILE_J,
+                         std::min(J, (cn + 1) * cb * TILE_J));
+      }
+#pragma omp parallel num_threads(n_cores)
+{
+      Slice s[2];
+#pragma omp for schedule(RADMIX_OMP_SCHEDULE)
+      for (ptrdiff_t x = 0; x < b1 - b0; x++) {
+        const ptrdiff_t bl = b0 + x;
+        const size_t j0 = bl * TILE_J, j1 = std::min(J, j0 + TILE_J);
+        partial[bl] = blk(geno, qT.data(), p, K, j0, j1, s);
+      }
+}
+    }
   } else {
-    sum_slices<1, false>(geno, q, p, K, n_cores, &ll,
-                         [](size_t ni, Slice& s, double* acc) {
-                           acc[0] += loglik_slice(ni, s);
-                         });
+#pragma omp parallel num_threads(n_cores)
+{
+    Slice s[2];
+#pragma omp for schedule(RADMIX_OMP_SCHEDULE)
+    for (ptrdiff_t bl = 0; bl < nb; bl++) {
+      const size_t j0 = bl * TILE_J, j1 = std::min(J, j0 + TILE_J);
+      partial[bl] = blk(geno, qT.data(), p, K, j0, j1, s);
+    }
+}
   }
+  double ll = 0.0;
+  for (ptrdiff_t bl = 0; bl < nb; bl++) ll += partial[bl];
   return ll;
 }
 
