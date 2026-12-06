@@ -3,6 +3,11 @@
 ## tidygenclust (development version)
 
 - [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
+  is a further 6–8% faster on P-cores (6–11% on mixed P+E cores, 17–22%
+  on E-cores, 3–5% on genotype likelihoods) across K = 2–10 using
+  Pair-Montgomery batch inversion (Montgomery 1987) in `slice_coef()` to
+  halve the divisions per genotype with full double precision
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
   is 7–15% faster at moderate-to-high K (K = 8–20) with no slowdown at
   small K: box-constrained P-side Newton steps now use Block Principal
   Pivoting Cholesky with Murty anti-cycling, and the fallback
