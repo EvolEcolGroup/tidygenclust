@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # Benchmark of the programs run from the command line, on the HGDP data
 # prepared by admixture_benchmark_data.R (in the same directory as this
-# script): ADMIXTURE, fastmixture, ADAMIXTURE, gt_radmix() (with Rscript,
-# running admixture_benchmark_radmix_cli.R) and OpenADMIXTURE.jl (with julia,
-# running admixture_benchmark_openadmixture.jl). Together with
-# admixture_benchmark_radmix.R, which runs gt_radmix() in an R session with
-# the same settings, it gives the results shown in the article
+# script): ADMIXTURE, fastmixture, fastmixture2, ADAMIXTURE, gt_radmix()
+# (with Rscript, running admixture_benchmark_radmix_cli.R) and
+# OpenADMIXTURE.jl (with julia, running admixture_benchmark_openadmixture.jl).
+# Together with admixture_benchmark_radmix.R, which runs gt_radmix() in an R
+# session with the same settings, it gives the results shown in the article
 # admixture_benchmark.Rmd (in the parent directory of this script), which
 # also shows the code of the chunks of this script (the sections that start
 # with a "## ---- label" line, read with knitr::read_chunk()).
 #
 # Run from the directory of the article (vignettes/articles), with ADMIXTURE,
-# fastmixture and ADAMIXTURE available, e.g. in the conda environment created
-# by tidygenclust::tgc_tools_install() (the programs can also be given with
-# the environment variables ADMIXTURE, FASTMIXTURE and ADAMIXTURE, and the
-# python of ADAMIXTURE, for its version, with ADAMIXTURE_PYTHON), tidygenclust
-# installed
+# fastmixture, fastmixture2 and ADAMIXTURE available, e.g. in the conda
+# environment created by tidygenclust::tgc_tools_install() plus fastmixture2
+# (the programs can also be given with the environment variables ADMIXTURE,
+# FASTMIXTURE, FASTMIXTURE2 and ADAMIXTURE, and the python of ADAMIXTURE,
+# for its version, with ADAMIXTURE_PYTHON), tidygenclust installed
 # (Rscript can be given with RSCRIPT), and OpenADMIXTURE.jl installed in the
 # conda environment created by data-raw/radmix/setup_julia_env.sh (from the
 # root of the package; another environment can be given with
@@ -50,6 +50,7 @@ else
 fi
 admixture=${ADMIXTURE:-admixture}
 fastmixture=${FASTMIXTURE:-fastmixture}
+fastmixture2=${FASTMIXTURE2:-fastmixture2}
 adamixture=${ADAMIXTURE:-adamixture}
 adamixture_python=${ADAMIXTURE_PYTHON:-python}
 rscript=${RSCRIPT:-Rscript}
@@ -154,6 +155,25 @@ run_fastmixture() {
   timed_exec "$run_dir/time.log" "$run_dir/console.log" "$fastmixture" "${args[@]}"
 }
 
+# fastmixture2 writes its output (Q, P and a log with its settings and
+# results) with the prefix given by --out, and prints its progress. It
+# starts from an SVD/ALS initialisation of the genotypes, or from random
+# values with --random-init
+run_fastmixture2() {
+  local n_cores=$1 crossval=$2 run_dir=$3 seed=$4 init=$5
+  local args=(
+    --bfile "${bed%.bed}" --K "$k" --threads "$n_cores" --seed "$seed"
+    --out "$run_dir/fastmixture2"
+  )
+  if [[ $crossval == TRUE ]]; then
+    args+=(--cv "$n_folds")
+  fi
+  if [[ $init == random ]]; then
+    args+=(--random-init)
+  fi
+  timed_exec "$run_dir/time.log" "$run_dir/console.log" "$fastmixture2" "${args[@]}"
+}
+
 # ADAMIXTURE writes its output (Q, P and a plot) in --save_dir, named after
 # --name and K (e.g. adamixture.5.Q), and prints its progress. We pass
 # --chrom_mode all explicitly and set OMP_NUM_THREADS before starting it so
@@ -254,6 +274,15 @@ run_and_record() {
       cv_error=$(extract \
         '^Cross-validation error \(SD\): ([^[:space:]]+).*' "$log_file")
       ;;
+    fastmixture2)
+      q_file=$run_dir/fastmixture2.K$k.s$seed.Q
+      log_file=$run_dir/fastmixture2.K$k.s$seed.log
+      loglik=$(extract \
+        '^[[:space:]]*Final log-likelihood: ([^[:space:]]+).*' "$log_file")
+      cv_error=$(extract \
+        '^[[:space:]]*Cross-validation error: ([^[:space:]]+).*' "$log_file")
+      iterations_pattern='^[[:space:]]*Iterations: ([0-9]+).*'
+      ;;
     adamixture)
       q_file=$run_dir/adamixture.$k.Q
       log_file=$run_dir/console.log
@@ -304,8 +333,8 @@ header=tool,init,seed,n_cores,crossval,seconds,loglik,cv_error,iterations,peak_r
 # (openadmixture, timed in Julia)
 timings=$out_dir/timings_cli.csv
 echo "$header" > "$timings"
-for tool in admixture fastmixture adamixture radmix_cli openadmixture_cli \
-  openadmixture; do
+for tool in admixture fastmixture fastmixture2 adamixture radmix_cli \
+  openadmixture_cli openadmixture; do
   for n_cores in "${cores[@]}"; do
     for crossval in FALSE TRUE; do
       if [[ $crossval == TRUE && $tool == openadmixture* ]]; then
@@ -329,7 +358,7 @@ done
 # from an SVD with seed 2)
 starts=$out_dir/starts_cli.csv
 echo "$header" > "$starts"
-for tool in fastmixture adamixture radmix_cli; do
+for tool in fastmixture fastmixture2 adamixture radmix_cli; do
   for init in random svd; do
     for start_seed in "${start_seeds[@]}"; do
       run_and_record "$tool" "${cores[-1]}" FALSE "$start_seed" "$init" \
@@ -349,6 +378,8 @@ ram=$(awk '/^MemTotal/ { printf "%.0f GB", $2 / 1024^2 }' /proc/meminfo \
 admixture_version=$("$admixture" 2>&1 |
   sed -n -E 's/.*ADMIXTURE Version ([^[:space:]]+).*/\1/p' | head -n 1 || true)
 fastmixture_version=$("$fastmixture" --version 2>&1 | sed 's/^v//' || true)
+fastmixture2_version=$("$fastmixture2" --version 2>&1 |
+  sed 's/^fastmixture2 v//' || true)
 # (the command line of ADAMIXTURE has no --version)
 adamixture_version=$("$adamixture_python" -c \
   'import adamixture; print(adamixture.__version__)' 2>&1 || true)
@@ -368,6 +399,7 @@ openadmixture_version=$(julia_run --startup-file=no -e '
   row RAM "${ram:-NA}"
   row ADMIXTURE "${admixture_version:-NA}"
   row fastmixture "${fastmixture_version:-NA}"
+  row fastmixture2 "${fastmixture2_version:-NA}"
   row ADAMIXTURE "${adamixture_version:-NA}"
   row Julia "${julia_version:-NA}"
   row OpenADMIXTURE.jl "${openadmixture_version:-NA}"

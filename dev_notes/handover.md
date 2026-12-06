@@ -15,6 +15,7 @@ cores and 4–5% on E-cores, bit-identical `Q`/`P`) are merged into `dev`.
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
+| `benchmark-fastmixture2` | updated HGDP benchmark numbers on `manica01` (`0.2.0.9006`) + `fastmixture2` `2.3.0` | `dev` (27e5fdb) | yes | PR open to `dev` |
 | `cleanup` | the clean-up before CRAN (PR #58) | `dev` (c564864) | yes | yes (#58): delete |
 | `cleanup_radmix_r`, `cleanup_radmix_kernels`, `cleanup_radmix_solvers`, `cleanup_clumppling`, `cleanup_tools` | the clean-up by area (merged into `cleanup` with merge commits, so their hashes stay in its history) | `dev` (c564864) | no | into `cleanup`; delete once the PR merges |
 | `svd_shrinkage` | `svd_scores` (#57) | `dev` | yes | yes (#57): delete, local and origin |
