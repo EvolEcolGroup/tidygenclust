@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tidygenclust</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9002</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,7 +41,9 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="tidygenclust-development-version">tidygenclust (development version)<a class="anchor" aria-label="anchor" href="#tidygenclust-development-version"></a></h2>
-<ul><li>new <code>init = "svd_block"</code> in <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>: a start from a randomised SVD computed by passes over the genotypes, with missing genotypes imputed with the mean on the fly, so that it works for any number of individuals and any pattern of missing genotypes (e.g. low-coverage ancient DNA, where <code>init = "svd"</code> can fail); <code>init = "random"</code> remains the default</li>
+<ul><li>
+<code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> is 7–15% faster at moderate-to-high K (K = 8–20) with no slowdown at small K: box-constrained P-side Newton steps now use Block Principal Pivoting Cholesky with Murty anti-cycling, and the fallback Jennrich–Sampson sweep solver maintains only the padded upper triangle in an AVX2 + FMA <code>target_clones</code> build (falling back cleanly on non-AVX2 machines)</li>
+<li>new <code>init = "svd_block"</code> in <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>: a start from a randomised SVD computed by passes over the genotypes, with missing genotypes imputed with the mean on the fly, so that it works for any number of individuals and any pattern of missing genotypes (e.g. low-coverage ancient DNA, where <code>init = "svd"</code> can fail); <code>init = "random"</code> remains the default</li>
 <li>new <code>svd_scores</code> argument of <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>: corrects the randomised SVD start for individuals with many missing genotypes (<code>"least_squares"</code> or <code>"plink"</code>)</li>
 <li>shorter, corrected documentation of <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>, <code><a href="../reference/gt_clumppling.html">gt_clumppling()</a></code>, <code><a href="../reference/gt_fastmixture.html">gt_fastmixture()</a></code>, <code><a href="../reference/gt_adamixture.html">gt_adamixture()</a></code> and the installers, and a clean-up of the code that changes no results</li>
 <li>

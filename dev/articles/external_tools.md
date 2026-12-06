@@ -331,7 +331,7 @@ rbind(
   ADAMIXTURE = q_differences(anole_ada)
 )
 #>             max_abs_difference correlation
-#> gt_radmix          0.005020889   0.9999980
+#> gt_radmix          0.005020151   0.9999980
 #> fastmixture        0.005003754   0.9999981
 #> ADAMIXTURE         0.005074944   0.9999979
 ```
