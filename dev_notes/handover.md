@@ -1,10 +1,11 @@
 # tidygenclust: handover
 
 Updated 2026-12-06. PR #58 (`cleanup`, 0.2.0.9002), PR #60 (`qp_bpp_avx`,
-0.2.0.9003: BPP Cholesky + AVX2 upper-triangle QP solver), and
-`pair_montgomery` (0.2.0.9004: Pair-Montgomery batch inversion in
-`slice_coef()`, 6–8% faster on P-cores, 6–11% on mixed P+E, 17–22% on
-E-cores at K = 2–10) are merged into `dev`. 0.2.0 is still on `main`,
+0.2.0.9003: BPP Cholesky + AVX2 upper-triangle QP solver), PR #61
+(`pair_montgomery`, 0.2.0.9004: Pair-Montgomery batch inversion in
+`slice_coef()`), and `qp_reg_block` (0.2.0.9005: zero-spill 2-locus
+register-blocked `qp = Q * P`, 6–10% faster at K = 10–20 and 2–5% at
+K = 3–5, bit-identical) are merged into `dev`. 0.2.0 is still on `main`,
 prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
 `progress.md`; designs are in the topic documents listed in `README.md`.
 
