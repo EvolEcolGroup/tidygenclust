@@ -130,3 +130,50 @@ test_that("mismatched dimensions are rejected", {
     radmix_qp_solve_cpp(diag(2), c(1, 1, 1), c(0, 0, 0), FALSE)
   )
 })
+
+test_that("box QP matches quadprog on boundary starts, all-bound, K > 30", {
+  set.seed(2)
+  # Starting on the boundary (1e-5 / 1 - 1e-5) exercises BPP active-set
+  # prediction, bound-leaving KKT checks, and high-curvature boundaries
+  for (rep in 1:60) {
+    k <- sample(c(4, 10, 20), 1)
+    x <- matrix(rnorm((k + 4) * k), k + 4, k)
+    h <- crossprod(x) + diag(0.05, k)
+    par <- runif(k, 0.05, 0.95)
+    n_lo <- sample(1:(k %/% 2), 1)
+    par[seq_len(n_lo)] <- 1e-5
+    if (k >= 4) par[k] <- 1 - 1e-5
+    grad <- rnorm(k, sd = sample(c(0.5, 5, 50), 1))
+    res <- radmix_qp_solve_cpp(h, grad, par, simplex = FALSE)
+    ref <- qp_reference(h, grad, par, simplex = FALSE)
+    expect_equal(res$delta, ref, tolerance = 1e-8)
+    expect_gt(res$iter, 0L)
+  }
+
+  # All coordinates clamped at bounds (nf == 0 in BPP)
+  h_all <- diag(c(4, 5, 6, 7)) + 0.2
+  par_all <- c(1e-5, 1e-5, 1 - 1e-5, 1 - 1e-5)
+  grad_all <- c(-10, -20, 15, 25)
+  res_all <- radmix_qp_solve_cpp(h_all, grad_all, par_all, simplex = FALSE)
+  ref_all <- qp_reference(h_all, grad_all, par_all, simplex = FALSE)
+  expect_equal(res_all$delta, ref_all, tolerance = 1e-10)
+  expect_gt(res_all$iter, 0L)
+
+  # K > 30 exercises the QPWork heap-buffer path (beyond stack fast path)
+  for (simplex in c(FALSE, TRUE)) {
+    k <- 35
+    x <- matrix(rnorm((k + 5) * k), k + 5, k)
+    h <- crossprod(x) + diag(0.05, k)
+    par <- if (simplex) {
+      p <- rexp(k)
+      p / sum(p)
+    } else {
+      runif(k, 0.05, 0.95)
+    }
+    grad <- rnorm(k, sd = 2)
+    res <- radmix_qp_solve_cpp(h, grad, par, simplex = simplex)
+    ref <- qp_reference(h, grad, par, simplex = simplex)
+    expect_equal(res$delta, ref, tolerance = 1e-6)
+    expect_gt(res$iter, 0L)
+  }
+})
