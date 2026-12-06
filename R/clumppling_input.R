@@ -10,8 +10,8 @@
 #'
 #' Each matrix is validated and rescaled, matrices with K = 1 are dropped, and
 #' the remaining ones are grouped by K and named as the processed files of
-#' clumppling (e.g. "3_K2R1" is the first replicate with K = 2, and the third
-#' matrix overall once sorted by K).
+#' clumppling (e.g. with four replicates with K = 2, "5_K3R1" is the first
+#' replicate with K = 3, and the fifth matrix once sorted by K).
 #' @param q_list a list of Q matrices (individuals x K), e.g. the element `Q`
 #'   of a `gt_admix` object
 #' @param tolerance tolerance used to check that rows sum to 1
@@ -74,12 +74,16 @@ clumppling_validate_q <- function(q, tolerance = 1e-6) {
     stop("Matrix contains values outside [0, 1].", call. = FALSE)
   }
   row_sums <- rowSums(q)
-  bad_rows <- which(!(abs(row_sums - 1) <= tolerance + 1e-5))
+  # the tolerance of numpy's allclose(), as in clumppling: `tolerance` plus
+  # the relative tolerance 1e-5 (times 1, the expected sum); the error
+  # gives this tolerance, the one applied, not `tolerance` alone
+  sum_tol <- tolerance + 1e-5
+  bad_rows <- which(!(abs(row_sums - 1) <= sum_tol))
   if (length(bad_rows) > 0) {
     stop(
       "Rows ", paste(utils::head(bad_rows, 10), collapse = ", "),
       if (length(bad_rows) > 10) ", ...",
-      " do not sum to 1 (+/-", tolerance, ").",
+      " do not sum to 1 (+/-", sum_tol, ").",
       call. = FALSE
     )
   }

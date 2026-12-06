@@ -78,7 +78,8 @@ in the baseline code). Single passes, 1 thread, seconds; an iteration is
 Inlining the log-likelihood into the AVX2 clone makes the fused pass
 10-22% cheaper at K <= 5 (`update_q_loglik` 0.521 against 0.646 s on the
 HGDP) and changes nothing at K = 10, so it is the default
-(`RADMIX_FUSED_LL_NOINLINE` restores the call). Fits of 8 iterations
+(the switch `RADMIX_FUSED_LL_NOINLINE`, which restored the call for
+comparison, was removed in the clean-up of December 2026, 14fa89c). Fits of 8 iterations
 (medians of 3, 1, 4 and 8 threads) take 0.93-0.95 of the time with the
 fused pass alone and 0.76-0.80 with all the changes, on the HGDP (K = 5
 and 10) and the unpruned HGDP (K = 5); whole fits to convergence (EUR

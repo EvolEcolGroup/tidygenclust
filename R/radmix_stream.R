@@ -16,10 +16,10 @@
 #' `FALSE` (neither: the usual layout), or `NULL` (the default) to stream
 #' when the bytes of the backing file read by a pass exceed `0.8` times the
 #' memory available (`radmix_mem_available()`), and to use `chunk_q`
-#' otherwise. The option `tidygenclust.radmix_chunk_mb` sets the size of
-#' the chunks (in MB; by default, when streaming, a sixteenth of the memory
-#' available, between 16 and 256 MB, and in memory
-#' `radmix_chunk_q_mb()`).
+#' otherwise (any other value is an error). The option
+#' `tidygenclust.radmix_chunk_mb` sets the size of the chunks (in MB; by
+#' default, when streaming, a sixteenth of the memory available, between 16
+#' and 256 MB, and in memory `radmix_chunk_q_mb()`).
 #'
 #' @param data the data of `gt_radmix()`
 #' @returns `data`, with `stream` and `chunk_q` (`TRUE` or `FALSE`),
@@ -30,7 +30,16 @@
 radmix_stream_mode <- function(data) {
   bytes <- radmix_data_bytes(data)
   mem <- radmix_mem_available()
+  # stream if the option says so or, by default, if a pass reads more than
+  # 0.8 times the memory available (never when its size is unknown)
   opt <- getOption("tidygenclust.radmix_stream", default = NULL)
+  # (any other value is an error: e.g. "yes", NA or 1 would turn streaming
+  # off below, but leave the chunks in memory on)
+  if (!(is.null(opt) || isTRUE(opt) || isFALSE(opt))) {
+    stop("option 'tidygenclust.radmix_stream' must be TRUE, FALSE or NULL",
+      call. = FALSE
+    )
+  }
   stream <- if (is.null(opt)) {
     is.finite(bytes) && bytes > 0.8 * mem
   } else {
@@ -39,6 +48,8 @@ radmix_stream_mode <- function(data) {
   # genotypes in memory: the Q side in chunks (with one segment), unless
   # the option asks for the usual layout
   chunk_q <- !stream && !isFALSE(opt) && !identical(data$kind, "gl_source")
+  # the size of the chunks, in MB: the option, or a default that depends
+  # on the mode
   chunk_mb <- getOption("tidygenclust.radmix_chunk_mb", default = NULL)
   if (is.null(chunk_mb)) {
     chunk_mb <- if (stream) {
@@ -50,11 +61,18 @@ radmix_stream_mode <- function(data) {
       radmix_chunk_q_mb()
     }
   }
-  if (!(length(chunk_mb) == 1 && is.numeric(chunk_mb) && chunk_mb > 0)) {
+  # a single positive number: a numeric NA (NA_real_, NaN) is excluded
+  # before the comparison, which would give NA (and an obscure error from
+  # if()); Inf is accepted, and gives a single chunk of all the loci (the C++
+  # code caps the number of loci of a chunk)
+  valid_mb <- length(chunk_mb) == 1 && is.numeric(chunk_mb) &&
+    !is.na(chunk_mb) && chunk_mb > 0
+  if (!valid_mb) {
     stop("option 'tidygenclust.radmix_chunk_mb' must be a positive number",
       call. = FALSE
     )
   }
+  # the elements read by the C++ code (data_bytes is only informative)
   data$stream <- stream
   data$chunk_q <- chunk_q
   data$chunk_bytes <- chunk_mb * 2^20
@@ -101,6 +119,7 @@ radmix_mem_available <- function() {
     return(Inf)
   }
   lines <- readLines(meminfo, warn = FALSE)
+  # (a line such as "MemAvailable:   12345678 kB", absent from old kernels)
   avail <- grep("^MemAvailable:", lines, value = TRUE)
   mem <- if (length(avail) == 1) {
     as.numeric(sub("^MemAvailable:\\s+(\\d+).*", "\\1", avail)) * 1024
@@ -113,18 +132,40 @@ radmix_mem_available <- function() {
 # The room under the memory limit of the cgroup of this process (Inf if
 # there is no limit or it cannot be read): the limit minus the memory
 # charged to the cgroup, not counting its page cache (which the kernel
-# reclaims under the limit)
-radmix_cgroup_available <- function() {
-  cg <- tryCatch(readLines("/proc/self/cgroup", warn = FALSE),
-    error = function(e) character(0)
-  )
+# reclaims under the limit). `cgroup` (the file that gives the cgroup of the
+# process) and `root` (where the cgroup file systems are mounted) are
+# arguments only so that the tests can point them to files of their own
+radmix_cgroup_available <- function(cgroup = "/proc/self/cgroup",
+                                    root = "/sys/fs/cgroup") {
+  # (a missing file is not opened, as in read_num() below)
+  cg <- if (file.exists(cgroup)) {
+    tryCatch(readLines(cgroup, warn = FALSE),
+      error = function(e) character(0)
+    )
+  } else {
+    character(0)
+  }
+  # the number on the first line of a file (NA if it does not exist, cannot
+  # be read, or is not a number, as "max", which cgroup v2 writes for no
+  # limit). A missing file is common (e.g. no memory.max for a process in
+  # the root cgroup "0::/", or v1 without the memory files), and is not
+  # opened: readLines() would warn about it before failing, and the warning
+  # would reach the user of gt_radmix()
   read_num <- function(f) {
+    if (!file.exists(f)) {
+      return(NA_real_)
+    }
     v <- tryCatch(readLines(f, n = 1, warn = FALSE),
       error = function(e) NA_character_
     )
     suppressWarnings(as.numeric(v))
   }
+  # the value of `key` in a memory.stat file (0 if it does not exist or
+  # cannot be read; a missing file is not opened, as in read_num())
   read_stat <- function(f, key) {
+    if (!file.exists(f)) {
+      return(0)
+    }
     v <- tryCatch(readLines(f, warn = FALSE),
       error = function(e) character(0)
     )
@@ -134,10 +175,12 @@ radmix_cgroup_available <- function() {
     }
     as.numeric(sub(".* ", "", v))
   }
-  # cgroup v1: the memory controller
+  # cgroup v1: the line of the memory controller in /proc/self/cgroup
+  # ("<id>:<controllers>:<path>"); without a limit, memory.limit_in_bytes
+  # holds a number close to 2^63, hence the test below
   v1 <- grep("^[0-9]+:([^:]*,)?memory(,[^:]*)?:", cg, value = TRUE)
   if (length(v1) == 1) {
-    dir <- file.path("/sys/fs/cgroup/memory", sub("^[^:]*:[^:]*:", "", v1))
+    dir <- file.path(root, "memory", sub("^[^:]*:[^:]*:", "", v1))
     limit <- read_num(file.path(dir, "memory.limit_in_bytes"))
     used <- read_num(file.path(dir, "memory.usage_in_bytes"))
     cache <- read_stat(file.path(dir, "memory.stat"), "cache")
@@ -146,10 +189,10 @@ radmix_cgroup_available <- function() {
     }
     return(Inf)
   }
-  # cgroup v2
+  # cgroup v2: the line "0::<path>"
   v2 <- grep("^0::", cg, value = TRUE)
   if (length(v2) == 1) {
-    dir <- file.path("/sys/fs/cgroup", sub("^0::", "", v2))
+    dir <- file.path(root, sub("^0::", "", v2))
     limit <- read_num(file.path(dir, "memory.max"))
     used <- read_num(file.path(dir, "memory.current"))
     cache <- read_stat(file.path(dir, "memory.stat"), "file")

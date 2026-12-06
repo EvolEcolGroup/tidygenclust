@@ -2,7 +2,8 @@
 # init = "svd_block" of gt_radmix() (R/radmix_svd.R, src/radmix_als.cpp and
 # src/radmix_block_svd.cpp)
 
-# complete genotypes (the SVD needs them, or imputed ones)
+# complete genotypes, on which the SVDs of gt_pca() (both methods) and of
+# the passes over the data can be compared
 svd_sim <- radmix_simulate_admixed(
   n = 60, m = 300, k = 3, missing = 0, seed = 7
 )

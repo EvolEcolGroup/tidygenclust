@@ -3,7 +3,9 @@
 # individual of a gen_tibble for gt_admix objects
 
 # Check that an argument is a whole number of at least `min` (or, with
-# scalar = FALSE, a vector of them), with an error naming the argument
+# scalar = FALSE, a non-empty vector of them), with an error naming the
+# argument; `message` replaces the default error message (e.g. to keep the
+# message of an older check). Returns TRUE invisibly
 check_count <- function(x, name, min = 1, scalar = TRUE, message = NULL) {
   ok <- is.numeric(x) && length(x) >= 1 && (!scalar || length(x) == 1) &&
     all(is.finite(x)) && all(x == round(x)) && all(x >= min)
@@ -16,7 +18,8 @@ check_count <- function(x, name, min = 1, scalar = TRUE, message = NULL) {
   invisible(TRUE)
 }
 
-# Check that an argument is a single TRUE or FALSE
+# Check that an argument is a single TRUE or FALSE (not NA), with an error
+# naming the argument. Returns TRUE invisibly
 check_flag <- function(x, name) {
   if (!is.logical(x) || length(x) != 1 || is.na(x)) {
     stop("'", name, "' should be TRUE or FALSE", call. = FALSE)

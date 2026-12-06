@@ -1,7 +1,8 @@
-// Starting values for gt_radmix() from the SVD of the genotypes
-// (init = "svd"): alternating least squares (ALS) on the factors of a
-// truncated SVD, following ADAMIXTURE (model/als.py) and, more loosely,
-// fastmixture (factorALS() in fastmixture/utils.py).
+// Starting values for gt_radmix() from the SVD of the genotypes, or of the
+// posterior dosages of genotype likelihoods (init = "svd" and "svd_block"):
+// alternating least squares (ALS) on the factors of a truncated SVD,
+// following ADAMIXTURE (model/als.py) and, more loosely, fastmixture
+// (factorALS() in fastmixture/utils.py).
 //
 // Origin of the code
 // ------------------
@@ -29,8 +30,12 @@
 // Under the ADMIXTURE model, the expected frequency of the alternate allele
 // in individual i at locus j is pi_ji = sum_k p_jk q_ik, i.e. Pi = P Q'
 // (loci x individuals). The truncated SVD of the centred and scaled
-// genotypes, computed in R (radmix_svd_factors() in R/radmix_svd.R), gives a
-// low-rank approximation Pi ~ Za Ua', where Za (loci x R) and Ua
+// genotypes (or posterior dosages), computed in R (R/radmix_svd.R:
+// radmix_svd_factors() with tidypopgen's gt_pca(), or
+// radmix_block_svd_factors() by passes over the data, see
+// radmix_block_svd.cpp, with the rows of the individuals optionally
+// corrected for missing data by radmix_svd_scores()), gives a low-rank
+// approximation Pi ~ Za Ua', where Za (loci x R) and Ua
 // (individuals x R) are the scaled singular vectors, plus a last column
 // holding the allele frequencies (in Za) and ones (in Ua), as assembled by
 // radmix_svd_start(); R is the number of components plus one. ALS looks for P

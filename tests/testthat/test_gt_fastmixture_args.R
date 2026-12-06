@@ -23,6 +23,15 @@ test_that("invalid arguments are rejected before starting python", {
       "cv must be a single integer greater than 1"
     )
   }
+  # the flags (NA used to fail in if() or reach python)
+  expect_error(
+    gt_fastmixture("plink_prefix", k = 2, no_freqs = NA),
+    "'no_freqs' should be TRUE or FALSE"
+  )
+  expect_error(
+    gt_fastmixture("plink_prefix", k = 2, random_init = c(TRUE, FALSE)),
+    "'random_init' should be TRUE or FALSE"
+  )
   expect_error(gt_fastmixture(42, k = 2), "data must be a gen_tibble")
 })
 

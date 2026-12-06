@@ -113,7 +113,9 @@
 //   order: in order or in reverse order, as GenoView::direction() says
 //   (the loci of a chunk are always read forwards).
 // Streaming is never used for data that fit in memory, so the usual layout
-// keeps its speed.
+// keeps its speed. A view with chunk_q (data in memory, see "Chunks in
+// memory" in radmix_geno_access.h) runs only the Q side with one segment
+// in chunks, as above (q_side_stream()), without prefetching.
 
 #include <algorithm>
 #include <cmath>
@@ -171,19 +173,20 @@ namespace radmix {
 // TILE_I == LOG_BATCH^2, and the padding of odd ranges of loci on the P side
 // needs TILE_J to be even (see accum_p_block()).
 //
-// TILE_J, MIN_Q_TASKS (below) and the OpenMP schedule of the passes can be
-// changed at compile time, for benchmarks only (e.g. -DRADMIX_TILE_J=32
-// -DRADMIX_MIN_Q_TASKS=64 -DRADMIX_OMP_SCHEDULE=guided in the CXXFLAGS of a
-// private Makevars). On the desktop (i9-13900, 8 threads, HGDP K = 5 and
-// 10, 15 Nov 2026), MIN_Q_TASKS = 128 made fits 3-6% faster than 32, and
-// 2-3% faster on 1 thread; TILE_J = 32 changed nothing, and a guided
+// TILE_J, MIN_Q_TASKS (below), the OpenMP schedule of the passes and
+// HESS_BLOCK_MIN_K (below) can be changed at compile time, for benchmarks
+// only (e.g. -DRADMIX_TILE_J=32 -DRADMIX_MIN_Q_TASKS=64
+// -DRADMIX_OMP_SCHEDULE=guided -DRADMIX_HESS_BLOCK_MIN_K=5 in the CXXFLAGS
+// of a private Makevars). On the desktop (i9-13900, 8 threads, HGDP K = 5
+// and 10, 15 Nov 2026), MIN_Q_TASKS = 128 made fits 3-6% faster than 32,
+// and 2-3% faster on 1 thread; TILE_J = 32 changed nothing, and a guided
 // schedule was 5-7% slower than the dynamic one. The schedule never
 // changes the results (each block is processed start to finish by one
-// thread). TILE_J changes the partial sums
-// of loglik() and deviance(), and MIN_Q_TASKS the segments of the Q side, so
-// with other values results differ by rounding (and test_radmix_kernels.R,
-// which checks the segments of the default, fails), but they are still the
-// same for any number of threads.
+// thread). TILE_J changes the partial sums of loglik() and deviance(),
+// MIN_Q_TASKS the segments of the Q side, and HESS_BLOCK_MIN_K the order in
+// which the Hessians are summed, so with other values results differ by
+// rounding (and test_radmix_kernels.R, which checks the segments of the
+// default, fails), but they are still the same for any number of threads.
 #ifndef RADMIX_TILE_J
 #define RADMIX_TILE_J 64
 #endif
@@ -200,31 +203,33 @@ static const size_t TILE_I = 64;
 static const size_t TILE_J = RADMIX_TILE_J;
 
 // Register blocking of the Hessians, from K = HESS_BLOCK_MIN_K. On the Q
-// side, the
-// sums hT[i, (k, k2)] += d2_ij p_kj p_k2j over the loci (K (K + 1) / 2 per
-// individual, against K for the gradients: 54-56% of a pass at K = 10)
-// keep their accumulators in memory, so each step of the loop below loads
-// three values and stores one for two multiply-adds. Blocked, the d2 of
-// HB_L loci (HB_L x TILE_I) and the products of their frequencies (HB_L x
-// n_pair, padded to a multiple of HB_P pairs) are buffered first; then, for
-// each group of HB_P pairs and of 8 individuals, HB_P x 8 accumulators
-// (eight AVX2 registers) are summed over the HB_L loci before being added
-// to hT, so each multiply-add loads about a quarter of a value. It is the
-// same loops in another order (unroll and jam), in portable C++ (no
-// intrinsics: the compiler vectorises the innermost loops for the baseline
-// and the AVX2 clones alike), and it adds the same products in another
-// order, so results change by rounding only (still identical for any
-// number of threads). The P side is blocked in the same way, with the roles
-// of the individuals and the loci swapped (see accum_p_block()). On the
-// desktop (8 threads, HGDP), the Q side took 0.86-0.94 of the time per
-// iteration at K = 8-12, and the P side then 0.88-0.93 of the rest, with
-// identical iterations and estimates within 3e-12; K = 7 gained 6%, K = 6
-// and below nothing, so they keep the plain loops. (In single precision,
-// the blocked sums were no faster per iteration than in double precision,
-// and changed the paths of the fits; blocks of 6 pairs, 12 accumulators,
-// were 1.3-1.4 times slower than blocks of 4; adding the gradients to the
-// Q-side blocks gained nothing.)
+// side, the sums hT[i, (k, k2)] += d2_ij p_kj p_k2j over the loci
+// (K (K + 1) / 2 per individual, against K for the gradients: 54-56% of a
+// pass at K = 10) keep their accumulators in memory, so each step of the
+// loop below loads three values and stores one for two multiply-adds.
+// Blocked, the d2 of HB_L loci (HB_L x TILE_I) and the products of their
+// frequencies (HB_L x n_pair, padded to a multiple of HB_P pairs) are
+// buffered first; then, for each group of HB_P pairs and of HB_V = 8
+// individuals, HB_P x 8 accumulators (eight AVX2 registers) are summed over
+// the HB_L loci before being added to hT, so each multiply-add loads about
+// a quarter of a value. It is the same loops in another order (unroll and
+// jam), in portable C++ (no intrinsics: the compiler vectorises the
+// innermost loops for the baseline and the AVX2 clones alike), and it adds
+// the same products in another order, so results change by rounding only
+// (still identical for any number of threads). The P side is blocked in
+// the same way, with the roles of the individuals and the loci swapped
+// (see accum_p_block()). On the desktop (8 threads, HGDP), the Q side took
+// 0.86-0.94 of the time per iteration at K = 8-12, and the P side then
+// 0.88-0.93 of the rest, with identical iterations and estimates within
+// 3e-12; K = 7 gained 6%, K = 6 and below nothing, so they keep the plain
+// loops. (In single precision, the blocked sums were no faster per
+// iteration than in double precision, and changed the paths of the fits;
+// blocks of 6 pairs, 12 accumulators, were 1.3-1.4 times slower than blocks
+// of 4; adding the gradients to the Q-side blocks gained nothing.)
 static const int HESS_BLOCK_MIN_K = RADMIX_HESS_BLOCK_MIN_K;
+// the sizes of the blocks (see above): HB_L buffered loci (Q side; the P
+// side buffers all the individuals of a tile), HB_P pairs (k, k2), and HB_V
+// individuals (Q side; loci on the P side) per group of accumulators
 static const int HB_L = 16;
 static const int HB_P = 4;
 static const int HB_V = 8;
@@ -286,6 +291,15 @@ static_assert(TILE_J % 2 == 0, "TILE_J must be even");
 // (the blocked P-side Hessians store the d2 of a block of loci in rows of
 // TILE_I values)
 static_assert(TILE_J <= TILE_I, "TILE_J must not exceed TILE_I");
+// (a pass in chunks, streaming or chunk_q, adds up the buffered loci of the
+// blocked Q-side Hessians at the end of each chunk, made of whole blocks of
+// TILE_J loci: only with TILE_J a multiple of HB_L are the loci buffered in
+// the same groups as in one run over all of them, and the results
+// bit-identical to the usual layout, see accum_q_block(); a value of
+// -DRADMIX_TILE_J that breaks this must not compile)
+static_assert(TILE_J % HB_L == 0,
+              "TILE_J must be a multiple of HB_L, for passes in chunks to "
+              "give the same results as the usual layout");
 // (the bit mask of a training view gives one 64-bit word per slice, see
 // slice_geno())
 static_assert(TILE_I == 64, "slice_geno() requires TILE_I == 64");
@@ -321,10 +335,6 @@ private:
   std::thread _thread;
 };
 
-// The number of blocks of TILE_J loci (defined below) per chunk of a
-// streaming pass
-static size_t chunk_blocks(const GenoView& geno);
-
 // Fill in a symmetric K x K matrix (column-major) whose entries H[k2 + K k]
 // with k2 >= k (the lower triangle) have been computed, by copying each of
 // them into H[k + K k2] (the upper triangle).
@@ -359,13 +369,13 @@ static std::vector<double> transpose_subset(const double* q, int K,
 // Thread-local buffers for one slice (one locus x up to TILE_I individuals):
 // qp, the decoded genotypes g and h, and the coefficients defined at the top
 // of the file, a and b (EM) or d1 and d2 (Newton). loglik_slice() uses a and
-// b as scratch, and accum_p_block() uses tmp. Each thread allocates its
-// slices once, at the start of a parallel region, and reuses them for every
-// slice it processes; every buffer is recomputed for each slice. Entry ii of
-// each buffer refers to individual i0 + ii of the slice; only the first
-// ni = i1 - i0 entries are meaningful. With genotype likelihoods, e1, e2 and
-// obs hold the decoded likelihoods of the slice, and rf = obs / f (see
-// slice_gl()).
+// b as scratch, loglik_gl_slice() uses a, and accum_p_block() uses tmp.
+// Each thread allocates its slices once, at the start of a parallel region,
+// and reuses them for every slice it processes; every buffer is recomputed
+// for each slice. Entry ii of each buffer refers to individual i0 + ii of
+// the slice; only the first ni = i1 - i0 entries are meaningful. With
+// genotype likelihoods, e1, e2 and obs hold the decoded likelihoods of the
+// slice, and rf = obs / f (see slice_gl()).
 struct Slice {
   std::vector<double> qp, g, h, a, b, d1, d2, tmp, e1, e2, obs, rf;
   Slice() : qp(TILE_I), g(TILE_I), h(TILE_I), a(TILE_I), b(TILE_I),
@@ -385,9 +395,9 @@ struct Slice {
 // and individuals [i0, i0 + ni), given their likelihoods and s.qp (already
 // computed by slice_geno()). With likelihoods (1, e1, e2) of 0, 1 and 2
 // copies of allele2 (from the source, see radmix_geno_access.h; allele2 is
-// often the minor allele) and x = qp, the frequency of allele2,
-// the probabilities of the three genotypes given the data and the
-// estimates are proportional to
+// often the minor allele) and x = qp, the frequency of allele2, the
+// probabilities of the three genotypes given the data and the estimates are
+// proportional to
 //   w0 = (1 - x)^2,  w1 = 2 e1 x (1 - x),  w2 = e2 x^2,
 // and the expected counts of allele2 and allele1 are
 //   g = (w1 + 2 w2) / f,  h = (2 w0 + w1) / f,  f = w0 + w1 + w2
@@ -419,11 +429,12 @@ struct Slice {
 // out of every sum, as a missing genotype.
 // The kind of data is a template parameter (GL) of the functions that
 // process slices (slice_geno(), slice_coef(), the accumulation functions and
-// sum_slices()), chosen once per block of work by the drivers (q_side(),
-// p_side(), loglik()), so that the passes over genotypes are compiled as if
-// genotype likelihoods did not exist: testing the kind in every slice made
-// them about 3% slower (and more when the decoding of the likelihoods was
-// inlined into them, which the call through the source now rules out).
+// sum_slices()), chosen once per pass by the drivers (q_side(),
+// q_side_stream(), p_side(), loglik(), deviance()), so that the passes over
+// genotypes are compiled as if genotype likelihoods did not exist: testing
+// the kind in every slice made them about 3% slower (and more when the
+// decoding of the likelihoods was inlined into them, which the call through
+// the source now rules out).
 //
 // With idx (the free individuals of the Q side of a supervised fit, see
 // slice_geno()), entry ii of the slice is individual idx[ii]: the source
@@ -863,7 +874,8 @@ static RADMIX_INLINE double loglik_gl_slice(size_t ni, Slice& s) {
   return ll;
 }
 
-// loglik_slice() for loglik() and deviance() (sum_slices(), baseline code)
+// loglik_slice() for loglik() (through sum_slices(); the baseline code, see
+// RADMIX_MULTIVERSION)
 static double loglik_slice(size_t ni, Slice& s) {
   return loglik_slice_impl(ni, s);
 }
@@ -878,20 +890,12 @@ static double loglik_slice(size_t ni, Slice& s) {
 // with a call to the baseline version (laptop, HGDP, K = 5); the AVX2
 // clones of the whole log-likelihood pass that were measured slower before
 // (see RADMIX_MULTIVERSION) also called log() for every genotype of a slice
-// with a dosage or a tiny likelihood. Defining RADMIX_FUSED_LL_NOINLINE when
-// compiling calls the baseline version instead, for benchmarks. With
-// genotype likelihoods (GL), it calls loglik_gl_slice(), as loglik() does.
-#if defined(__GNUC__) && defined(RADMIX_FUSED_LL_NOINLINE)
-template <bool GL>
-__attribute__((noinline)) static double loglik_slice_q(size_t ni, Slice& s) {
-  return GL ? loglik_gl_slice(ni, s) : loglik_slice_impl(ni, s);
-}
-#else
+// with a dosage or a tiny likelihood. With genotype likelihoods (GL), it
+// calls loglik_gl_slice(), as loglik() does.
 template <bool GL>
 static RADMIX_INLINE double loglik_slice_q(size_t ni, Slice& s) {
   return GL ? loglik_gl_slice(ni, s) : loglik_slice_impl(ni, s);
 }
-#endif
 
 // Q side: the sums over loci [j0, j1) of each individual of the block
 // [i0, i1) (all the loci, unless the work is split into segments, see
@@ -913,11 +917,12 @@ static RADMIX_INLINE double loglik_slice_q(size_t ni, Slice& s) {
 // TILE_I values, only used if NEWTON) are scratch for the accumulators.
 // With a list of free individuals (free_idx, see q_side()), [i0, i1) are
 // positions in that list, and qT is their compact transpose, with ldq rows.
-// init, out and ll0 are true, true and 0 except in a streaming pass, which
-// accumulates a block over several chunks of loci: init = false resumes the
-// accumulators gT and hT as they are, out = false leaves the sums in them
-// (grad and hess are then not written), and the log-likelihood returned
-// adds that of the block to ll0.
+// init, out and ll0 are true, true and 0 except in a pass in chunks
+// (q_side_stream(): streaming, or chunk_q), which accumulates a block over
+// several chunks of loci: init = false resumes the accumulators gT and hT
+// as they are, out = false leaves the sums in them (grad and hess are then
+// not written), and the log-likelihood returned adds that of the block to
+// ll0.
 //
 // The accumulators are kept "transposed": one vector of length TILE_I per
 // gradient entry k, and one per Hessian entry (k, k2) with k2 >= k, so that
@@ -956,7 +961,7 @@ static double accum_q_block(const GenoView& geno, const double* qT,
   // the number of entries (k, k2) with k2 >= k of a symmetric K x K matrix
   const size_t n_pair = (size_t) K * (K + 1) / 2;
   // (the whole vectors are zeroed, including the tail beyond ni, which is
-  // never read; a streaming pass resumes the accumulators of the block from
+  // never read; a pass in chunks resumes the accumulators of the block from
   // the previous chunk instead, see "Streaming" at the top)
   if (init) {
     std::fill(gT, gT + K * TILE_I, 0.0);
@@ -964,7 +969,7 @@ static double accum_q_block(const GenoView& geno, const double* qT,
   }
   // the buffers of the blocked Hessians, and the number of loci in them
   // (added into hT at the end of every call, so nothing is carried over
-  // between the chunks of a streaming pass; its chunks are whole blocks of
+  // between the chunks of a pass in chunks; its chunks are whole blocks of
   // TILE_J loci, a multiple of HB_L, so the loci are buffered in the same
   // groups as in one run over all of them, and the sums are the same)
   const size_t npair_pad = hess_pairs_pad(n_pair);
@@ -982,7 +987,7 @@ static double accum_q_block(const GenoView& geno, const double* qT,
   const double* __restrict d12 = s[1].d1.data();
   const double* __restrict d22 = s[1].d2.data();
   // the log-likelihood of the slices of the block, in the order of the loci
-  // (continuing from ll0, that of the previous chunks of a streaming pass)
+  // (continuing from ll0, that of the previous chunks of a pass in chunks)
   double ll = ll0;
   // with a list of free individuals, those of the block (see q_side())
   const size_t* fi = free_idx == nullptr ? nullptr : free_idx + i0;
@@ -1057,7 +1062,7 @@ static double accum_q_block(const GenoView& geno, const double* qT,
   // K x K x ni, one column (or K x K matrix) per individual; the Hessian
   // entries are read in the order in which they were accumulated (idx), into
   // the lower triangle, and then mirrored (not before the last chunk of a
-  // streaming pass)
+  // pass in chunks)
   if (!out) return ll;
   for (size_t ii = 0; ii < ni; ii++) {
     for (int k = 0; k < K; k++) grad[k + K * ii] = gT[ii + TILE_I * k];
@@ -1101,16 +1106,16 @@ size_t q_segments(size_t I, size_t J) {
   const size_t nbi = n_blocks(I, TILE_I);
   // enough blocks already (or no individuals: nothing to split)
   if (nbi == 0 || nbi >= MIN_Q_TASKS) return 1;
-  // enough segments for about MIN_Q_TASKS tasks (e.g. 6 blocks need 6
-  // segments, giving 36 tasks), but none shorter than MIN_SEG_LOCI loci
+  // enough segments for about MIN_Q_TASKS tasks (e.g. 6 blocks need 22
+  // segments, giving 132 tasks), but none shorter than MIN_SEG_LOCI loci
   size_t n_seg = (MIN_Q_TASKS + nbi - 1) / nbi;
   n_seg = std::min(n_seg, std::max((size_t) 1, J / MIN_SEG_LOCI));
   return n_seg;
 }
 
-// The number of blocks of TILE_J loci per chunk of a streaming pass: about
-// chunk_bytes bytes of the backing file (see GenoView::chunk_loci()), at
-// least one block.
+// The number of blocks of TILE_J loci per chunk of a pass in chunks
+// (streaming, or the Q side with chunk_q): about chunk_bytes bytes of the
+// backing file (see GenoView::chunk_loci()), at least one block.
 static size_t chunk_blocks(const GenoView& geno) {
   const size_t b = geno.chunk_loci() / TILE_J;
   return b < 1 ? 1 : b;
@@ -1157,6 +1162,9 @@ static size_t chunk_blocks(const GenoView& geno) {
 // LOGLIK without NEWTON computes the log-likelihood alone (see
 // accum_q_block()), with the same tasks: there are no sums, and finish() is
 // not called.
+//
+// With a view in streaming mode, or with chunk_q and one segment, the pass
+// is run in chunks of loci by q_side_stream() (defined below).
 template <bool NEWTON, bool LOGLIK, class Finish>
 static void q_side_stream(const GenoView& geno, const double* qT,
                           const double* p, int K, int n_cores, double* ll,
@@ -1276,21 +1284,27 @@ static void q_side(const GenoView& geno, const double* qT, const double* p,
   }
 }
 
-// q_side() for a view in streaming mode (see "Streaming" at the top): the
-// same tasks, sums and order of accumulation, walked in chunks of loci,
-// with the next chunk prefetched. A Q-side pass always runs forwards.
+// q_side() for a view in streaming mode, or with chunk_q and one segment
+// (see "Streaming" at the top): the same tasks, sums and order of
+// accumulation, walked in chunks of loci, with the next chunk prefetched
+// when streaming. A Q-side pass always runs forwards. The arguments are
+// those of q_side().
 template <bool NEWTON, bool LOGLIK, class Finish>
 static void q_side_stream(const GenoView& geno, const double* qT,
                           const double* p, int K, int n_cores, double* ll,
                           Finish finish, const size_t* free_idx,
                           size_t n_free) {
+  // the dimensions, blocks and segments of q_side()
   const bool SUMS = NEWTON || !LOGLIK;
   const size_t I = free_idx == nullptr ? geno.nrow() : n_free;
   const size_t J = geno.ncol(), KK = (size_t) K * K;
   const size_t n_pair = (size_t) K * (K + 1) / 2;
   const size_t nbi = n_blocks(I, TILE_I), n_seg = q_segments(I, J);
+  // (a forward pass, recorded as the last direction, see
+  // GenoView::direction())
   geno.direction(true);
-  // (with the blocked Hessians from HESS_BLOCK_MIN_K, as in q_side())
+  // the accumulation function, as in q_side() (with the blocked Hessians
+  // from HESS_BLOCK_MIN_K), and the size of the buffers of the blocks
   const bool block = NEWTON && K >= HESS_BLOCK_MIN_K;
   const auto accum = geno.is_gl() ?
     (block ? accum_q_block<NEWTON, true, LOGLIK, true> :
@@ -1344,8 +1358,11 @@ static void q_side_stream(const GenoView& geno, const double* qT,
     if (c + 1 < n_chunks && geno.stream())
       prefetcher.start(cut_j[c + 1],
                        std::min(cut_j[c + 2], cut_j[c + 1] + max_prefetch));
+    // (the first chunk starts the accumulators of each block, and the last
+    // one hands the complete sums of the block to finish())
     const bool first = c == 0, last = c + 1 == n_chunks;
     if (n_seg == 1) {
+      // one segment: every block of individuals over the loci of the chunk
       const size_t j0 = cut_j[c], j1 = cut_j[c + 1];
 #pragma omp parallel num_threads(n_cores)
 {
@@ -1366,11 +1383,15 @@ static void q_side_stream(const GenoView& geno, const double* qT,
         double* slot_g = keep && SUMS ? acc_g.data() + bl * K * TILE_I : NULL;
         double* slot_h =
           keep && NEWTON ? acc_h.data() + bl * n_pair * TILE_I : NULL;
+        // resume the accumulators of the block where the previous chunk
+        // left them
         if (!first) {
           if (SUMS) std::copy(slot_g, slot_g + K * TILE_I, gT.begin());
           if (NEWTON)
             std::copy(slot_h, slot_h + n_pair * TILE_I, hT.begin());
         }
+        // the sums over the loci of the chunk (written out on the last one),
+        // and the log-likelihood of the block so far
         const double l = accum(
           geno, qT, p, K, i0, i1, j0, j1,
           last && SUMS ? grad.data() : NULL,
@@ -1380,6 +1401,7 @@ static void q_side_stream(const GenoView& geno, const double* qT,
           LOGLIK ? ll_part[bl] : 0.0);
         if (LOGLIK) ll_part[bl] = l;
         if (last && SUMS) finish(i0, i1, grad.data(), hess.data());
+        // save the accumulators of the block for the next chunk
         if (!last) {
           if (SUMS) std::copy(gT.begin(), gT.end(), slot_g);
           if (NEWTON) std::copy(hT.begin(), hT.end(), slot_h);
@@ -1387,6 +1409,8 @@ static void q_side_stream(const GenoView& geno, const double* qT,
       }
 }
     } else {
+      // several segments: the (segment, block) tasks of q_side() whose
+      // segments make up the chunk, in the same order
       const size_t s0 = cut_seg[c], s1 = cut_seg[c + 1];
       const ptrdiff_t t0 = (ptrdiff_t) (s0 * nbi),
         t1 = (ptrdiff_t) (s1 * nbi);
@@ -1412,6 +1436,7 @@ static void q_side_stream(const GenoView& geno, const double* qT,
 }
     }
   }
+  // (nothing is prefetched after the last chunk; joins the helper thread)
   prefetcher.wait();
   // several segments: add up the partial sums of each block in segment
   // order, as q_side() does
@@ -1444,6 +1469,7 @@ static void q_side_stream(const GenoView& geno, const double* qT,
     }
 }
   }
+  // the log-likelihood, adding up the tasks in order, as q_side() does
   if (LOGLIK) {
     double total = 0.0;
     for (size_t t = 0; t < ll_part.size(); t++) total += ll_part[t];
@@ -1662,6 +1688,8 @@ static void p_side(const GenoView& geno, const double* qT, const double* p,
      accum_p_block<NEWTON, true, false>) :
     (block ? accum_p_block<NEWTON, false, true> :
      accum_p_block<NEWTON, false, false>);
+  // the size of the buffers of the blocked Hessians of accum_p_block() (qq,
+  // d2t and hp, see there)
   const size_t n_pair = (size_t) K * (K + 1) / 2;
   const size_t p_scratch = block ?
     TILE_I * (hess_pairs_pad(n_pair) + TILE_I) + n_pair * TILE_I : 0;
@@ -1673,8 +1701,10 @@ static void p_side(const GenoView& geno, const double* qT, const double* p,
     const size_t cb = chunk_blocks(geno), n_chunks = n_blocks(nb, cb);
     Prefetcher prefetcher(geno);
     for (size_t cc = 0; cc < n_chunks; cc++) {
+      // chunk c, blocks [b0, b1) of TILE_J loci
       const size_t c = backward ? n_chunks - 1 - cc : cc;
       const ptrdiff_t b0 = c * cb, b1 = std::min((size_t) nb, (c + 1) * cb);
+      // prefetch the loci of the next chunk in the direction of the pass
       if (cc + 1 < n_chunks) {
         const size_t cn = backward ? c - 1 : c + 1;
         prefetcher.start(cn * cb * TILE_J,
@@ -1755,8 +1785,10 @@ static void sum_slices(const GenoView& geno, const double* q, const double* p,
     const size_t cb = chunk_blocks(geno), n_chunks = n_blocks(nb, cb);
     Prefetcher prefetcher(geno);
     for (size_t cc = 0; cc < n_chunks; cc++) {
+      // chunk c, blocks [b0, b1) of TILE_J loci
       const size_t c = backward ? n_chunks - 1 - cc : cc;
       const ptrdiff_t b0 = c * cb, b1 = std::min((size_t) nb, (c + 1) * cb);
+      // prefetch the loci of the next chunk in the direction of the pass
       if (cc + 1 < n_chunks) {
         const size_t cn = backward ? c - 1 : c + 1;
         prefetcher.start(cn * cb * TILE_J,
@@ -1984,8 +2016,9 @@ void em(const GenoView& geno, const double* q, const double* p, int K,
 
 // The gradients and negative Hessians of the columns of q (see
 // radmix_kernels.h): the sums of q_side(), copied block by block into grad
-// (K x I) and hess (K x K x I). Only used by the tests (radmix_grad_q_cpp());
-// the fit computes them inside update_q(), without storing them.
+// (K x I) and hess (K x K x I). Only used by the tests (radmix_grad_q_cpp())
+// and data-raw/radmix/profile_eur.R; the fit computes them inside
+// update_q(), without storing them.
 void grad_q(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores) {
   const size_t KK = (size_t) K * K;
@@ -1999,7 +2032,8 @@ void grad_q(const GenoView& geno, const double* q, const double* p, int K,
 }
 
 // The same for the columns of p: the sums of p_side(), copied into grad
-// (K x J) and hess (K x K x J). Only used by the tests (radmix_grad_p_cpp()).
+// (K x J) and hess (K x K x J). Only used by the tests (radmix_grad_p_cpp())
+// and data-raw/radmix/profile_eur.R.
 void grad_p(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores) {
   const size_t KK = (size_t) K * K;
@@ -2017,9 +2051,11 @@ void grad_p(const GenoView& geno, const double* q, const double* p, int K,
 // projection of x + delta onto the feasible set, where the step delta
 // maximises the quadratic approximation grad' delta - delta' H delta / 2
 // subject to 0 <= x + delta <= 1 (and sum_k delta_k = 1 - sum_k x_k for q),
-// solved exactly by qp_solve_column() (radmix_qp_sweep.cpp). The projection
-// (radmix_projections.cpp) removes rounding errors and keeps every value
-// at least 1e-5 away from 0 and 1, so that qp stays strictly inside (0, 1).
+// solved by qp_solve_column_ridge() (radmix_qp_sweep.cpp), which calls the
+// exact solver qp_solve_column() (on a shifted Hessian if needed, see
+// below). The projection (radmix_projections.cpp) removes rounding errors
+// and keeps every value at least 1e-5 away from 0 and 1, so that qp stays
+// strictly inside (0, 1).
 //
 // A step that is not finite is discarded (the column keeps its value for
 // this update, up to the projection). This happens when the gradient or the
@@ -2131,6 +2167,8 @@ static void update_q_impl(const GenoView& geno, const double* q,
   *ll = ll_free + ll_fixed;
 }
 
+// The block update of q (see radmix_kernels.h): update_q_impl() without the
+// log-likelihood.
 void update_q(const GenoView& geno, const double* q, const double* p, int K,
               double* q_new, int n_cores, const unsigned char* fixed) {
   update_q_impl<false>(geno, q, p, K, q_new, n_cores, NULL, fixed);

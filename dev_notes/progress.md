@@ -5,6 +5,27 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-03 (laptopX1, manica01): clean-up before CRAN (`cleanup`)
+
+- **Done:** a clean-up of the whole package (comments, dead code,
+  simplifications with identical results, shorter and accurate roxygen),
+  asked by Andrea on 2 Dec: five branches from `dev` c564864, one per area,
+  each by one agent and checked commit by commit by another (67 commits),
+  merged into `cleanup`; then five fixes of behaviour found on the way,
+  each with a test that fails before it.
+- **Where:** branch `cleanup` (merges 7f2fdd5..a724708, then a8ec91a..006fb2c,
+  version 0.2.0.9002), PR #58.
+- **Result:** the clean-up changes no results (full suite, 25 seeded
+  scenarios, 23 of fastmixture); `R CMD check --as-cran` gives the 2 NOTEs
+  of `dev`.
+- **Decisions:** one PR; fix the cgroup warning, the streaming options,
+  three clumppling checks and the tool flags; keep the kernels' benchmark
+  switches with a `static_assert`; delete three `data-raw/` leftovers
+  (Andrea, 3 Dec).
+- **Notes changed:** `cleanup_2026-12.md` (new), `radmix_performance.md`,
+  `admixture_implementation.md`, `clumppling_implementation.md` (stale
+  statements), `README.md`, `handover.md`, `summary.md`.
+
 ## 2026-12-02 (laptopX1): PR #57, `svd_scores` without `svd_weights`
 
 - Andrea chose `svd_scores` only; `svd_weights` removed from

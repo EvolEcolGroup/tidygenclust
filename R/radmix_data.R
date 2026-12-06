@@ -11,28 +11,38 @@
 #'   - `kind`: `"gl_source"`;
 #'   - `version`: `1L`, the version of the interface;
 #'   - `fill`: an external pointer (made with `R_MakeExternalPtrFn()`) to a
-#'   C function that fills the likelihoods of a block of individuals at one
-#'   locus, tagged with the symbol `tidygenclust_gl_fill`;
+#'     C function that fills the likelihoods of a block of individuals at
+#'     one locus, tagged with the symbol `tidygenclust_gl_fill`;
 #'   - `ctx`: an external pointer to the data that the function reads (its
-#'   context);
-#'   - `n_indiv`, `n_loci`: the numbers of individuals and loci, in the order
-#'   of the rows of `x` and of [tidypopgen::show_loci()] (which label the
-#'   rows of Q and of P);
+#'     context);
+#'   - `n_indiv`, `n_loci`: the numbers of individuals and loci, in the
+#'     order of the rows of `x` and of [tidypopgen::show_loci()] (which label
+#'     the rows of Q and of P);
+#'   - optionally, for data larger than the memory, `prefetch`: an external
+#'     pointer to a C function that asks the operating system to read a
+#'     range of loci into memory, tagged with the symbol
+#'     `tidygenclust_gl_prefetch` (called when `gt_radmix()` streams the
+#'     data); and `locus_bytes`: the number of bytes of storage per locus,
+#'     from which `gt_radmix()` decides whether to stream and sets the size
+#'     of the chunks (without it, the data are streamed only when the option
+#'     `tidygenclust.radmix_stream` is `TRUE`);
 #'
 #'   and any other element that must stay alive while `gt_radmix()` uses
 #'   the source (e.g. the file-backed matrix that the context points into).
-#'   The C function is specified in the header
+#'   The C functions are specified in the header
 #'   `include/tidygenclust/radmix_gl_source.h` of the installed package,
 #'   which a package can copy (or use with `LinkingTo: tidygenclust`):
-#'   it gives the likelihoods of 1 and 2 copies of `allele2` relative to
-#'   that of 0 copies, and whether each individual has data, and it is
-#'   called from several threads, so it must not call R. The file
-#'   `src/radmix_gl_source.cpp` of tidygenclust's sources is an example,
-#'   used by its tests. `P` then gives the frequency of `allele2`.
-#'   Starts from the SVD and imputed genotypes are not available for
-#'   genotype likelihoods: `gt_radmix()` checks them itself,
-#'   and calls a method with `x` alone (`use_imputed` is only given to the
-#'   method for a `gen_tibble`, when it is `TRUE`).
+#'   `fill` gives the likelihoods of 1 and 2 copies of `allele2` relative to
+#'   that of 0 copies, and whether each individual has data. Both functions
+#'   are called from several threads, so they must not call R. The file
+#'   `src/radmix_gl_source.cpp` of tidygenclust's sources is an example (of
+#'   `fill` only), used by its tests. `P` then gives the frequency of
+#'   `allele2`.
+#'
+#'   `gt_radmix()` calls a method with `x` alone, unless
+#'   `use_imputed = TRUE`, which it passes on. Imputed genotypes are not
+#'   available for genotype likelihoods: `gt_radmix()` refuses them itself,
+#'   whether or not the method does.
 #'
 #'   The list for a `gen_tibble` is internal to tidygenclust, and may
 #'   change.
@@ -126,12 +136,13 @@ radmix_prepare <- function(x, use_imputed = FALSE) {
   rows <- vctrs::vec_data(x$genotypes)
   cols <- tidypopgen::show_loci(x)$big_index
 
-  # decode raw bytes ourselves rather than relying on the live code256
-  # Bytes 0, 1 and 2 are the counts of the alternate allele (R indices 1:3
-  # correspond to bytes 0:2). Imputed genotypes are stored as bytes 4, 5 and
-  # 6 (bigsnpr's CODE_IMPUTE_PRED), and are only used if requested. Every
-  # other byte (including 3, the code for missing data) maps to NA, which the
-  # C++ code treats as missing.
+  # Decode the raw bytes with our own table rather than with the code256 of
+  # the FBM, which gt_set_imputed() switches between the raw calls and the
+  # imputed values. Bytes 0, 1 and 2 are the counts of the alternate allele
+  # (R indices 1:3 correspond to bytes 0:2). Imputed genotypes are stored as
+  # bytes 4, 5 and 6 (bigsnpr's CODE_IMPUTE_PRED), and are only used if
+  # requested. Every other byte (including 3, the code for missing data)
+  # maps to NA, which the C++ code treats as missing.
   lut <- rep(NA_real_, 256)
   lut[1:3] <- 0:2
   if (use_imputed) {
@@ -195,7 +206,8 @@ radmix_decode <- function(data, cv = NULL) {
 #' Which fold each genotype belongs to is computed in C++ from a hash of
 #' `seed` and the position of the genotype, so the same seed always gives the
 #' same folds.
-#' @param data the output of `radmix_prepare()`
+#' @param data the data of `gt_radmix()` (genotypes or genotype likelihoods,
+#'   see `radmix_fit()`)
 #' @param cv `NULL` (no mask) or a list with elements `mode` ("train" or
 #'   "held_out"), `fold` (1 to `n_folds`), `n_folds` and `seed` (a
 #'   non-negative integer, stored as a double), and optionally `mask`
@@ -216,11 +228,11 @@ radmix_set_cv <- function(data, cv = NULL) {
     data$cv <- list(mode = 0L, fold = 1L, n_folds = 1L, seed = 0)
     return(data)
   }
-  # The C++ code checks the seed too, but is.finite() also rejects Inf,
-  # which it would let through before casting the seed to a 64-bit integer.
-  # (fold and n_folds are checked in C++.)
-  # (below 2^53, the largest integer that a double holds exactly; the C++
-  # code converts it to a 64-bit integer)
+  # The seed must be a non-negative integer below 2^53, the largest integer
+  # that a double holds exactly (the C++ code casts it to a 64-bit
+  # integer). The C++ code checks it too; checking it here also rejects a
+  # seed that is not a single number with the same message. (fold and
+  # n_folds are checked in C++.)
   seed_ok <- length(cv$seed) == 1 && is.finite(cv$seed) && cv$seed >= 0 &&
     cv$seed < 2^53 && cv$seed == floor(cv$seed)
   if (!seed_ok) {

@@ -21,13 +21,13 @@ namespace radmix {
 // (it - 1) mod n_qn); the order of the columns does not matter to
 // qn_step().
 struct SecantPairs {
-  // the number of parameters (rows) and of pairs (columns)
-  size_t n_par, n_qn;
+  // the number of parameters (rows)
+  size_t n_par;
   // the secant vectors u (U) and v (V), n_par x n_qn each, zero until
   // stored
   std::vector<double> U, V;
   SecantPairs(size_t n_par, size_t n_qn)
-    : n_par(n_par), n_qn(n_qn), U(n_par * n_qn, 0.0), V(n_par * n_qn, 0.0) {}
+    : n_par(n_par), U(n_par * n_qn, 0.0), V(n_par * n_qn, 0.0) {}
   // store the pair of the estimates x0 = (q, p), x1 = (q1, p1) and
   // x2 = (q2, p2) in column col (< n_qn), overwriting the pair stored there;
   // nq and np are the sizes of the q and p blocks (nq + np = n_par)

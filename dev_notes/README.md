@@ -53,5 +53,8 @@ Notes for developers and Claude sessions. Start with `summary.md` and
   `gt_clumppling()` work and compare with the programs they replace, with
   the sources of each statement and a sentence crediting the ported code.
 - `simplification_plan.md`: the simplification plan (completed in #34).
+- `cleanup_2026-12.md`: the clean-up before CRAN (December 2026): five
+  branches by area merged into `cleanup`, how they were verified, the
+  fixes Andrea chose, and the findings left open.
 - `covr_timing_2026-11.md`: why covr was slow (gcov counters in
   multithreaded tests) and what was decided; data in `covr_timing/`.

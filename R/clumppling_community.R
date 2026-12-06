@@ -16,9 +16,10 @@ clumppling_cd_methods <- c(
 #'
 #' As `detect_communities()` in clumppling: one or two replicates, and
 #' matrices where all costs are below `min_threshold` (or all above
-#' `max_threshold`), are handled directly; otherwise community detection is
-#' run on the adjacency matrix derived from the costs. Communities are
-#' labelled by decreasing size (ties broken by order of first appearance).
+#' `max_threshold`, or all equal), are handled directly; otherwise community
+#' detection is run on the adjacency matrix derived from the costs.
+#' Communities are labelled by decreasing size (ties broken by order of first
+#' appearance).
 #' @param cost_mat a symmetric matrix of alignment costs
 #' @param test_comm boolean, whether to test for community structure first
 #' @param method the community detection method (see `clumppling_cd_default()`)
@@ -71,11 +72,9 @@ clumppling_detect_communities <- function(cost_mat, test_comm = FALSE,
   if (!has_comm_struc) {
     return(rep(0L, n_nodes))
   }
+  # (every method returns one label per replicate: clumppling's fallback to
+  # singletons when a method finds no communities is not needed here)
   communities <- clumppling_cd_default(adj_mat, method = method, res = res)
-  # (clumppling returns singletons if a method finds no communities)
-  if (length(communities) == 0) {
-    return(seq_len(n_nodes) - 1L)
-  }
   clumppling_relabel_communities(communities)
 }
 
@@ -165,13 +164,13 @@ clumppling_test_comm_struc <- function(w) {
 #'
 #' As `cd_default()` in clumppling. 'louvain' is a C++ port of the
 #' python-louvain implementation used by clumppling (via cdlib), and
-#' 'markov_clustering' a port of cdlib's implementation of MCL. 'custom'
-#' reproduces the example shipped with clumppling (MCL with a pruning
-#' threshold of 0.2). 'leiden', 'infomap', 'label_propagation' and 'walktrap'
-#' use the 'igraph' package, with the same choice of weighted or unweighted
-#' graph as cdlib (only infomap uses the weights). `method` can also be a
-#' function that takes the adjacency matrix and returns a vector of community
-#' labels.
+#' 'markov_clustering' a port of the markov_clustering package, which cdlib
+#' calls (see `clumppling_mcl()`). 'custom' reproduces the example shipped
+#' with clumppling (MCL with a pruning threshold of 0.2). 'leiden',
+#' 'infomap', 'label_propagation' and 'walktrap' use the 'igraph' package,
+#' with the same choice of weighted or unweighted graph as cdlib (only
+#' infomap uses the weights). `method` can also be a function that takes the
+#' adjacency matrix and returns a vector of community labels.
 #' @param adj_mat the adjacency matrix (with ones on the diagonal)
 #' @param method the name of the method, or a function
 #' @param res the resolution for louvain
