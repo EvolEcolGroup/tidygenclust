@@ -59,5 +59,8 @@ Notes for developers and Claude sessions. Start with `summary.md` and
 - `cleanup_2026-12.md`: the clean-up before CRAN (December 2026): five
   branches by area merged into `cleanup`, how they were verified, the
   fixes Andrea chose, and the findings left open.
+- `cran_checks_2026-12-06.md`: pre-submission CRAN checks for `0.3.0`
+  (local `R CMD check --as-cran`, docs, spelling, URLs, Rd sections,
+  linting).
 - `covr_timing_2026-11.md`: why covr was slow (gcov counters in
   multithreaded tests) and what was decided; data in `covr_timing/`.
