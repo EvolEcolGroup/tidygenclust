@@ -38,14 +38,14 @@ results_dir <- params$results_dir
 
 `gt_radmix()` estimates ancestry proportions with the method of ADMIXTURE (Alexander et al. 2009), directly from the backing file of a `gen_tibble`. It uses the algorithm of ADMIXTURE (block-wise Newton updates with quasi-Newton acceleration), in multithreaded C++, and the cross-validation of ADMIXTURE (Alexander and Lange 2011).
 
-This article compares `gt_radmix()` with four programs that fit the same model: ADMIXTURE itself; OpenADMIXTURE.jl (Ko et al. 2023), a Julia implementation of the algorithm of ADMIXTURE (run without its selection of ancestry informative markers); fastmixture (Santander et al. 2024), and ADAMIXTURE (Saurina-i-Ricos et al. 2026). Note that OpenADMIXTURE.jl and ADAMIXTURE can also run on GPUs; this comparison is limited to the CPU implementations of the programs, which are all multithreaded. The actual speeds will depend on the exact set up and operating system, so these values should be interpreted with caution and only provide a general idea of the relative performance of the programs.
+This article compares `gt_radmix()` with five programs that fit the same model: ADMIXTURE itself; OpenADMIXTURE.jl (Ko et al. 2023), a Julia implementation of the algorithm of ADMIXTURE (run without its selection of ancestry informative markers); fastmixture (Santander et al. 2024), fastmixture2 (Thunegard and Meisner 2026), and ADAMIXTURE (Saurina-i-Ricos et al. 2026). Note that OpenADMIXTURE.jl, fastmixture2 and ADAMIXTURE can also run on GPUs; this comparison is limited to the CPU implementations of the programs, which are all multithreaded. The actual speeds will depend on the exact set up and operating system, so these values should be interpreted with caution and only provide a general idea of the relative performance of the programs.
 
 The comparison uses the Human Genome Diversity Project (HGDP), and has two parts:
 
--   [Random starts](#random-starts): all the programs start from random values (ADMIXTURE and OpenADMIXTURE.jl have no other start, and fastmixture and ADAMIXTURE are run with their option to do so). This part checks that the programs find the same ancestry proportions, and measures how long each takes on different numbers of cores, with and without cross-validation (which OpenADMIXTURE.jl does not have).
--   [SVD and random starts](#svd-and-random-starts): `gt_radmix()`, fastmixture and ADAMIXTURE can also start from a truncated singular value decomposition (SVD) of the genotypes, which is the default for fastmixture and ADAMIXTURE (`gt_radmix()` does so with `init = "svd"`). Each of them is run from both starts, with several seeds, to compare their times and the log-likelihoods they reach.
+-   [Random starts](#random-starts): all the programs start from random values (ADMIXTURE and OpenADMIXTURE.jl have no other start, and fastmixture, fastmixture2 and ADAMIXTURE are run with their option to do so). This part checks that the programs find the same ancestry proportions, and measures how long each takes on different numbers of cores, with and without cross-validation (which OpenADMIXTURE.jl does not have).
+-   [SVD and random starts](#svd-and-random-starts): `gt_radmix()`, fastmixture, fastmixture2 and ADAMIXTURE can also start from a truncated singular value decomposition (SVD) of the genotypes, which is the default for fastmixture, fastmixture2 and ADAMIXTURE (`gt_radmix()` does so with `init = "svd"`). Each of them is run from both starts, with several seeds, to compare their times and the log-likelihoods they reach.
 
-We also compare the memory used by the programs, which is important for large datasets. While the other programs store genotypes in a more compact 2-bit packed encoding, `gt_radmix()` uses one byte per genotype with memory mapping. Although this uses more memory, it also allows `gt_radmix()` to effectively stream data when it exceeds available memory. The section [Data larger than the memory](#data-larger-than-the-memory), runs `gt_radmix()` alone on simulated data, with its memory capped below their size, to show what working out of memory costs.
+We also compare the memory used by the programs, which is important for large datasets. While the other programs store genotypes in a more compact 2-bit packed encoding, `gt_radmix()` uses one byte per genotype with memory mapping. Although this uses more memory, it also allows `gt_radmix()` to effectively stream data when it exceeds available memory (fastmixture2 also supports memory-mapped out-of-core fitting on large datasets). The section [Data larger than the memory](#data-larger-than-the-memory), runs `gt_radmix()` alone on simulated data, with its memory capped below their size, to show what working out of memory costs.
 
 All the programs are timed from the command line, each run being a new process that starts the program, reads the data and saves the results. `gt_radmix()` and OpenADMIXTURE.jl are also respectively timed in an R session and in a Julia session, in which the package is already loaded (see [How long do they take?](#how-long-do-they-take)).
 
@@ -68,6 +68,7 @@ tool_labels <- c(
   radmix = "gt_radmix() (R session)",
   admixture = "ADMIXTURE",
   fastmixture = "fastmixture",
+  fastmixture2 = "fastmixture2",
   adamixture = "ADAMIXTURE",
   openadmixture_cli = "OpenADMIXTURE.jl (command line)",
   openadmixture = "OpenADMIXTURE.jl (Julia session)"
@@ -75,13 +76,15 @@ tool_labels <- c(
 # the program of each of them
 tool_program <- c(
   radmix_cli = "radmix", radmix = "radmix", admixture = "admixture",
-  fastmixture = "fastmixture", adamixture = "adamixture",
+  fastmixture = "fastmixture", fastmixture2 = "fastmixture2",
+  adamixture = "adamixture",
   openadmixture_cli = "openadmixture", openadmixture = "openadmixture"
 )
 program_labels <- c(
   radmix = "gt_radmix()",
   admixture = "ADMIXTURE",
   fastmixture = "fastmixture",
+  fastmixture2 = "fastmixture2",
   adamixture = "ADAMIXTURE",
   openadmixture = "OpenADMIXTURE.jl"
 )
@@ -90,6 +93,7 @@ program_colours <- c(
   radmix = "#2a78d6",
   admixture = "#eb6834",
   fastmixture = "#1baf7a",
+  fastmixture2 = "#8b5fbf",
   adamixture = "#e87ba4",
   openadmixture = "#eda100"
 )
@@ -116,7 +120,8 @@ individuals <- read.csv(file.path(results_dir, "individuals.csv"))
 
 ```{r align_q, include = FALSE}
 # the Q matrix of a run, with 6 decimals (as written by ADMIXTURE and most
-# of the other programs; ADAMIXTURE writes 18 significant digits)
+# of the other programs; fastmixture2 writes 10 decimals and ADAMIXTURE
+# writes 18 significant digits)
 read_q <- function(run) {
   round(
     as.matrix(read.table(file.path(results_dir, "Q", paste0(run, ".Q")))),
@@ -294,12 +299,12 @@ ooc_table <- function(runs) {
 
 ## Summary
 
-The five programs estimated the ancestry proportions of 1,043 individuals of the HGDP, typed at 130,943 loci, for K = 5 ancestral populations (see [The data](#the-data)). On this dataset:
+The six programs estimated the ancestry proportions of 1,043 individuals of the HGDP, typed at 130,943 loci, for K = 5 ancestral populations (see [The data](#the-data)). On this dataset:
 
 -   **Very similar results.** All the programs reached very similar log-likelihoods and almost identical ancestry proportions (see [Do the programs find the same ancestry proportions?](#do-the-programs-find-the-same-ancestry-proportions)).
--   **`gt_radmix()` and ADAMIXTURE run at similar speeds**, about 8 times faster than ADMIXTURE on 1 core and 40 times faster on 8 cores (see [How long do they take?](#how-long-do-they-take)). fastmixture and OpenADMIXTURE.jl had intermediate speeds.
--   **SVD starts save time.** Starting from an SVD of the genotypes made `gt_radmix()` and ADAMIXTURE about 1.5 times faster than starting from random values (about 5 s rather than 7-8 s on 8 cores), with the same results (see [SVD and random starts](#svd-and-random-starts)).
--   **Memory usage varies.** ADAMIXTURE and fastmixture used the least memory, and OpenADMIXTURE.jl the most. `gt_radmix()` used more than ADMIXTURE, because it keeps a byte per genotype, but it can fit data larger than the memory (see [How much memory do they use?](#how-much-memory-do-they-use)).
+-   **`gt_radmix()`, fastmixture2 and ADAMIXTURE run at similar speeds**, about 8 to 10 times faster than ADMIXTURE on 1 core and more than 50 times faster on 8 cores (see [How long do they take?](#how-long-do-they-take)). fastmixture and OpenADMIXTURE.jl had intermediate speeds.
+-   **SVD starts save time.** Starting from an SVD of the genotypes made `gt_radmix()`, fastmixture2 and ADAMIXTURE about 1.5 times faster than starting from random values (about 3 to 5 s rather than 5 to 8 s on 8 cores), with the same results (see [SVD and random starts](#svd-and-random-starts)).
+-   **Memory usage varies.** fastmixture2, fastmixture and ADAMIXTURE (without cross-validation) used the least memory, and OpenADMIXTURE.jl the most. `gt_radmix()` used more than ADMIXTURE, because it keeps a byte per genotype, but it can fit data larger than the memory (see [How much memory do they use?](#how-much-memory-do-they-use)).
 -   **Fitting data larger than available memory.** `gt_radmix()` fitted 50 GB of simulated genotypes with its memory capped at 8 GB, a sixth of the data, in about a third more time than in memory, with the same results (see [Data larger than the memory](#data-larger-than-the-memory)).
 
 ## Random starts {#random-starts}
@@ -308,7 +313,7 @@ The five programs estimated the ancestry proportions of 1,043 individuals of the
 
 All the programs maximise the same likelihood, but each starts from its own random values and stops by its own convergence criterion. Each run is compared with ADMIXTURE on 1 core without cross-validation, after matching its clusters to those of ADMIXTURE:
 
-```{r plot_agreement, echo = FALSE, fig.width = 7, fig.height = 2.6}
+```{r plot_agreement, echo = FALSE, fig.width = 7, fig.height = 2.9}
 measure_labels <- c(
   loglik_diff = "Log-likelihood minus ADMIXTURE's",
   rmse_ref = "RMSE from ADMIXTURE's proportions"
@@ -351,7 +356,7 @@ Each point is a run (on each number of cores, with and without cross-validation,
 
 The ancestry proportions from each program (on 1 core, without cross-validation, and in a session for `gt_radmix()` and OpenADMIXTURE.jl), with the individuals grouped by region and population:
 
-```{r plot_q, echo = FALSE, fig.width = 7, fig.height = 6.8}
+```{r plot_q, echo = FALSE, fig.width = 7, fig.height = 8.0}
 # the regions of the HGDP, from west to east
 region_levels <- c(
   "Africa", "Middle_East", "Europe", "Central_South_Asia", "East_Asia",
@@ -468,27 +473,27 @@ timings %>%
   )
 ```
 
-`gt_radmix()` and ADAMIXTURE were the fastest, with similar times on every number of cores, with and without cross-validation. fastmixture made good use of more cores, whereas ADMIXTURE gained only little from them. Starting R adds about a second to each run of `gt_radmix()` from the command line, and starting Julia and compiling OpenADMIXTURE.jl about 20 s to each of its runs (the [detailed results](#detailed-results) give the time of each run).
+`gt_radmix()`, fastmixture2 and ADAMIXTURE were the fastest, with similar times on every number of cores, with and without cross-validation. fastmixture made good use of more cores, whereas ADMIXTURE gained little from them. Starting R adds about a second to each run of `gt_radmix()` from the command line, and starting Julia and compiling OpenADMIXTURE.jl about 20 s to each of its runs (the [detailed results](#detailed-results) give the time of each run).
 
-Speed differences of a few percent between programs are not meaningful: each run was done once, and the relative speeds depend on the machine, the compiler and the libraries. For example, ADAMIXTURE computes its main sums with an optimised BLAS library, which can use the wider vector instructions of some servers (AVX-512) and the matrix units of Apple processors, whereas `gt_radmix()` uses its own loops, compiled for AVX2, and is multithreaded only where R supports OpenMP (which the CRAN builds of R for macOS do not without extra set-up).
+Speed differences of a few percent between programs are not meaningful: each run was done once, and the relative speeds depend on the machine, the compiler and the libraries. For example, ADAMIXTURE computes its main sums with an optimised BLAS library, which can use the wider vector instructions of some servers (AVX-512) and the matrix units of Apple processors, and fastmixture2 uses adaptive single-precision statistics with double-precision refinement and runtime SIMD dispatch (including AVX-512), whereas `gt_radmix()` uses double precision in its own loops, compiled for AVX2, and is multithreaded only where R supports OpenMP (which the CRAN builds of R for macOS do not without extra set-up).
 
 ### How much memory do they use? {#how-much-memory-do-they-use}
 
-Peak resident memory usage was recorded for each command-line run using `/usr/bin/time` (see the [detailed results](#detailed-results)). In the absence of cross-validation, ADAMIXTURE, which stores the genotypes in a 2-bit packed encoding, used the least memory. When cross-validation was enabled, fastmixture was the most memory-efficient, as its memory does not grow with cross-validation. OpenADMIXTURE.jl , including Julia, exhibited the highest memory consumption. The memory usage of `gt_radmix()` exceeded that of ADMIXTURE. This is because `gt_radmix()` reads genotypes from the backing file of the `gen_tibble`, where each genotype is stored as a single byte. This file is kept in memory by the system when it fits, and is streamed otherwise (see [Data larger than the memory](#data-larger-than-the-memory)).
+Peak resident memory usage was recorded for each command-line run using `/usr/bin/time` (see the [detailed results](#detailed-results)). fastmixture2, which stores genotypes in a 2-bit packed encoding, used the least memory both without and with cross-validation, followed closely by ADAMIXTURE without cross-validation and fastmixture with cross-validation (fastmixture's memory does not grow with cross-validation, whereas ADAMIXTURE's does). OpenADMIXTURE.jl, including Julia, exhibited the highest memory consumption. The memory usage of `gt_radmix()` exceeded that of ADMIXTURE. This is because `gt_radmix()` reads genotypes from the backing file of the `gen_tibble`, where each genotype is stored as a single byte. This file is kept in memory by the system when it fits, and is streamed otherwise (see [Data larger than the memory](#data-larger-than-the-memory)).
 
 ### Cross-validation errors
 
-The cross-validation errors did not depend on the number of cores, and those of `gt_radmix()`, ADMIXTURE and ADAMIXTURE were almost the same (see the [detailed results](#detailed-results)). OpenADMIXTURE.jl has no cross-validation.
+The cross-validation errors did not depend on the number of cores, and those of `gt_radmix()`, ADMIXTURE, fastmixture2 and ADAMIXTURE were almost the same (see the [detailed results](#detailed-results)). OpenADMIXTURE.jl has no cross-validation.
 
-`gt_radmix()` and ADMIXTURE hold out a fold of the genotypes, refit the model on the others, and average the deviance of the held-out genotypes (Alexander and Lange 2011). They draw the folds differently, so their errors are close but not identical. ADAMIXTURE does the same, but refits each fold with only 5 iterations, starting from the estimates on all the genotypes. fastmixture holds out individuals rather than genotypes, and estimates their ancestry from the same genotypes on which it then computes the error, so its errors can be compared between values of K, but not with those of the other programs.
+`gt_radmix()` and ADMIXTURE hold out a fold of the genotypes, refit the model on the others, and average the deviance of the held-out genotypes (Alexander and Lange 2011). They draw the folds differently, so their errors are close but not identical. fastmixture2 also holds out a fold of the genotypes and refits each fold from the full-data estimates (to a fold tolerance of 1e-7 by default, or independently from training-only starts with `--exact-cv`), scoring the same half binomial deviance. ADAMIXTURE does the same, but refits each fold with only 5 iterations, starting from the estimates on all the genotypes. fastmixture holds out individuals rather than genotypes, and estimates their ancestry from the same genotypes on which it then computes the error, so its errors can be compared between values of K, but not with those of the other programs.
 
 ## SVD and random starts {#svd-and-random-starts}
 
-`gt_radmix()`, fastmixture and ADAMIXTURE can start from a truncated SVD of the genotypes, followed by alternating least squares (ALS) on its factors, as well as from random values. By default, fastmixture and ADAMIXTURE start from the SVD while `gt_radmix()` starts from random values (the SVD is an option, `init = "svd"`). Each of the three programs was run from both starts with seeds 1 to 5, on 8 cores, without cross-validation, from the command line:
+`gt_radmix()`, fastmixture, fastmixture2 and ADAMIXTURE can start from a truncated SVD of the genotypes, followed by alternating least squares (ALS) on its factors, as well as from random values. By default, fastmixture, fastmixture2 and ADAMIXTURE start from the SVD while `gt_radmix()` starts from random values (the SVD is an option, `init = "svd"`). Each of the four programs was run from both starts with seeds 1 to 5, on 8 cores, without cross-validation, from the command line:
 
-```{r plot_starts, echo = FALSE, fig.width = 7, fig.height = 2.8}
+```{r plot_starts, echo = FALSE, fig.width = 7, fig.height = 3.4}
 start_colours <- c(random = "#c1661c", svd = "#3b5ba5")
-start_programs <- c("radmix", "fastmixture", "adamixture")
+start_programs <- c("radmix", "fastmixture", "fastmixture2", "adamixture")
 # one row per program, with the runs from the two starts just above and
 # below it
 starts_plot <- starts %>%
@@ -545,7 +550,7 @@ patchwork::wrap_plots(
 
 Each point is a run. The iterations count each program's own steps, so they can only be compared between the two starts of a program. The right panel shows how far each run ended below the highest log-likelihood of the benchmark (the dashed line marks 1).
 
-From an SVD, all three programs needed fewer iterations, and were about 1.5 times faster than from random values. All the runs reached the same optimum from both starts; fastmixture stops a little short of it, by its own convergence criterion. The SVD of `gt_radmix()` is computed by `tidypopgen::gt_pca()`, without imputing the missing genotypes.
+From an SVD, all four programs needed fewer iterations, and were about 1.5 times faster than from random values. All the runs reached the same optimum from both starts; fastmixture stops a little short of it, by its own convergence criterion. The SVD of `gt_radmix()` is computed by `tidypopgen::gt_pca()`, without imputing the missing genotypes.
 
 ## Data larger than the memory {#data-larger-than-the-memory}
 
@@ -721,7 +726,7 @@ starts_summary %>%
 
 # How the benchmark was run {#how-the-benchmark-was-run}
 
-The benchmark is run with scripts in `vignettes/articles/code` (in the source code of the package). The first prepares the data. The second runs the programs from the command line: ADMIXTURE, fastmixture, ADAMIXTURE, and `gt_radmix()` and OpenADMIXTURE.jl with two more scripts, which `Rscript` and `julia` run. The last runs `gt_radmix()` in an R session. The results are read here from `vignettes/articles/data/admixture_benchmark`. Each run is done once, as the full runs take long enough for the variation between repeated runs to be small. The code shown below is taken from these scripts. Timings depend on the machine (see [Machine and software](#machine-and-software)), the compiler and the libraries: large performance differences between programs are likely to persist across machines, whereas smaller ones may not (see [How long do they take?](#how-long-do-they-take)).
+The benchmark is run with scripts in `vignettes/articles/code` (in the source code of the package). The first prepares the data. The second runs the programs from the command line: ADMIXTURE, fastmixture, fastmixture2, ADAMIXTURE, and `gt_radmix()` and OpenADMIXTURE.jl with two more scripts, which `Rscript` and `julia` run. The last runs `gt_radmix()` in an R session. The results are read here from `vignettes/articles/data/admixture_benchmark`. Each run is done once, as the full runs take long enough for the variation between repeated runs to be small. The code shown below is taken from these scripts. Timings depend on the machine (see [Machine and software](#machine-and-software)), the compiler and the libraries: large performance differences between programs are likely to persist across machines, whereas smaller ones may not (see [How long do they take?](#how-long-do-they-take)).
 
 ## The data {#the-data}
 
@@ -750,7 +755,7 @@ All the programs are run from the command line with the same settings:
 ```{bash cli-settings, eval = FALSE}
 ```
 
-Each program is run on 1, 2, 4 and 8 cores (with `-j` in ADMIXTURE, `--threads` in fastmixture, `-t` and `OMP_NUM_THREADS` in ADAMIXTURE, `n_cores` in `gt_radmix()` and the number of threads of Julia for OpenADMIXTURE.jl), with and without cross-validation (with `--cv` in ADMIXTURE, fastmixture and ADAMIXTURE, and `crossval` in `gt_radmix()`; OpenADMIXTURE.jl has none), from random values or from an SVD of the genotypes (with `--random-init` in fastmixture, `--init random` or `--init svd` in ADAMIXTURE, and `init` in `gt_radmix()`), with these functions:
+Each program is run on 1, 2, 4 and 8 cores (with `-j` in ADMIXTURE, `--threads` in fastmixture and fastmixture2, `-t` and `OMP_NUM_THREADS` in ADAMIXTURE, `n_cores` in `gt_radmix()` and the number of threads of Julia for OpenADMIXTURE.jl), with and without cross-validation (with `--cv` in ADMIXTURE, fastmixture, fastmixture2 and ADAMIXTURE, and `crossval` in `gt_radmix()`; OpenADMIXTURE.jl has none), from random values or from an SVD of the genotypes (with `--random-init` in fastmixture and fastmixture2, `--init random` or `--init svd` in ADAMIXTURE, and `init` in `gt_radmix()`), with these functions:
 
 ```{bash cli-functions, eval = FALSE}
 ```
@@ -765,7 +770,7 @@ The programs are first run from random values, on each number of cores, with and
 ```{bash cli-random, eval = FALSE}
 ```
 
-and then `gt_radmix()`, fastmixture and ADAMIXTURE from both starts, with several seeds:
+and then `gt_radmix()`, fastmixture, fastmixture2 and ADAMIXTURE from both starts, with several seeds:
 
 ```{bash cli-starts, eval = FALSE}
 ```
@@ -797,7 +802,7 @@ Each run reads the same bed file into a `gen_tibble`, runs `gt_radmix()`, and sa
 ```{r r-runs, eval = FALSE}
 ```
 
-Each program stops when its own default convergence criterion is met. ADMIXTURE stops when the log-likelihood increases by less than 1e-4 between iterations. fastmixture checks every 5 iterations, and stops when the log-likelihood, divided by the number of observed genotypes, has increased by less than 1e-9. ADAMIXTURE, with its default solver (BR-QN; it also offers the Adam-EM algorithm of its paper), stops when the log-likelihood changes by less than 0.1 between iterations. `gt_radmix()` stops when the relative change in the log-likelihood is less than 1e-8, and OpenADMIXTURE.jl when it is less than 1e-7. The numbers of iterations are not comparable either. An iteration of fastmixture is a pass of accelerated EM updates, first over mini-batches of the loci. An iteration of ADMIXTURE, ADAMIXTURE, `gt_radmix()` and OpenADMIXTURE.jl updates all the parameters using block-wise Newton steps. From random initial values, these programs first refine the parameter estimates through a few EM steps. From an SVD (computed by `tidypopgen::gt_pca()` for `gt_radmix()`), fastmixture, ADAMIXTURE and `gt_radmix()` start from the solution of alternating least squares on its factors; the ALS step of `gt_radmix()` is adapted from ADAMIXTURE (`src/radmix_als.cpp`, see `inst/COPYRIGHTS`), and both ADAMIXTURE and `gt_radmix()` keep the best of three such solutions by log-likelihood.
+Each program stops when its own default convergence criterion is met. ADMIXTURE stops when the log-likelihood increases by less than 1e-4 between iterations. fastmixture checks every 5 iterations, and stops when the log-likelihood, divided by the number of observed genotypes, has increased by less than 1e-9. fastmixture2 stops when the mean log-likelihood gain per informative genotype is less than 1e-10. ADAMIXTURE, with its default solver (BR-QN; it also offers the Adam-EM algorithm of its paper), stops when the log-likelihood changes by less than 0.1 between iterations. `gt_radmix()` stops when the relative change in the log-likelihood is less than 1e-8, and OpenADMIXTURE.jl when it is less than 1e-7. The numbers of iterations are not comparable either. An iteration of fastmixture is a pass of accelerated EM updates, first over mini-batches of the loci. An iteration of ADMIXTURE, fastmixture2, ADAMIXTURE, `gt_radmix()` and OpenADMIXTURE.jl updates all the parameters using block-wise Newton / sequential quadratic programming steps with quasi-Newton acceleration. From random initial values, these programs first refine the parameter estimates through a few EM steps (or bounded SQP steps in fastmixture2). From an SVD (computed by `tidypopgen::gt_pca()` for `gt_radmix()`, and by randomised SVD on up to 50,000 loci for fastmixture2), fastmixture, fastmixture2, ADAMIXTURE and `gt_radmix()` start from the solution of alternating least squares on its factors; the ALS step of `gt_radmix()` is adapted from ADAMIXTURE (`src/radmix_als.cpp`, see `inst/COPYRIGHTS`), and both ADAMIXTURE and `gt_radmix()` keep the best of three such solutions by log-likelihood.
 
 ## Data larger than the memory {#data-larger-than-the-memory-1}
 
@@ -860,7 +865,7 @@ The results are read, and the Q matrices aligned and compared, with this code:
 
 ## Running the benchmark again {#running-the-benchmark-again}
 
-To run the benchmark again (e.g. after changing `tidygenclust`, or on another machine), install `tidygenclust` with `R CMD INSTALL`, rather than loading it with `devtools::load_all()`, which compiles its C++ code without optimisation. Also install ADMIXTURE, fastmixture and ADAMIXTURE, e.g. in the conda environment created by `tgc_tools_install()`, and OpenADMIXTURE.jl, in the conda environment created (from the root of the package) by:
+To run the benchmark again (e.g. after changing `tidygenclust`, or on another machine), install `tidygenclust` with `R CMD INSTALL`, rather than loading it with `devtools::load_all()`, which compiles its C++ code without optimisation. Also install ADMIXTURE, fastmixture and ADAMIXTURE, e.g. in the conda environment created by `tgc_tools_install()`, fastmixture2 (`pip install fastmixture2`), and OpenADMIXTURE.jl, in the conda environment created (from the root of the package) by:
 
 ``` sh
 bash data-raw/radmix/setup_julia_env.sh
@@ -908,3 +913,5 @@ Ko, S., Chu, B. B., Peterson, D., Okenwa, C., Papp, J. C., Alexander, D. H., Sob
 Saurina-i-Ricos, J., Mas Montserrat, D. & Ioannidis, A. G. (2026). ADAMIXTURE: adaptive first-order optimization for biobank-scale genetic clustering. *Bioinformatics*, 42(Supplement_1), btag236.
 
 Santander, C. G., Refoyo Martinez, A. & Meisner, J. (2024). Faster model-based estimation of ancestry proportions. *Peer Community Journal*, 4, e115.
+
+Thunegard, L. & Meisner, J. (2026). fastmixture2: Scalable genetic ancestry estimation for biobank-scale cohorts and beyond. *bioRxiv*, https://doi.org/10.64898/2026.11.30.770199.
