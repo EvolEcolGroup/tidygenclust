@@ -1,5 +1,10 @@
 # tidygenclust (development version)
 
+* `gt_radmix()` is a further 9–14% faster at K = 10–20 on P-cores and mixed
+  P+E cores (4–5% on E-cores; bit-identical `Q` and `P`): P-side `q_ki q_k'i`
+  products are hoisted once per pass, Q-side `hess_buffer()` is vectorised,
+  standalone `loglik()` is multiversioned with 2-locus `slice_qp_pair()`,
+  and `hess_block()` uses a zero-padding `6x8` AVX2 register tile
 * `gt_radmix()` is a further 6–10% faster at K = 10–20 and 2–5% faster at
   K = 3–5 across P-cores, E-cores, and mixed P+E cores (bit-identical
   results): `qp = Q * P` is now register-blocked in 8-individual chunks
