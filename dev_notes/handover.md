@@ -1,26 +1,24 @@
 # tidygenclust: handover
 
-Updated 2026-12-06. PR #58 (`cleanup`, 0.2.0.9002), PR #60 (`qp_bpp_avx`,
-0.2.0.9003: BPP Cholesky + AVX2 upper-triangle QP solver), PR #61
-(`pair_montgomery`, 0.2.0.9004: Pair-Montgomery batch inversion in
-`slice_coef()`), PR #62 (`qp_reg_block`, 0.2.0.9005: zero-spill 2-locus
-register-blocked `qp = Q * P`), and `hess_opt` (0.2.0.9006: hoisted P-side
-`qq`, SIMD `hess_buffer()`, multiversioned 2-locus `loglik()`, and
-zero-padding `6x8` `hess_block()`, 9–14% faster at K = 10–20 on P/mixed
-cores and 4–5% on E-cores, bit-identical `Q`/`P`) are merged into `dev`.
-0.2.0 is still on `main`, prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
+Updated 2026-12-06. `0.3.0` is prepared and merged to `dev` and `main`
+after passing local `--as-cran`, R-hub (`linux`, `m1-san`, `macos-arm64`,
+`windows`), mac-builder (R 4.6.1 Patched) and win-builder (R-devel) checks
+(`dev_notes/cran_checks_2026-12-06.md`). Includes PR #58 (`cleanup`),
+PRs #60–#63 (`gt_radmix()` speed-ups), and PR #64
+(`benchmark-fastmixture2`). Ready for Andrea to run
+`devtools::submit_cran()` from `main`. `summary.md` first. History is in
 `progress.md`; designs are in the topic documents listed in `README.md`.
 
 ## Branches
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
-| `benchmark-fastmixture2` | updated HGDP benchmark numbers on `manica01` (`0.2.0.9006`) + `fastmixture2` `2.3.0` | `dev` (27e5fdb) | yes | PR open to `dev` |
-| `cleanup` | the clean-up before CRAN (PR #58) | `dev` (c564864) | yes | yes (#58): delete |
-| `cleanup_radmix_r`, `cleanup_radmix_kernels`, `cleanup_radmix_solvers`, `cleanup_clumppling`, `cleanup_tools` | the clean-up by area (merged into `cleanup` with merge commits, so their hashes stay in its history) | `dev` (c564864) | no | into `cleanup`; delete once the PR merges |
+| `cran_submission_0.3.0` | `0.3.0` commit (`a46d833`) for R-hub run `47696402849` | `dev` (27e5fdb) | yes | delete after CRAN acceptance |
+| `cran_submission` | earlier `0.2.0` R-hub run (`3a3b88c`) | `main` | yes | delete after CRAN acceptance |
+| `benchmark-fastmixture2` | updated HGDP benchmark numbers on `manica01` (`0.2.0.9006`) + `fastmixture2` `2.3.0` | `dev` (27e5fdb) | yes | yes (#64): delete |
+| `cleanup`, `cleanup_*` | the clean-up before CRAN (PR #58) | `dev` (c564864) | `cleanup` | yes (#58): delete (worktrees on laptopX1) |
 | `svd_shrinkage` | `svd_scores` (#57) | `dev` | yes | yes (#57): delete, local and origin |
 | `hgdp_plots` | Eirlys's HGDP plotting script (Jan 2025); `dev` has her later version (June 2025) | old `dev` | yes | no: kept until some runs are redone (Andrea, 28 Nov) |
-| `cran_submission` | `main` at the R-hub run (rhub_check needs a branch) | `main` | yes | delete after the submission |
 | `windows` | Ondra's experimental Windows support through WSL2 (`R/wsl_backend.R`, `vignettes/windows.Rmd`, a CI workflow, tests; Oct 2026); its adamixture commits are in `dev` (#30) | `dev` (June) | yes | no PR |
 
 The worktrees of the five area branches and of `cleanup` are in
@@ -30,27 +28,19 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
 
 ## Next tasks
 
-### 0. **P2** [review] PR #58 (`cleanup`): the clean-up before CRAN
+### 0. **P1** [andrea] submit `0.3.0` to CRAN from `main`
 
-- Read `cleanup_2026-12.md`: section 4 lists the changes of behaviour (the
-  five fixes), section 5 every commit with a box to tick.
-- Done when: CI green and Andrea merges (merge commit or squash: the area
-  branches are merged with merge commits, so a merge keeps their hashes).
-  Then delete the five `cleanup_*` branches and their worktrees
-  (`git worktree remove`), `svd_shrinkage` (local and origin), and
-  `~/project_temp/claude/tidygenclust/cleanup/` on manica01 (1.1 GB).
+- From a clean checkout of `main` (`Version: 0.3.0`, `NEWS.md` heading
+  `# tidygenclust 0.3.0`, `cran-comments.md` updated), run
+  `devtools::submit_cran()` (or `devtools::release()`) and confirm the
+  CRAN email.
+- After acceptance: tag the release (`usethis::use_github_release()`),
+  delete remote branches `cran_submission` and `cran_submission_0.3.0`,
+  and bump `dev` to a development version (`usethis::use_dev_version()`).
 
-### 1. **P2** [decide] which version goes to CRAN
+### 1. **P2** [desktop] sanitizers at scale (after the submission)
 
-- 0.2.0 on `main` was prepared and checked on 28 Nov (win-builder, R-hub,
-  `cran-comments.md`). `dev` now has `init = "svd_block"`, `svd_scores`
-  and the clean-up (its documentation is clearer and five small bugs are
-  fixed). Options: submit 0.2.0 from `main` as prepared; or bring `dev`
-  to `main` as 0.3.0 (NEWS, remote checks again: win-builder, R-hub, the
-  m1-san run). Recommendation: 0.3.0 from `dev`, since the clean-up is
-  what CRAN reviewers read.
-- Then `devtools::submit_cran()` from `main`; after acceptance tag the
-  release, delete `cran_submission`, and bump `dev`.
+- See the Desktop queue below.
 
 ### 2. **P3** [claude] move `gt_admixture()` into tidygenclust (Phase 2)
 

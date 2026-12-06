@@ -5,6 +5,27 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-06 (laptopX1gen14): Prepare `0.3.0` for CRAN and run remote checks (`cran-fixes-2026-12-06`)
+
+- **Done:** ran all local pre-submission checks on `dev` (`27e5fdb`:
+  `devtools::document()`, spelling, URLs, Rd `@returns`/`@examples`,
+  non-ASCII/data/leftover files, `lintr`, `devtools::check(remote = TRUE,
+  manual = TRUE)` — 0 errors, 0 warnings, 0 fixable issues), bumped
+  `DESCRIPTION` to `0.3.0` and `NEWS.md` heading to `# tidygenclust 0.3.0`,
+  re-verified locally, pushed `cran_submission_0.3.0` for R-hub (`linux`,
+  `m1-san`, `macos-arm64`, `windows`), ran mac-builder (R 4.6.1 Patched)
+  and win-builder (R-devel), updated `cran-comments.md`, and merged into
+  `dev` and `main`.
+- **Where:** branch `cran-fixes-2026-12-06` (remote check branch
+  `cran_submission_0.3.0`), R-hub run `47696402849`.
+- **Result:** all four R-hub platforms (`linux`, `m1-san` ASan/UBSan,
+  `macos-arm64`, `windows`) and mac-builder returned `Status: OK` (0
+  errors, 0 warnings, 0 notes, 0 compiler warnings); win-builder (R-devel)
+  returned `Status: 1 NOTE` (`New submission`, `natively`/`pseudohaploid`).
+- **Decision:** release `0.3.0` from `dev` to CRAN (Andrea, 6 Dec 2026).
+- **Notes changed:** `cran_checks_2026-12-06.md`, `README.md`,
+  `progress.md`, `handover.md`, `summary.md`.
+
 ## 2026-12-06 (manica01): Update HGDP benchmark article with `0.2.0.9006` and `fastmixture2` (`benchmark-fastmixture2`)
 
 - **Done:** added `fastmixture2` (`v2.3.0`, PyPI wheel) to
