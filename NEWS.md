@@ -1,4 +1,4 @@
-# tidygenclust (development version)
+# tidygenclust 0.3.0
 
 * `gt_radmix()` is a further 9–14% faster at K = 10–20 on P-cores and mixed
   P+E cores (4–5% on E-cores; bit-identical `Q` and `P`): P-side `q_ki q_k'i`
