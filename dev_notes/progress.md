@@ -5,6 +5,25 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-06 (manica01): Update HGDP benchmark article with `0.2.0.9006` and `fastmixture2` (`benchmark-fastmixture2`)
+
+- **Done:** added `fastmixture2` (`v2.3.0`, PyPI wheel) to
+  `vignettes/articles/code/admixture_benchmark_cli.sh`, reran the full HGDP
+  benchmark (1,043 × 130,943, K = 5, 1–8 P-cores, random and SVD starts,
+  with/without 5-fold CV) and `admixture_benchmark_radmix.R` on `manica01`
+  using `tidygenclust 0.2.0.9006` (`27e5fdb`, `-O2` build) and
+  `tidypopgen 1.1.0`, and updated `vignettes/articles/admixture_benchmark.Rmd`
+  (plots, tables, prose, and Thunegard & Meisner 2026 citation) plus
+  `admixture_benchmark` and `admixture_benchmark_quick` data.
+- **Where:** branch `benchmark-fastmixture2` off `dev` (`27e5fdb`), PR to `dev`.
+- **Result:** on 8 P-cores (random start, no CV / with CV): `fastmixture2`
+  4.64 s / 12.7 s (130 / 180 MB), `gt_radmix()` R session 4.93 s / 13.0 s
+  (CLI 6.07 s / 13.9 s, 560 / 610 MB; down from 5.56 s / 14.7 s in
+  `0.1.5.9006`), `ADAMIXTURE` 7.11 s / 21.4 s (180 / 930 MB). SVD starts
+  (8 cores, 5 seeds median): `fastmixture2` 3.18 s, `gt_radmix()` 4.48 s,
+  `ADAMIXTURE` 5.20 s; all reach the same optimum and CV error (~0.4224).
+- **Notes changed:** `progress.md`, `handover.md`, `summary.md`.
+
 ## 2026-12-06 (manica01): Hessian & `loglik` micro-optimisations (`hess_opt`)
 
 - **Done:** profiled `dev` (`5e31580`) against `-march=native` and `-O3`
