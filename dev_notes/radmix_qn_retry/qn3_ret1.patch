@@ -1,0 +1,58 @@
+diff --git a/src/radmix_fit.cpp b/src/radmix_fit.cpp
+index 1dfb69f..ee24fce 100644
+--- a/src/radmix_fit.cpp
++++ b/src/radmix_fit.cpp
+@@ -313,9 +313,11 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
+     // log-likelihood of the point that the iteration ends at (see above):
+     // not after the last iteration allowed, nor with q fixed
+     const bool speculate = !fix_q && iter < max_iter;
+-    if (qn_step(pairs.U.data(), pairs.V.data(), nq + np, n_used, q.data(),
+-                p.data(), q1.data(), p1.data(), k, I, J, q.data(), p.data(),
+-                n_cores)) {
++    const bool qn_ok =
++      qn_step(pairs.U.data(), pairs.V.data(), nq + np, n_used, q.data(),
++              p.data(), q1.data(), p1.data(), k, I, J, q.data(), p.data(),
++              n_cores);
++    if (qn_ok) {
+       // A fixed block has u = v = 0, so the point keeps its value, but its
+       // projection could move it by rounding errors: restore it exactly.
+       if (fix_q) q = q1;
+@@ -332,6 +334,29 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
+       }
+     }
+ 
++    // Damped midpoint retry when the full quasi-Newton point is rejected:
++    // 0.5 * (x_qn + x2) stays inside the convex feasible set (no projection
++    // needed) and costs nothing when x_qn is already accepted.
++    bool accepted = std::isfinite(ll_qn) && ll_prev < ll_qn;
++    if (!accepted && qn_ok) {
++      for (size_t x = 0; x < nq; x++) q[x] = 0.5 * (q[x] + q2[x]);
++      for (size_t x = 0; x < np; x++) p[x] = 0.5 * (p[x] + p2[x]);
++      if (fix_q) q = q2;
++      if (fix_p) p = p2;
++      if (fx != nullptr) set_fixed(q);
++      double ll_damp;
++      if (speculate) {
++        ll_damp = update_q_loglik(geno, q.data(), p.data(), k, q1.data(),
++                                  n_cores, fx);
++      } else {
++        ll_damp = loglik(geno, q.data(), p.data(), k, n_cores);
++      }
++      if (std::isfinite(ll_damp) && ll_prev < ll_damp) {
++        ll_qn = ll_damp;
++        accepted = true;
++      }
++    }
++
+     // The quasi-Newton point is kept if it improves on the log-likelihood of
+     // x0; otherwise the iteration ends at x2. The comparison is with x0
+     // rather than x2: a point slightly worse than x2 still makes progress,
+@@ -341,7 +366,7 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
+     // If the point is rejected, the update of q computed with its
+     // log-likelihood is discarded, and that of x2 is computed instead.
+     double ll_basic = R_NaN;
+-    if (std::isfinite(ll_qn) && ll_prev < ll_qn) {
++    if (accepted) {
+       ll_new = ll_qn;
+       q1_ready = speculate;
+     } else {

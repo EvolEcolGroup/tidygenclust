@@ -33,6 +33,9 @@ Notes for developers and Claude sessions. Start with `summary.md` and
   timings, cross-validation of likelihoods choosing K, SVD starts of
   likelihoods, and the timings of tidypopgl's sources with the inlined
   likelihood helpers.
+- `radmix_qn_retry/`: prototype patch `qn3_ret1.patch` (damped midpoint retry
+  for rejected quasi-Newton steps, to benchmark on genotype likelihoods) and
+  the December 2026 Anderson Acceleration / ZAL screening results.
 - `../data-raw/radmix/README.md`: the test fixtures (ADMIXTURE,
   OpenADMIXTURE.jl, NGSadmix) and how to regenerate them.
 - `../data-raw/radmix/gl/REPORT.md`: the validation and benchmarks of

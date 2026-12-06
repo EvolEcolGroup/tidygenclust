@@ -41,6 +41,7 @@ copies of the parameters to 10.
 | 2026-11-18 | fused pass for supervised fits: the free individuals' Q side with their log-likelihood, plus a log-likelihood-only Q-side pass over the references | 4 passes per accepted iteration instead of 5; fits 0.88-0.89 of the time (desktop, HGDP K = 5, 139 or 660 references, 1 and 8 threads) | Q and P bit-identical, log-likelihood within 6e-16 |
 | 2026-11-18 | genotype likelihoods: `slice_gl()` and `loglik_gl_slice()` forced inline into the AVX2 clones (they were calls to baseline code, 17% of a fit) | fits on likelihoods 0.96 of the time; 0.80 (1 thread) and 0.83 (8 threads) with tidypopgl's faster source (its branch `radmix_source_speed`) | genotypes bit-identical; likelihoods by rounding (FMA), same iterations |
 | 2026-11-15 | refits of cross-validation to `cv_rtol = 1e-7` instead of `rtol` | CV passes 0.46 of before on EUR_subset, 0.89 on the HGDP (see "Cross-validation refits") | CV errors biased by at most 2e-4, same K chosen |
+| 2026-12-06 | box-QP Block Principal Pivoting Cholesky + AVX2 upper-triangle `sweep_upper()` (`qp_bpp_avx`) | 0.85–0.93x at K = 10–20 on EUR/HGDP/GLs (8 P-cores, 8P+8E, 4P+4E, 8E, 8P+16E), neutral at K <= 5; QP share on HGDP K = 20 drops from 22.4% to 6.5% (99.95% BPP hit rate after iter 4) | exact [0, 1]^K box QP (within ~1e-5 of Jennrich–Sampson's `small = 1e-5` boundary clamp); thread-invariant |
 
 The changes of 13 and 15 November were made on the branches `newspeed` and
 `supervised` (from b5999cc), measured on the desktop on 15 November, and
@@ -394,6 +395,31 @@ Listed so that they are not retried without new evidence.
   Dropped by Andrea on 15 November 2026. admixer's mini-batch warm-up was
   less effective (HGDP K = 5, 86 passes). Records: `archive/newspeed`,
   `data-raw/radmix/newspeed_algo/`.
+- Safeguarded Anderson Acceleration (1-sweep Type-II AA, unweighted,
+  Q/P-balanced, active-masked, Type-I AA, and non-monotone lazy-loglik AA;
+  and symmetric Type-II least-squares 2-sweep ZAL `qn_ls`; desktop, 8
+  threads, 5 December 2026, on EUR, HGDP random/SVD/supervised/CV/full,
+  GLs and AADR): consistently 1.15–2.0x slower than ZAL on standard fits
+  (`EUR_K4` 1.19–1.80x, `HGDP_K5` 1.29–1.83x, `HGDP_full_K5` 1.16–1.63x,
+  `AADR_K5` 2.0x), with early-stop/worse-mode risks (`GL_d4_K3` -370 LL,
+  `AADR_K8` -3158 LL). Only beat ZAL on overspecified low-depth GLs
+  (`GL_d2_K5_obs`, where ZAL rejected 114/125 steps). Root cause proven by
+  `qn_ls3`: replacing only ZAL's oblique solve `U'(U - V)` with
+  `(U - V)'(U - V)` on the same 2-sweep pairs reproduced the slowdown
+  (1.37–1.70x), because squaring `(I - J_F)` suppresses slow modes by
+  `(1 - lambda)^2` and wastes the subspace on fast modes; ZAL's oblique `U'`
+  weighting targets the slow modes directly. Results in
+  `dev_notes/radmix_qn_retry/sweep_round2.csv`.
+- Cached / strided / diagonal-rescaled Hessians (5–6 December 2026,
+  desktop P-cores): plain stale Hessians blow up because binomial curvature
+  jumps by `1e5–1e8x` when parameters hit `1e-5`. Exact-diagonal congruence
+  rescaling (`D H_cached D`) fixed stability and won on HGDP CV5 (0.89–0.91x
+  total, 0.79–0.84x CV-only), SVD starts (0.47–0.90x), `AADR_1k_K5` (0.62x),
+  and `GL_d2_K5_obs` (0.47x), but lost or shifted local modes on standard
+  random starts (`HGDP_K5` 1.10x, `GL_d2_K3_obs` 1.44x, `HGDP_K10/K15`
+  -144k/-83k LL). Because `hess_block()` already cut Hessian accumulation
+  to ~20–25% of runtime, the fixed-iteration ceiling even at zero Hessian
+  cost was only 0.68–0.83x on HGDP K = 5–20. Dropped.
 
 ## Leads not pursued yet
 
@@ -421,8 +447,13 @@ Listed so that they are not retried without new evidence.
   iteration.)
 - admixer's damped retries of a rejected quasi-Newton step (1.2-4.2x on
   hard data there, nothing elsewhere; ours accepted 16 of 16 steps on HGDP
-  quick) and its mini-batch warm-up between EM and the main loop (there,
-  K = 5 28.8 to ~20 s, K = 20 126.7 to 54.7 s).
+  quick): a clean midpoint retry `0.5 * (x_qn + x2)` prototype is saved in
+  `dev_notes/radmix_qn_retry/qn3_ret1.patch` (screening on 5 Dec 2026: 1.00x
+  bit-identical with zero rejections, 0.91-0.96x on `EUR_K3`/`HGDP_K10`/
+  `AADR_K5`, and 0.77x on overspecified `GL_d2_K5_obs`; benchmark on genotype
+  likelihoods in the desktop queue). Also admixer's mini-batch warm-up
+  between EM and the main loop (there, K = 5 28.8 to ~20 s, K = 20 126.7 to
+  54.7 s).
 - (Done 2026-11-15: `MIN_Q_TASKS` = 128, see "Tiles and the OpenMP
   schedule"; `TILE_J` and the schedule were measured and kept. They can
   still be set at compile time, `-DRADMIX_MIN_Q_TASKS`, `-DRADMIX_TILE_J`

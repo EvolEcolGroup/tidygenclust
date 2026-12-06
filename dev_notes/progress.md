@@ -5,6 +5,33 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-06 (manica01): BPP Cholesky + AVX2 upper-triangle QP solver (`qp_bpp_avx`)
+
+- **Done:** investigated novel speedups for `gt_radmix()` on `manica01`.
+  Anderson Acceleration (12+ variants) was 1.15–2.0x slower than ZAL
+  (root cause: `(U - V)'(U - V)` suppresses slow modes by `(1 - lambda)^2`
+  vs ZAL's oblique `U'(U - V)`); a spin-off midpoint retry prototype
+  (`qn3_ret1.patch`) was saved under `dev_notes/radmix_qn_retry/` to
+  benchmark on genotype likelihoods. Cached/diagonal-rescaled Hessians had
+  a narrow ceiling (Hessian accumulation is already ~20–25% of runtime) and
+  shifted modes on random starts. Fresh `perf` profiling showed baseline
+  SSE2 `sweep()` + `qp_solve_column()` taking 9.4% at HGDP K = 10 and
+  22.4% at K = 20. Replaced the P-side box QP solver with exact `[0, 1]^K`
+  Block Principal Pivoting (BPP) Cholesky (cached `1/L_kk`, Murty
+  anti-cycling) and replaced the sweep fallback with an AVX2 + FMA
+  padded upper-triangle `sweep_upper()` and division-free step-length loop.
+- **Where:** branch `qp_bpp_avx` off `dev` (`bbbda90`), version `0.2.0.9003`.
+- **Result:** QP share on HGDP K = 20 drops from 22.4% to 6.5% (99.95% BPP
+  hit rate, 1.28 avg passes after iter 4). Balanced 3-repeat P-core
+  benchmarks: 0.855–0.926x on EUR K = 12–16 and HGDP K = 10–20, 0.946x on
+  GL K = 8, 0.738x on AADR K = 8, neutral (0.98–1.00x) at K <= 5, and
+  bit-identical 1 vs 8 threads. Verified across pure E-cores (`8E`), mixed
+  `4P+4E`, `8P+8E`, unpinned 16 threads, and all 24 cores (`8P+16E`): wins
+  cleanly on every topology (`0.848–0.915x` on EUR K = 16 / HGDP K = 20)
+  with no per-core-type tricks needed.
+- **Notes changed:** `radmix_performance.md`, `radmix_qn_retry/`,
+  `README.md`, `handover.md`, `progress.md`.
+
 ## 2026-12-03 (laptopX1, manica01): clean-up before CRAN (`cleanup`)
 
 - **Done:** a clean-up of the whole package (comments, dead code,

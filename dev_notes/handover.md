@@ -1,10 +1,9 @@
 # tidygenclust: handover
 
-Updated 2026-12-03 (laptopX1). The clean-up before CRAN is on the branch
-`cleanup` (PR #58 into `dev`, version 0.2.0.9002): five branches by
-area, merged, then five fixes Andrea chose; results identical to `dev`,
-`R CMD check --as-cran` with the 2 NOTEs of `dev`. The report, with the
-findings left open, is `cleanup_2026-12.md`. 0.2.0 is still on `main`,
+Updated 2026-12-06. PR #58 (`cleanup`, version 0.2.0.9002) is merged into
+`dev` (`bbbda90`). Branch `qp_bpp_avx` (version 0.2.0.9003) adds the BPP
+Cholesky + AVX2 upper-triangle QP solver for `gt_radmix()` (7–15% faster at
+K = 10–20 across P, E, and mixed P+E cores). 0.2.0 is still on `main`,
 prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
 `progress.md`; designs are in the topic documents listed in `README.md`.
 
@@ -12,7 +11,8 @@ prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
-| `cleanup` | the clean-up before CRAN: the five branches below merged, three `data-raw/` leftovers removed, five fixes with tests, 0.2.0.9002, `cleanup_2026-12.md` | `dev` (c564864) | yes | no (PR #58) |
+| `qp_bpp_avx` | BPP Cholesky box-QP + AVX2 upper-triangle `sweep_upper()` (0.2.0.9003) + `dev_notes/radmix_qn_retry/` prototype | `dev` (bbbda90) | yes | PR pending |
+| `cleanup` | the clean-up before CRAN (PR #58) | `dev` (c564864) | yes | yes (#58): delete |
 | `cleanup_radmix_r`, `cleanup_radmix_kernels`, `cleanup_radmix_solvers`, `cleanup_clumppling`, `cleanup_tools` | the clean-up by area (merged into `cleanup` with merge commits, so their hashes stay in its history) | `dev` (c564864) | no | into `cleanup`; delete once the PR merges |
 | `svd_shrinkage` | `svd_scores` (#57) | `dev` | yes | yes (#57): delete, local and origin |
 | `hgdp_plots` | Eirlys's HGDP plotting script (Jan 2025); `dev` has her later version (June 2025) | old `dev` | yes | no: kept until some runs are redone (Andrea, 28 Nov) |
@@ -90,6 +90,12 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   h on 8 cores; report every sanitizer message with its stack. R-hub's
   m1-san and a local GCC UBSan run (28 Nov) only covered the small test
   data.
+- **P3** [desktop] benchmark `dev_notes/radmix_qn_retry/qn3_ret1.patch`
+  (damped midpoint retry `0.5 * (x_qn + x2)` on rejected QN steps) against
+  `dev` on genotype likelihoods (`gl_tibble` across depths 0.5x–4x,
+  `gl_curvature = "complete"` and `"observed"`, K = 2–8, multiple seeds,
+  checking speed and log-likelihood / mode quality; see
+  `dev_notes/radmix_qn_retry/README.md`).
 - On manica01, `~/project_temp/claude/tidygenclust/stream/`
   holds the builds (`work/`), the 1.5 GB benchmark data (`data/`), the
   article's data (`mid/`, 6 GB; `large/`, 62 GB) and the driver: delete
