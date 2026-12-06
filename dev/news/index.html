@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tidygenclust</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9005</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9006</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,6 +42,8 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="tidygenclust-development-version">tidygenclust (development version)<a class="anchor" aria-label="anchor" href="#tidygenclust-development-version"></a></h2>
 <ul><li>
+<code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> is a further 9–14% faster at K = 10–20 on P-cores and mixed P+E cores (4–5% on E-cores; bit-identical <code>Q</code> and <code>P</code>): P-side <code>q_ki q_k'i</code> products are hoisted once per pass, Q-side <code>hess_buffer()</code> is vectorised, standalone <code>loglik()</code> is multiversioned with 2-locus <code>slice_qp_pair()</code>, and <code>hess_block()</code> uses a zero-padding <code>6x8</code> AVX2 register tile</li>
+<li>
 <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> is a further 6–10% faster at K = 10–20 and 2–5% faster at K = 3–5 across P-cores, E-cores, and mixed P+E cores (bit-identical results): <code>qp = Q * P</code> is now register-blocked in 8-individual chunks and shared across pairs of loci (<code>slice_qp_pair()</code>)</li>
 <li>
 <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> is a further 6–8% faster on P-cores (6–11% on mixed P+E cores, 17–22% on E-cores, 3–5% on genotype likelihoods) across K = 2–10 using Pair-Montgomery batch inversion (Montgomery 1987) in <code>slice_coef()</code> to halve the divisions per genotype with full double precision</li>
