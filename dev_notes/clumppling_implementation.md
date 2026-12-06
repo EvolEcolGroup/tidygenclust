@@ -52,8 +52,9 @@ results of the two implementations on the example data.
   '.indivq' or STRUCTURE files) have to be turned into a `gt_admix` object by
   the user (see `create_example_gt_admix.R`); unlike clumppling, individuals
   are not reordered by their labels, and the rows of every Q matrix must sum
-  to 1 to within 1e-6 (clumppling allows 1e-2 for STRUCTURE files, whose
-  memberships are rounded).
+  to 1 to within 1e-6 + 1e-5 (numpy's `allclose`; the error message
+  gives this sum since December 2026), where clumppling allows 1e-2 for
+  STRUCTURE files, whose memberships are rounded.
 - Community detection draws random numbers from R's generator, so the same
   seed does not give the same random choices as in python. Modes are the same
   unless the community structure is ambiguous, in which case python's own

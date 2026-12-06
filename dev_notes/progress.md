@@ -5,6 +5,208 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-06 (laptopX1gen14): Prepare `0.3.0` for CRAN and run remote checks (`cran-fixes-2026-12-06`)
+
+- **Done:** ran all local pre-submission checks on `dev` (`27e5fdb`:
+  `devtools::document()`, spelling, URLs, Rd `@returns`/`@examples`,
+  non-ASCII/data/leftover files, `lintr`, `devtools::check(remote = TRUE,
+  manual = TRUE)` — 0 errors, 0 warnings, 0 fixable issues), bumped
+  `DESCRIPTION` to `0.3.0` and `NEWS.md` heading to `# tidygenclust 0.3.0`,
+  re-verified locally, pushed `cran_submission_0.3.0` for R-hub (`linux`,
+  `m1-san`, `macos-arm64`, `windows`), ran mac-builder (R 4.6.1 Patched)
+  and win-builder (R-devel), updated `cran-comments.md`, and merged into
+  `dev` and `main`.
+- **Where:** branch `cran-fixes-2026-12-06` (remote check branch
+  `cran_submission_0.3.0`), R-hub run `47696402849`.
+- **Result:** all four R-hub platforms (`linux`, `m1-san` ASan/UBSan,
+  `macos-arm64`, `windows`) and mac-builder returned `Status: OK` (0
+  errors, 0 warnings, 0 notes, 0 compiler warnings); win-builder (R-devel)
+  returned `Status: 1 NOTE` (`New submission`, `natively`/`pseudohaploid`).
+- **Decision:** release `0.3.0` from `dev` to CRAN (Andrea, 6 Dec 2026).
+- **Notes changed:** `cran_checks_2026-12-06.md`, `README.md`,
+  `progress.md`, `handover.md`, `summary.md`.
+
+## 2026-12-06 (manica01): Update HGDP benchmark article with `0.2.0.9006` and `fastmixture2` (`benchmark-fastmixture2`)
+
+- **Done:** added `fastmixture2` (`v2.3.0`, PyPI wheel) to
+  `vignettes/articles/code/admixture_benchmark_cli.sh`, reran the full HGDP
+  benchmark (1,043 × 130,943, K = 5, 1–8 P-cores, random and SVD starts,
+  with/without 5-fold CV) and `admixture_benchmark_radmix.R` on `manica01`
+  using `tidygenclust 0.2.0.9006` (`27e5fdb`, `-O2` build) and
+  `tidypopgen 1.1.0`, and updated `vignettes/articles/admixture_benchmark.Rmd`
+  (plots, tables, prose, and Thunegard & Meisner 2026 citation) plus
+  `admixture_benchmark` and `admixture_benchmark_quick` data.
+- **Where:** branch `benchmark-fastmixture2` off `dev` (`27e5fdb`), PR to `dev`.
+- **Result:** on 8 P-cores (random start, no CV / with CV): `fastmixture2`
+  4.64 s / 12.7 s (130 / 180 MB), `gt_radmix()` R session 4.93 s / 13.0 s
+  (CLI 6.07 s / 13.9 s, 560 / 610 MB; down from 5.56 s / 14.7 s in
+  `0.1.5.9006`), `ADAMIXTURE` 7.11 s / 21.4 s (180 / 930 MB). SVD starts
+  (8 cores, 5 seeds median): `fastmixture2` 3.18 s, `gt_radmix()` 4.48 s,
+  `ADAMIXTURE` 5.20 s; all reach the same optimum and CV error (~0.4224).
+- **Notes changed:** `progress.md`, `handover.md`, `summary.md`.
+
+## 2026-12-06 (manica01): Hessian & `loglik` micro-optimisations (`hess_opt`)
+
+- **Done:** profiled `dev` (`5e31580`) against `-march=native` and `-O3`
+  with `perf` across K = 3, 10, 20 on `hgdp_bench` (1,043 x 130,943): the
+  old 11–16% `-march=native` gap had already shrunk to 0.4–2.7% at K <= 10
+  and 4.6% at K = 20, pinpointed to repeated strided P-side `qq` (3.0–4.7%),
+  scalar Q-side `hess_buffer()` (3.2–4.6%), and uncloned standalone
+  `loglik()` (1.5–2.5%), with `hess_block()` taking 28% (K = 10) to 44%
+  (K = 20). Implemented four pure-`double` improvements in
+  `src/radmix_kernels.cpp`: (1) hoist `qq` precomputation once per
+  `p_side()` pass (capped at 64 MB / 8M doubles, contiguous `qi[K]` +
+  SIMD); (2) `#pragma omp simd` in `hess_buffer()`; (3) `RADMIX_MULTIVERSION`
+  2-locus `loglik_block<GL>` using `slice_qp_pair()`; (4) zero-padding
+  `6x8` `hess_block()` via `hess_strip<6, 4, 2, 1>` (12 `ymm` accumulators,
+  zero stack spills verified by `objdump`, zero wasted padding pairs for
+  any K). Also confirmed we will not borrow ideas from the unpublished
+  `admixer` preview (float Hessians, damped QN retries, mini-batch warm-up)
+  until it can be properly credited.
+- **Where:** branch `hess_opt` off `dev` (`5e31580`), version `0.2.0.9006`.
+- **Result:** balanced 3-repeat medians on `manica01`: `0.903x` (`8P K=10`),
+  `0.863x` (`8P K=20`), `0.915x` (`4P+4E K=10`), `0.906x` (`8P+8E K=10`),
+  `0.863x` (`8P+8E K=20`), `0.955–0.960x` (`8E K=10–20`), neutral at K = 3.
+  `Q` and `P` are strictly bit-identical to `dev` (`LL` within 1 ULP from
+  per-locus `loglik_block` sums) and strictly thread-invariant (1 vs 8
+  threads).
+- **Notes changed:** `radmix_performance.md`, `progress.md`, `handover.md`,
+  `summary.md`.
+
+## 2026-12-06 (manica01): Zero-spill 2-locus register-blocked `qp` (`qp_reg_block`)
+
+- **Done:** replaced the per-locus `qp[ii] += qk[ii] * pk` loop in
+  `slice_geno()` (`src/radmix_kernels.cpp`) with 8-individual (2 `ymm`)
+  register-blocked `slice_qp_pair()` (for paired loci in `accum_q_block()`
+  and `accum_p_block()`) and `slice_qp_one()` (for single-locus callers).
+  Updating each locus in its own 8-wide SIMD loop keeps all four AVX2
+  accumulators strictly in `ymm` registers across `k = 0..K-1` (verified
+  by `objdump`) and halves `qT` reads across locus pairs. Also screened
+  `fast_012` arithmetic genotype decoding (1.01–1.08x slower; GCC did not
+  emit `vcvtdq2pd`) and `HESS_BLOCK_MIN_K = 5, 6` (0.959–0.984x on P-cores
+  but 1.026–1.042x slower on E-cores); both dropped.
+- **Where:** branch `qp_reg_block` off `dev` (`c1de00a`), version
+  `0.2.0.9005`.
+- **Result:** balanced 3-repeat medians on `manica01`: `0.901x` on
+  `1P K=10`, `0.932–0.936x` on `8P K=10–20`, `0.910–0.925x` on mixed
+  `4P+4E` / `8P+8E` `K=10`, `0.934x` on `8E K=10`, and `0.953–0.979x` on
+  `K=3–5`. Strictly bit-identical (`Q`, `P`, `LL` identical to `dev` and
+  across 1 vs 8 threads).
+- **Notes changed:** `radmix_performance.md`, `progress.md`, `handover.md`.
+
+## 2026-12-06 (manica01): Pair-Montgomery batch inversion in `slice_coef()` (`pair_montgomery`)
+
+- **Done:** replaced the two divisions per genotype (`1/x`, `1/y`) in
+  `slice_coef()` (`src/radmix_kernels.cpp`) with in-register
+  Pair-Montgomery simultaneous inversion (Montgomery 1987, `inv = 1 / (x * y)`,
+  `rx = y * inv`, `ry = x * inv`, with a cold post-loop fallback when
+  `min_xy <= 0` for impossible genotypes). Compared against 2-vector and
+  4-vector tree Montgomery (spills / extra register pressure) and AVX2
+  `vrcpps` + 2 Newton–Raphson FMA steps (port contention on FMA pipes);
+  Pair-Montgomery beat all of them across every topology while using fewer
+  instructions than `dev` and zero intrinsics.
+- **Where:** branch `pair_montgomery` off `dev` (`92bbf29`), version
+  `0.2.0.9004`.
+- **Result:** balanced 3-repeat medians on `manica01`: `0.916–0.941x` on
+  HGDP K = 3–10 (1P/8P), `0.990x` at K = 20, `0.925–0.938x` on AADR K = 5–8
+  (bit-exact), `0.953–0.967x` on depth-2 GLs, `0.886–0.952x` on mixed P+E
+  (`4P+4E`, `8P+8E`, `unpin16`, `8P+16E`), and `0.780–0.830x` on `8E`.
+  Full 53-bit FP64 precision (`max|dQ| <= 1.5e-11`, bit-identical on
+  pseudohaploids/homozygotes, bit-identical 1 vs 8 threads).
+- **Notes changed:** `radmix_performance.md`, `progress.md`, `handover.md`.
+
+## 2026-12-06 (manica01): BPP Cholesky + AVX2 upper-triangle QP solver (`qp_bpp_avx`)
+
+- **Done:** investigated novel speedups for `gt_radmix()` on `manica01`.
+  Anderson Acceleration (12+ variants) was 1.15–2.0x slower than ZAL
+  (root cause: `(U - V)'(U - V)` suppresses slow modes by `(1 - lambda)^2`
+  vs ZAL's oblique `U'(U - V)`); a spin-off midpoint retry prototype
+  (`qn3_ret1.patch`) was saved under `dev_notes/radmix_qn_retry/` to
+  benchmark on genotype likelihoods. Cached/diagonal-rescaled Hessians had
+  a narrow ceiling (Hessian accumulation is already ~20–25% of runtime) and
+  shifted modes on random starts. Fresh `perf` profiling showed baseline
+  SSE2 `sweep()` + `qp_solve_column()` taking 9.4% at HGDP K = 10 and
+  22.4% at K = 20. Replaced the P-side box QP solver with exact `[0, 1]^K`
+  Block Principal Pivoting (BPP) Cholesky (cached `1/L_kk`, Murty
+  anti-cycling) and replaced the sweep fallback with an AVX2 + FMA
+  padded upper-triangle `sweep_upper()` and division-free step-length loop.
+- **Where:** branch `qp_bpp_avx` off `dev` (`bbbda90`), version `0.2.0.9003`.
+- **Result:** QP share on HGDP K = 20 drops from 22.4% to 6.5% (99.95% BPP
+  hit rate, 1.28 avg passes after iter 4). Balanced 3-repeat P-core
+  benchmarks: 0.855–0.926x on EUR K = 12–16 and HGDP K = 10–20, 0.946x on
+  GL K = 8, 0.738x on AADR K = 8, neutral (0.98–1.00x) at K <= 5, and
+  bit-identical 1 vs 8 threads. Verified across pure E-cores (`8E`), mixed
+  `4P+4E`, `8P+8E`, unpinned 16 threads, and all 24 cores (`8P+16E`): wins
+  cleanly on every topology (`0.848–0.915x` on EUR K = 16 / HGDP K = 20)
+  with no per-core-type tricks needed.
+- **Notes changed:** `radmix_performance.md`, `radmix_qn_retry/`,
+  `README.md`, `handover.md`, `progress.md`.
+
+## 2026-12-03 (laptopX1, manica01): clean-up before CRAN (`cleanup`)
+
+- **Done:** a clean-up of the whole package (comments, dead code,
+  simplifications with identical results, shorter and accurate roxygen),
+  asked by Andrea on 2 Dec: five branches from `dev` c564864, one per area,
+  each by one agent and checked commit by commit by another (67 commits),
+  merged into `cleanup`; then five fixes of behaviour found on the way,
+  each with a test that fails before it.
+- **Where:** branch `cleanup` (merges 7f2fdd5..a724708, then a8ec91a..006fb2c,
+  version 0.2.0.9002), PR #58.
+- **Result:** the clean-up changes no results (full suite, 25 seeded
+  scenarios, 23 of fastmixture); `R CMD check --as-cran` gives the 2 NOTEs
+  of `dev`.
+- **Decisions:** one PR; fix the cgroup warning, the streaming options,
+  three clumppling checks and the tool flags; keep the kernels' benchmark
+  switches with a `static_assert`; delete three `data-raw/` leftovers
+  (Andrea, 3 Dec).
+- **Notes changed:** `cleanup_2026-12.md` (new), `radmix_performance.md`,
+  `admixture_implementation.md`, `clumppling_implementation.md` (stale
+  statements), `README.md`, `handover.md`, `summary.md`.
+
+## 2026-12-02 (laptopX1): PR #57, `svd_scores` without `svd_weights`
+
+- Andrea chose `svd_scores` only; `svd_weights` removed from
+  `svd_shrinkage` (a9bcf92: `radmix_als_cpp()` back to `dev`'s code,
+  `count` and `weights` arguments gone), kept under the tag
+  `archive/svd-weights` (43a7b28). PR #57 into `dev`; SVD and
+  `gt_radmix` tests pass, no lints. `admixture_implementation.md` records
+  the decision.
+
+## 2026-12-02 (laptopX1, manica01): `init = "svd_block"` (#56), `svd_scores` and `svd_weights`
+
+- **Done:** #56 merged into `dev` (`init = "svd_block"`: randomised SVD
+  start for genotypes, missing genotypes imputed on the fly, sharing the
+  plumbing of the likelihoods); a 20% slowdown of X b on likelihoods found
+  by timing against `dev` and fixed (964f517). Then, on `svd_shrinkage`,
+  `svd_scores` (`"least_squares"`, `"plink"`) and `svd_weights` correct
+  the start for the shrinkage of individuals with many missing genotypes.
+- **Where:** 6604f48 (merge of #56); `svd_shrinkage` 42213da, 70ebd20
+  (0.2.0.9001), not yet a PR.
+- **Result:** likelihoods: the SVD 3% faster than `dev`, identical
+  results. AADR (5,242 x 379,851): least squares scores raise the start's
+  log-likelihood by 1.5 million units, but every SVD start reaches the
+  same mode; at K = 9 it is 155,000 units below random starts.
+- **Decisions:** `init = "random"` stays the default, `"svd"` and
+  `"svd_block"` offered (Andrea); the corrections are options, off by
+  default (Andrea).
+- **Then:** 30 ALS solutions and element-wise weighted ALS (likelihood
+  weights) tried on the AADR: same basin, same mode; the weighted ALS
+  dropped (tag `archive/svd-als-elementwise`).
+- **Notes changed:** `admixture_implementation.md`, `admixture_svd_block/`,
+  `README.md`, `handover.md`.
+
+## 2026-11-28 (laptopX1): #54 merged, on `main` (#55)
+
+- **Done:** the reference index lists `tidypopgen::gt_admixture` under
+  ADMIXTURE (pkgdown links to tidypopgen's page) and orders the tools
+  managing, ADMIXTURE, ADAMIXTURE, fastmixture (Andrea); #54 merged into
+  `dev`, then `dev` into `main` (#55).
+- **Where:** 452423b, merges 6ff655e (`dev`) and 4b0b83e (`main`).
+- **Result:** CI green on both PRs; `main` = `dev` outside `dev_notes/`,
+  0.2.0, ready to submit.
+- **Decisions:** ship the re-export in 0.2.0 (Andrea).
+- **Notes changed:** `handover.md`, `summary.md`.
+
 ## 2026-11-28 (laptopX1): re-export of `gt_admixture()` (PR #54)
 
 - **Done:** planned the move of `gt_admixture()` from tidypopgen into

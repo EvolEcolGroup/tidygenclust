@@ -25,6 +25,18 @@ radmix_als_cpp <- function(za, ua, w, init_p, max_iter, tol, n_cores) {
     .Call(`_tidygenclust_radmix_als_cpp`, za, ua, w, init_p, max_iter, tol, n_cores)
 }
 
+radmix_dosage_freq_cpp <- function(data, n_cores, tol = 1e-6, max_iter = 100L) {
+    .Call(`_tidygenclust_radmix_dosage_freq_cpp`, data, n_cores, tol, max_iter)
+}
+
+radmix_dosage_prod_cpp <- function(data, f, b, transpose, n_cores) {
+    .Call(`_tidygenclust_radmix_dosage_prod_cpp`, data, f, b, transpose, n_cores)
+}
+
+radmix_svd_lsq_cpp <- function(data, f, a, n_cores) {
+    .Call(`_tidygenclust_radmix_svd_lsq_cpp`, data, f, a, n_cores)
+}
+
 radmix_loglik_cpp <- function(data, q, p, n_cores) {
     .Call(`_tidygenclust_radmix_loglik_cpp`, data, q, p, n_cores)
 }
@@ -83,13 +95,5 @@ radmix_fit_cpp <- function(data, k, init_q, init_p, fix_q, fix_p, max_iter, rtol
 
 radmix_gl_dense_source_cpp <- function(e1, e2, obs) {
     .Call(`_tidygenclust_radmix_gl_dense_source_cpp`, e1, e2, obs)
-}
-
-radmix_gl_freq_cpp <- function(data, n_cores, tol = 1e-6, max_iter = 100L) {
-    .Call(`_tidygenclust_radmix_gl_freq_cpp`, data, n_cores, tol, max_iter)
-}
-
-radmix_gl_dosage_prod_cpp <- function(data, f, b, transpose, n_cores) {
-    .Call(`_tidygenclust_radmix_gl_dosage_prod_cpp`, data, f, b, transpose, n_cores)
 }
 

@@ -1,103 +1,110 @@
 #' Estimate ancestry proportions with the ADMIXTURE method
 #'
-#' This function estimates individual ancestry proportions (Q) and the allele
-#' frequencies of the ancestral populations (P) with the method of ADMIXTURE
-#' (Alexander et al. 2009), i.e. by maximum likelihood under the ADMIXTURE
-#' model. It uses the optimisation strategy of ADMIXTURE: a few EM
-#' iterations to prime a random start, then block-wise Newton updates of Q
-#' and P, each solved as a constrained quadratic program, accelerated by the
-#' quasi-Newton scheme of Zhou, Alexander and Lange (2011). It also offers
-#' the cross-validation of ADMIXTURE to choose K (Alexander and Lange 2011),
-#' a start from a truncated singular value decomposition (SVD) of the
-#' genotypes, supervised analyses with individuals of known ancestry, and
-#' support for pseudohaploid data. With genotype likelihoods (given by
-#' another package, see [gt_radmix_data()]), it fits the model of NGSadmix
-#' (Skotte et al. 2013), the ADMIXTURE model for low-depth sequencing data,
-#' with the same algorithm. If you use this function,
+#' Estimates the ancestry proportions of individuals (Q) and the allele
+#' frequencies of the ancestral populations (P) by maximum likelihood under
+#' the ADMIXTURE model, with the algorithm of ADMIXTURE (Alexander et al.
+#' 2009; Alexander and Lange 2011), implemented in C++ and multithreaded with
+#' OpenMP. It also offers the cross-validation of ADMIXTURE to choose `k`,
+#' supervised analyses, fixed Q or P (e.g. to project individuals onto a
+#' reference panel), starts from a singular value decomposition (SVD) of the
+#' genotypes, pseudohaploid data, data larger than the memory and, for
+#' genotype likelihoods given by another package (see [gt_radmix_data()]),
+#' the model of NGSadmix (Skotte et al. 2013). If you use this function,
 #' please cite Alexander et al. (2009) for the method, and, if you use
 #' cross-validation, Alexander and Lange (2011); with genotype likelihoods,
 #' also cite Skotte et al. (2013).
 #'
-#' Genotypes are read directly from the backing file of the `gen_tibble`
-#' (respecting any filtering of individuals and selection of loci), so no
-#' intermediate PLINK file is written; the same holds for genotype
-#' likelihoods, which the package that stores them gives to `gt_radmix()`
-#' through a method of [gt_radmix_data()]. Computation is in C++, multithreaded
-#' with OpenMP. The C++ code started as a port of the Julia package
-#' [OpenADMIXTURE.jl](https://github.com/OpenMendel/OpenADMIXTURE.jl)
-#' (Ko et al. 2023), and has since been extensively rewritten; its solver
-#' of the quadratic programs, its projections, its quasi-Newton step and the
-#' structure of its fitting loop are still derived from OpenADMIXTURE.jl,
-#' and the alternating least squares of `init = "svd"` are adapted from
-#' [ADAMIXTURE](https://github.com/AI-sandbox/ADAMIXTURE) (see the file
-#' `COPYRIGHTS` of the package,
-#' `system.file("COPYRIGHTS", package = "tidygenclust")`).
-#'
-#' @details Missing genotypes are ignored in the likelihood. Pseudohaploid
-#'   individuals (see [tidypopgen::gt_pseudohaploid()]) contribute a single
-#'   allele per locus. Only diploid and pseudohaploid `gen_tibble`s are
-#'   supported.
-#'
+#' @details The genotypes are read directly from the backing file of the
+#'   `gen_tibble` (respecting any filtering of individuals and selection of
+#'   loci), so no intermediate PLINK file is written. Missing genotypes are
+#'   ignored in the likelihood. Only diploid and pseudohaploid `gen_tibble`s
+#'   are supported: pseudohaploid individuals (see
+#'   [tidypopgen::gt_pseudohaploid()]) contribute a single allele per locus.
 #'   `P` gives the frequency of the **alternate** allele (`allele_alt` in
-#'   [tidypopgen::show_loci()]) in each ancestral population (for genotype
-#'   likelihoods, of `allele2`, often the minor allele; see
-#'   "Genotype likelihoods" below).
+#'   [tidypopgen::show_loci()]) in each ancestral population.
 #'
-#'   Supplying `init_p` together with `fix_p = TRUE` estimates the ancestry of
-#'   new individuals given the allele frequencies of a reference panel (a
-#'   "projection" analysis); the loci of `x` must then match the rows of
-#'   `init_p`.
+#'   The C++ code started as a port of the Julia package
+#'   [OpenADMIXTURE.jl](https://github.com/OpenMendel/OpenADMIXTURE.jl)
+#'   (Ko et al. 2023), from which its solver of the quadratic programs, its
+#'   projections, its quasi-Newton step and the structure of its fitting
+#'   loop are derived; the alternating least squares of the SVD starts are
+#'   adapted from [ADAMIXTURE](https://github.com/AI-sandbox/ADAMIXTURE)
+#'   (see `system.file("COPYRIGHTS", package = "tidygenclust")`).
 #'
 #'   ## Algorithm
 #'
-#'   As in ADMIXTURE (Alexander et al. 2009; Alexander and Lange 2011), each
-#'   run consists of:
-#'   1. a random initialisation followed by a few EM iterations
-#'      (`n_em_iter`; the EM algorithm of FRAPPE, Tang et al. 2005), or,
-#'      with `init = "svd"`, a start from the SVD of the genotypes (see
-#'      below);
-#'   2. block-wise Newton updates (block relaxation): all of Q given P (one
-#'      individual at a time, on the simplex), then all of P given the new
-#'      Q (one locus at a time, in the unit interval). Each Newton step is
-#'      solved exactly as a small quadratic program, by an active-set method
-#'      based on the sweep operator (Lange 2010);
-#'   3. quasi-Newton acceleration (Zhou, Alexander and Lange 2011): each
-#'      iteration applies two rounds of block updates, and the changes that
-#'      they made in the last `n_qn` iterations (secant pairs) give a
-#'      quasi-Newton step, which is accepted only when it improves the
-#'      log-likelihood of the previous iteration (otherwise the iteration
-#'      ends with the plain block updates).
+#'   As in ADMIXTURE, each run starts from random values primed by
+#'   `n_em_iter` EM iterations (the EM algorithm of FRAPPE, Tang et al.
+#'   2005), unless it starts from the SVD (see below). Each iteration then
+#'   applies two rounds of block updates, each a Newton step for the
+#'   ancestry proportions of each individual given P, then for the allele
+#'   frequencies of each locus given the new Q, each step solved exactly as
+#'   a small quadratic program on its feasible set (Lange 2010). The changes
+#'   made by the block updates of the last `n_qn` iterations give a
+#'   quasi-Newton step (Zhou, Alexander and Lange 2011), which is kept only
+#'   if it improves the log-likelihood of the previous iteration (otherwise
+#'   the iteration ends with the plain block updates). All estimates are
+#'   kept within \[1e-5, 1 - 1e-5\], as in ADMIXTURE.
 #'
 #'   Iterations stop when the relative change in log-likelihood falls below
-#'   `rtol` (a decrease of the log-likelihood, which can happen after a
-#'   rejected quasi-Newton point, never counts as convergence) and, if
-#'   `step_tol` is given, when the first round of block updates of the
-#'   iteration changes no ancestry proportion or allele frequency by more
-#'   than `step_tol`. That change, reported in the log of each iteration as
-#'   "step", shows how far the estimates still are from converged, in their
-#'   own units. All estimates are kept within \[1e-5, 1 - 1e-5\], as in
-#'   ADMIXTURE. The log of each run (element `log` of the result) reports the
-#'   log-likelihood at each iteration, together with that of the
-#'   quasi-Newton point ("QN") and that of the plain block updates
-#'   ("basic"). The latter is only computed when the quasi-Newton point is
-#'   rejected (otherwise it is reported as "not computed"), which saves a
-#'   pass over the genotypes in most iterations.
+#'   `rtol` (a decrease never counts as convergence) and, if `step_tol` is
+#'   given, when the first round of block updates of the iteration changes
+#'   no estimate by more than `step_tol`. A threshold `rtol = 1e-7` takes
+#'   10-20% less time than the default, but can stop a few log-likelihood
+#'   units short of convergence, with ancestry proportions up to about 0.05
+#'   away from the converged ones. The log of each run (element `log` of the
+#'   result) gives, for each iteration, the log-likelihood and its relative
+#'   change, the largest change of the first round of block updates
+#'   ("step"), and the log-likelihoods of the quasi-Newton point ("QN") and
+#'   of the plain block updates ("basic", only computed when the
+#'   quasi-Newton point is rejected).
 #'
-#'   A few numerical safeguards handle degenerate cases, without changing
-#'   the results when the computations are well behaved: for example, a
-#'   Newton step that is not finite (because a genotype is impossible under
-#'   the current estimates) is discarded, and the individual or locus keeps
-#'   its current value for that iteration.
+#'   ## Fixed Q or P
+#'
+#'   `init_q` and `init_p` give starting values, and with `fix_q = TRUE` or
+#'   `fix_p = TRUE`, Q or P stays at its starting value. With P fixed, e.g.
+#'   at the allele frequencies of a reference panel estimated by an earlier
+#'   run, the ancestry of each individual of `x` is estimated on its own
+#'   given them (a "projection"), so `x` can hold any number of individuals
+#'   (even a single one).
+#'
+#'   ## Supervised analyses
+#'
+#'   As with ADMIXTURE's `--supervised` option, `supervised` gives the
+#'   population of some reference individuals (and `NA` for the individuals
+#'   to estimate), and each population is one of the `k` ancestral
+#'   populations, so `k` must equal their number. The ancestry proportions
+#'   of each reference individual are fixed at 1 for its population and 0
+#'   for the others (moved inside the feasible set, to 1 - (k - 1) 1e-5 and
+#'   1e-5, as ADMIXTURE reports); P is estimated from all the individuals,
+#'   and the ancestry of the other individuals given it. The columns of Q and
+#'   P follow the populations in the order of the levels of `supervised` if
+#'   it is a factor, or of their first appearance otherwise (the order of
+#'   ADMIXTURE's `.pop` file), and the element `ref_pops` of the result lists
+#'   them (the columns of Q keep the names `.Q1`, `.Q2`, ..., which
+#'   tidypopgen's methods expect).
+#'
+#'   Cross-validation is available: the reference individuals stay fixed in
+#'   the fit of each fold, and their genotypes belong to the folds and are
+#'   predicted like the others. `init_q` (whose rows for the reference
+#'   individuals are ignored) and `init_p` can give starting values; `fix_q`,
+#'   `fix_p` and the starts from the SVD are not available. With many
+#'   reference individuals, starting P from the allele frequencies of the
+#'   reference populations, as fastmixture does, can save iterations: pass
+#'   them as `init_p` (e.g. from [tidypopgen::loci_alt_freq()] on the
+#'   individuals of each population, in the order of the columns), with
+#'   `n_em_iter = 0` (the individuals to estimate then start from random
+#'   values).
 #'
 #'   ## Genotype likelihoods
 #'
-#'   With genotype likelihoods, the genotypes are not observed: each
-#'   individual has the likelihoods of its data (its reads) given each of
-#'   the three genotypes at a locus, with 0, 1 and 2 copies of `allele2`.
-#'   tidygenclust does not store them: a package that does can provide a
-#'   method of [gt_radmix_data()] for its class. The model is that of
-#'   NGSadmix (Skotte et al. 2013): the genotypes follow the ADMIXTURE
-#'   model, with `P` the frequency of `allele2`, and the log-likelihood is
+#'   tidygenclust does not store genotype likelihoods: a package that does
+#'   gives them to `gt_radmix()` through a method of [gt_radmix_data()] for
+#'   its class. Each individual has the likelihoods of its data (its reads)
+#'   given each of the three genotypes at a locus, with 0, 1 and 2 copies of
+#'   `allele2`. The model is that of NGSadmix (Skotte et al. 2013): the
+#'   genotypes follow the ADMIXTURE model, with `P` the frequency of
+#'   `allele2` (often the minor allele), and the log-likelihood is
 #'   \deqn{\sum_{ij} \log \sum_{g=0}^{2} P(D_{ij} | g) P(g | x_{ij}),}{
 #'   sum_ij log sum_g P(D_ij | g) P(g | x_ij),}
 #'   where \eqn{x_{ij} = \sum_k q_{ik} p_{kj}}{x_ij = sum_k q_ik p_kj},
@@ -105,205 +112,150 @@
 #'   the likelihoods \eqn{P(D_{ij} | g)}{P(D_ij | g)} of each individual are
 #'   normalised to sum to 1, as in the beagle files read by NGSadmix.
 #'   Individuals without data at a locus do not contribute to it, whereas
-#'   NGSadmix counts \eqn{\log(1/3)}{log(1/3)} for each of them (they have
-#'   three equal likelihoods): otherwise, the log-likelihoods of the two
-#'   programs are the same.
+#'   NGSadmix counts \eqn{\log(1/3)}{log(1/3)} for each of them; otherwise,
+#'   the log-likelihoods of the two programs are the same. Unlike NGSadmix,
+#'   which by default drops loci with a minor allele frequency below 0.05
+#'   (its option `-minMaf`), `gt_radmix()` uses all the loci of `x`.
 #'
-#'   The algorithm is the same as for genotypes: every step uses the
-#'   expected numbers of copies of each allele given the likelihoods and the
-#'   current estimates in place of the observed ones. EM steps are then
-#'   those of NGSadmix, and the gradients of the block updates are exact; as
-#'   the log-likelihood of genotype likelihoods is not concave in each block,
-#'   the Newton steps use by default the curvature of the expected
-#'   log-likelihood of the genotypes (that of the EM algorithm), which keeps
-#'   every quadratic program convex. That curvature exceeds the curvature of
-#'   the log-likelihood itself by the missing information (the uncertainty
-#'   about the genotypes), so the steps are short where genotypes are
-#'   uncertain. With `gl_curvature = "observed"`, the Newton steps use the
-#'   curvature of the log-likelihood instead, floored at a quarter of the
-#'   complete one for each individual and locus (which keeps the programs
-#'   convex). On simulated data at depths of 1-2 reads per site, with K
-#'   from 3 to 10, this made fits about 1.5 times faster (fewer
-#'   iterations, at the same cost each), and the fits reached maxima at
-#'   least as good; as it changes the path of each fit, the maxima found by
-#'   a given run can differ. The quasi-Newton steps are accepted on the
-#'   log-likelihood above. Cross-validation (`crossval`) is available (see
-#'   "Cross-validation"), and so are starts from the SVD (`init = "svd"`):
-#'   the SVD is then that of the posterior dosages of the genotypes (their
-#'   expected numbers of copies of `allele2`) under Hardy-Weinberg
-#'   proportions with the allele frequencies estimated from the likelihoods
-#'   (emMAF, Kim et al. 2011), as in the first step of PCAngsd (Meisner and
-#'   Albrechtsen 2018), computed by a randomised SVD (Halko et al. 2011)
-#'   whose products are passes over the likelihoods; individuals without
-#'   data at a locus get the mean dosage. `use_imputed` is not available
-#'   for genotype likelihoods. Unlike NGSadmix, which by default drops loci
-#'   with a minor allele frequency below 0.05 (its option `-minMaf`),
-#'   `gt_radmix()` uses all the loci of `x`: select them beforehand if
-#'   needed.
-#'
-#'   ## Supervised analyses
-#'
-#'   As with ADMIXTURE's `--supervised` option, the ancestry of some
-#'   individuals can be given rather than estimated: `supervised` gives the
-#'   population of each of these reference individuals (and `NA` for the
-#'   individuals to estimate), and each population is one of the `k`
-#'   ancestral populations, so `k` must equal the number of populations in
-#'   `supervised`. The ancestry proportions of each reference individual
-#'   are fixed at 1 for its population and 0 for the others (moved inside
-#'   the feasible set like every estimate, i.e. 1 - (k - 1) 1e-5 and 1e-5,
-#'   as reported by ADMIXTURE); the allele frequencies of the ancestral
-#'   populations (P) are estimated from all the individuals, and the ancestry
-#'   of the other individuals is estimated given them. Each column of Q and
-#'   P is one reference population: in the order of the levels of
-#'   `supervised` if it is a factor, or of their first appearance otherwise
-#'   (the order used by ADMIXTURE for the populations of its `.pop` file).
-#'   The populations are listed in the element `ref_pops` of the result (the
-#'   columns of Q keep the names `.Q1`, `.Q2`, ..., which tidypopgen's
-#'   methods expect).
-#'
-#'   The fit is the same as in an unsupervised analysis (random start, EM
-#'   priming, block updates and quasi-Newton steps), with the reference
-#'   individuals fixed from the start; their ancestry proportions are never
-#'   updated, and the passes over the genotypes skip the work that only
-#'   serves them, so a supervised fit with many reference individuals is
-#'   faster than an unsupervised one. Cross-validation (`crossval = TRUE`)
-#'   is available, as in ADMIXTURE: the reference individuals stay fixed in
-#'   the fit of each fold, and their genotypes belong to the folds and are
-#'   predicted like the others (ADMIXTURE does not document this detail).
-#'   `init_q` (whose rows for the reference individuals are ignored) and
-#'   `init_p` can give starting values; `fix_q`, `fix_p` and `init = "svd"`
-#'   cannot be combined with `supervised`. Supervised analyses are also
-#'   available for genotype likelihoods.
-#'
-#'   When the reference individuals are many, starting P from the allele
-#'   frequencies of the reference populations, as fastmixture does in its
-#'   supervised mode, can save iterations: pass them as `init_p` (the
-#'   frequency of the alternate allele, e.g. from
-#'   [tidypopgen::loci_alt_freq()] on the individuals of each population,
-#'   in the order of the columns), with `n_em_iter = 0` (the individuals to
-#'   estimate then start from random values). On the HGDP data (K = 5, 660
-#'   of 1043 individuals as references), this took 7 iterations instead of
-#'   11 and 5 EM steps, to the same log-likelihood; with fewer references
-#'   (`EUR_subset`, 102 of 379), it made no difference.
+#'   The algorithm is the same as for genotypes, with the expected numbers
+#'   of copies of each allele, given the likelihoods and the current
+#'   estimates, in place of the observed ones (the EM steps are then those
+#'   of NGSadmix). By default (`gl_curvature = "complete"`), the Newton steps
+#'   use the curvature of the expected log-likelihood of the genotypes (that
+#'   of the EM algorithm), which keeps every quadratic program convex, but
+#'   makes the steps short where genotypes are uncertain. With
+#'   `gl_curvature = "observed"`, they use the curvature of the
+#'   log-likelihood itself, floored at a quarter of the complete one: on
+#'   simulated data at depths of 1-2 reads per site, fits were then about
+#'   1.5 times faster and reached maxima at least as good, but as each fit
+#'   takes a different path, a given run can reach a different maximum.
+#'   Cross-validation, supervised analyses and the starts from the SVD are
+#'   available; `use_imputed` is not.
 #'
 #'   ## Starting values from the SVD
 #'
-#'   With `init = "svd"`, each run starts from the principal components of
-#'   the genotypes rather than from random values, as in ADAMIXTURE
-#'   (Saurina-i-Ricos et al. 2026) and fastmixture (Santander et al. 2024):
-#'   1. a truncated SVD of the genotypes, computed by
-#'      [tidypopgen::gt_pca()] (centred and scaled as by default there) with
-#'      `max(k) + 5` components, is computed once and shared by all the runs
-#'      (monomorphic loci are left unscaled);
-#'   2. for each run, alternating least squares (ALS) find Q and P whose
-#'      product approximates the allele frequencies predicted by the first
-#'      `k + 5` components, starting from random allele frequencies. As in
-#'      ADAMIXTURE, the least squares are bounded, the loci are weighted by
-#'      the inverse of their binomial variance when solving for Q, and Q is
-#'      extrapolated (momentum) when solving for P. The ALS only uses the
-#'      SVD, not the genotypes, so it is fast;
-#'   3. the best of 3 such solutions, by log-likelihood, starts the fit,
-#'      without EM priming (`n_em_iter` is not used).
+#'   With `init = "svd"` or `init = "svd_block"`, each run starts from the
+#'   principal components of the genotypes rather than from random values,
+#'   as in ADAMIXTURE (Saurina-i-Ricos et al. 2026) and fastmixture
+#'   (Santander et al. 2024). A truncated SVD of the genotypes (centred by
+#'   twice the allele frequency f and scaled by sqrt(2 f (1 - f)), as by
+#'   default in [tidypopgen::gt_pca()]) with `max(k) + 5` components (so
+#'   the data need more than `max(k) + 5` individuals and loci) is computed
+#'   once and shared by all the runs. For each run, bounded alternating
+#'   least squares (ALS) find Q and P whose product approximates the allele
+#'   frequencies predicted by the first `k + 5` components, from random
+#'   allele frequencies; the best of 3 such solutions, by log-likelihood,
+#'   starts the fit, without EM priming. The ALS only uses the SVD, not the
+#'   genotypes, so it is fast. Pseudohaploids enter the SVD as homozygotes.
 #'
-#'   Missing genotypes need no imputation: as in `gt_pca()` (and PLINK
-#'   1.9), each pair of individuals is compared over the loci genotyped in
-#'   both, and pseudohaploids enter the SVD as homozygous diploids. With
-#'   more than 20,000 individuals, the SVD is a randomised SVD
-#'   (`gt_pca(method = "random")`), which cannot use missing genotypes, so
-#'   they must then be imputed first (e.g. with
-#'   [tidypopgen::gt_impute_simple()]). Imputed genotypes, if any, are only
-#'   used for the SVD, and the fit ignores them (unless
-#'   `use_imputed = TRUE`). The SVD also needs more individuals and loci than
-#'   `max(k) + 5`. With genotype likelihoods, the SVD is that of the
-#'   posterior dosages (see "Genotype likelihoods"), and needs no imputation;
-#'   its random test matrix is drawn after setting the first value of
-#'   `seed`, and its number of power iterations is `svd_power` (3 by
-#'   default, enough for the leading components, those of the structure;
-#'   each further iteration makes the trailing components more accurate at
-#'   the cost of two more passes over the likelihoods).
+#'   With `init = "svd"`, the SVD is computed by [tidypopgen::gt_pca()].
+#'   Missing genotypes need no imputation there (as in PLINK 1.9, each pair
+#'   of individuals is compared over the loci genotyped in both), but a pair
+#'   of individuals without any locus genotyped in both (common with ancient
+#'   DNA of low coverage) stops it. With more than 20,000 individuals, the
+#'   SVD is randomised (`gt_pca(method = "random")`) and needs the missing
+#'   genotypes imputed first (e.g. with [tidypopgen::gt_impute_simple()]).
+#'   Imputed genotypes, if any, are used for the SVD, but the fit ignores
+#'   them (unless `use_imputed = TRUE`).
 #'
-#'   Fits from the SVD need fewer iterations (often less than half as many as
-#'   from random starts in our tests), and usually reach a good fit (though,
-#'   as from any start, not always the best one). They are therefore useful
-#'   for a single good fit of a large dataset, where many random runs would
-#'   be costly, or as a first exploration before a more extensive search
-#'   with random starts. However, the starts of different runs vary little,
-#'   and favour some solutions over others: to explore the modes of the
-#'   likelihood with several runs (e.g. with [gt_clumppling()]), use random
-#'   starts (the default), and do not mix runs started in the two ways, as
-#'   the runs started from the SVD would over-represent the solutions that
-#'   they favour.
+#'   With `init = "svd_block"`, the SVD is a randomised SVD (Halko,
+#'   Martinsson and Tropp 2011) computed by passes over the genotypes,
+#'   without storing them, so that its memory is linear in the numbers of
+#'   individuals and loci. Missing genotypes are imputed with the mean on
+#'   the fly, so they need no imputation, whatever their pattern (imputed
+#'   genotypes are used only with `use_imputed = TRUE`, as in the fit). Its
+#'   random test matrix depends on the first value of `seed`, and
+#'   `svd_power` sets its number of power iterations (each makes the
+#'   trailing components more accurate, at the cost of two more passes over
+#'   the data; the default is enough for the leading components, those of
+#'   the structure). With genotype likelihoods, both values of `init` give
+#'   this SVD, of the posterior dosages of the genotypes (their expected
+#'   numbers of copies of `allele2`) under Hardy-Weinberg proportions with
+#'   the allele frequencies estimated from the likelihoods (emMAF, Kim et
+#'   al. 2011), as in the first step of PCAngsd (Meisner and Albrechtsen
+#'   2018); an individual without data at a locus gets the mean dosage.
+#'
+#'   Imputing with the mean pulls the individuals with many missing
+#'   genotypes towards the centre of the SVD (by about their fraction of
+#'   loci with data), and hence their starting ancestry towards the mean of
+#'   the sample. For the SVD computed by passes over the data,
+#'   `svd_scores` corrects the scores of the individuals (their rows of U)
+#'   for this, as [tidypopgen::predict.gt_pca()] corrects projections:
+#'   `"least_squares"` refits each individual by least squares on the loci
+#'   at which it has data (as `lsqproject` in smartpca), at the cost of two
+#'   more passes over the data, and `"plink"` divides its scores by its
+#'   fraction of loci with data (as PLINK 1.9 projects individuals), at the
+#'   cost of one. On ancient DNA, `"least_squares"` gave starts of much
+#'   higher likelihood, which converged in fewer iterations to the same
+#'   maximum. For genotype likelihoods, the loci with data are those with
+#'   reads, so the corrections do not undo the shrinkage of the posterior
+#'   dosages of individuals of low depth. By default (`"simple"`), the
+#'   scores are not corrected, as in ADAMIXTURE.
+#'
+#'   Fits from the SVD need fewer iterations (often less than half as many
+#'   as from random starts in our tests), and usually reach a good fit
+#'   (though, as from any start, not always the best one): they suit a
+#'   single fit of a large dataset, or a first exploration. However, the
+#'   starts of different runs vary little, and favour some solutions over
+#'   others: to explore the modes of the likelihood with several runs (e.g.
+#'   with [gt_clumppling()]), use random starts (the default), and do not
+#'   mix runs started in the two ways.
 #'
 #'   ## Cross-validation
 #'
 #'   With `crossval = TRUE`, the cross-validation error of ADMIXTURE
-#'   (Alexander and Lange 2011) is computed for each run, and can be used to
-#'   choose `k` (lower is better; see `autoplot(type = "cv")`). The observed
-#'   genotypes are split into `n_folds` folds of roughly equal size; for each
-#'   fold, the model is refitted with the genotypes of that fold treated as
+#'   (Alexander and Lange 2011) is computed for each run, to choose `k`
+#'   (lower is better; see `autoplot(type = "cv")`). The observed genotypes
+#'   are split into `n_folds` folds of roughly equal size; for each fold,
+#'   the model is refitted with the genotypes of that fold treated as
 #'   missing, and each of them is predicted by its expected value
 #'   \eqn{\mu = n \sum_k q_{ik} p_{kj}}{mu = n sum_k q_ik p_kj}, where
-#'   \eqn{n} is the number of allele copies of the individual. The error is
-#'   the binomial deviance
+#'   \eqn{n} is the number of allele copies of the individual (1 for
+#'   pseudohaploids). The error is the binomial deviance
 #'   \deqn{d(g, \mu) = g \log(g / \mu) + (n - g) \log((n - g) / (n - \mu))}{
 #'   d(g, mu) = g log(g / mu) + (n - g) log((n - g) / (n - mu))}
-#'   averaged over all the masked genotypes of all folds. Where ADMIXTURE does
-#'   not document the details, we made the following choices:
-#'   - each fold is fitted starting from the estimates for the full data, with
-#'     at most `max_iter` iterations and a convergence threshold of 1e-7
-#'     (or `rtol`, if larger) by default (see below for `cv_max_iter` and
-#'     `cv_rtol`);
-#'   - genotypes are assigned to folds by a hash of their position and of a
-#'     seed drawn from the random number generator (reproducible with
-#'     `seed`), so the folds differ from those of ADMIXTURE and the errors
-#'     agree with ADMIXTURE's closely but not exactly;
-#'   - pseudohaploid individuals use \eqn{n = 1}.
+#'   averaged over all the masked genotypes of all folds. Where ADMIXTURE
+#'   does not document its choices, each fold is refitted starting from the
+#'   estimates for the full data, and genotypes are assigned to folds by a
+#'   hash of their position and of a seed drawn from the random number
+#'   generator (reproducible with `seed`), so the folds differ from those of
+#'   ADMIXTURE, and the errors agree with ADMIXTURE's closely but not
+#'   exactly. Cross-validation does not change the estimates of Q and P.
 #'
 #'   With genotype likelihoods, the folds are drawn over the individuals and
-#'   loci with data, in the same way, and the error of a masked individual
-#'   and locus is the deviance of its likelihoods,
+#'   loci with data, and the error of a masked individual and locus is the
+#'   deviance of its likelihoods,
 #'   \deqn{d = \log \max_x f(x) - \log f(x_{ij}),}{
 #'   d = log max_x f(x) - log f(x_ij),}
 #'   where \eqn{f(x) = \sum_{g} P(D_{ij} | g) P(g | x)}{
 #'   f(x) = sum_g P(D_ij | g) P(g | x)} is the likelihood of its data given a
-#'   frequency \eqn{x} of `allele2` (see "Genotype likelihoods"), maximised
-#'   over \eqn{x} in \eqn{[0, 1]}, and \eqn{x_{ij}}{x_ij} is the prediction
-#'   of the refitted model. For the likelihoods of a hard call, this is the
-#'   binomial deviance above (with \eqn{n = 2}); with uncertain genotypes,
-#'   the errors are smaller, as the data say less about each genotype, so
-#'   they can be compared across values of `k` but not with those of
-#'   genotypes.
+#'   frequency \eqn{x} of `allele2`, maximised over \eqn{x} in
+#'   \eqn{[0, 1]}, and \eqn{x_{ij}}{x_ij} is the prediction of the refitted
+#'   model. For the likelihoods of a hard call, this is the binomial deviance
+#'   above (with \eqn{n = 2}); with uncertain genotypes, the errors are
+#'   smaller, so they can be compared across values of `k`, but not with
+#'   those of genotypes.
 #'
-#'   Cross-validation does not change the estimates of Q and P, but requires
-#'   `n_folds` additional fits for each run (each usually converging in a few
-#'   iterations).
-#'
-#'   The refits of the folds stop earlier than the fit to the full data
+#'   Each run needs `n_folds` more fits, which usually converge in a few
+#'   iterations. They stop earlier than the fit to the full data
 #'   (`cv_rtol = 1e-7`, against `rtol = 1e-8`), and can be shortened further
-#'   with `cv_max_iter` (at most that many iterations per fold; ADAMIXTURE
-#'   refits each fold with 5) or a larger `cv_rtol`. This saves time, but
-#'   biases the errors downwards: each refit starts from the estimates for
-#'   the full data, which have seen the masked genotypes, and a refit stopped
-#'   early still predicts them too well, the more so at larger `k`. In our
-#'   tests, the default halved the cost of cross-validation on EUR_subset
-#'   (379 individuals, 54,051 loci, `k` = 1-6, 5 seeds), where refits run to
-#'   `rtol` took 24 iterations on average, and lowered the errors by at most
-#'   1.5e-5 up to `k` = 4, and by 1.2e-4 and 2e-4 at `k` = 5 and 6, while
-#'   the errors of successive values of `k` differed by 5e-4 to 3e-3. On the
-#'   HGDP (1,043 individuals, 130,943 loci, `k` = 2-10, 3 seeds), where
-#'   refits converge in about 7 iterations, it saved 11% of the passes and
-#'   changed the errors by less than 1e-6. Shorter refits save more on
-#'   EUR_subset (`cv_rtol = 1e-6`: 74%; `cv_max_iter = 5`: 80%) with larger
-#'   biases (up to 6.7e-4 and 1e-3 at `k` = 6). None of these choices changed
-#'   the value of `k` with the lowest error, for any seed. To refit each fold
-#'   to convergence, set `cv_rtol = rtol`.
+#'   with `cv_max_iter` (ADAMIXTURE refits each fold with 5 iterations) or a
+#'   larger `cv_rtol`. This saves time, but biases the errors downwards, the
+#'   more so at larger `k`, as each refit starts from estimates that have
+#'   seen the masked genotypes. On `EUR_subset` (`k` = 1-6), the default
+#'   halved the cost of cross-validation, with biases (at most 2e-4) smaller
+#'   than the differences between the errors of successive values of `k`
+#'   (5e-4 to 3e-3), and did not change the value of `k` with the lowest
+#'   error. To refit each fold to convergence, set `cv_rtol = rtol`.
 #'
-#'   ## Reproducibility
+#'   ## Reproducibility and threads
 #'
-#'   The random starting values (and the folds of cross-validation) are
-#'   drawn from R's random number generator, so runs are reproducible with
-#'   `seed` (or [set.seed()]). The work is divided between threads in a way
-#'   that depends only on the dimensions of the data, so the results are
+#'   The random starting values, the randomised SVD of `init = "svd_block"`
+#'   (and of both SVD starts for genotype likelihoods) and the folds of
+#'   cross-validation are drawn from R's random number generator, so runs
+#'   are reproducible with `seed` (or [set.seed()]). The passes over the
+#'   data run on `n_cores` threads, with the work divided in a way that
+#'   depends only on the dimensions of the data, so the results are
 #'   identical for any `n_cores`.
 #'
 #'   On x86-64 Linux, when the package is compiled with GCC 12 or later, the
@@ -320,48 +272,36 @@
 #'
 #'   The genotypes (or likelihoods) are read from their memory-mapped backing
 #'   file at every pass, and never copied into memory, so data larger than
-#'   the memory can be analysed: the operating system reads the file again
-#'   as needed. When the file read by a pass is larger than 0.8 times the
-#'   memory available (on Linux, `MemAvailable` or the limit of the control
-#'   group), the passes stream it: all the threads work on one chunk of loci
-#'   at a time, a helper thread asks the operating system to read the next
-#'   chunk meanwhile, and the passes that can take the chunks in any order
-#'   alternate their direction, so that each starts with the data that the
-#'   previous one left in memory. Genotypes that fit in memory, with 8,192
-#'   individuals or more, have the passes over the individuals in chunks of
-#'   loci too (all the threads reading the same part of the file), which is
-#'   faster. The results are identical. The option
-#'   `tidygenclust.radmix_stream` forces streaming on (`TRUE`) or off
-#'   (`FALSE`, which also turns off the chunks in memory), and
-#'   `tidygenclust.radmix_chunk_mb` sets the size of the chunks (by default
-#'   a sixteenth of the memory available, between 16 and 256 MB, when
-#'   streaming, and 64 MB in memory). Each pass still reads the part of the
-#'   file that is not in memory, so a fit runs at the speed of the disk once
-#'   the data are much larger than the memory.
+#'   the memory can be analysed. When the part of the file read by a pass is
+#'   larger than 0.8 times the memory available (on Linux, `MemAvailable` or
+#'   the limit of the control group), the passes stream it: they work on one
+#'   chunk of loci at a time, while the operating system reads the next one.
+#'   Genotypes that fit in memory, with 8,192 individuals or more, also have
+#'   some passes in chunks of loci, which is faster. The results are
+#'   identical either way. The option `tidygenclust.radmix_stream` forces
+#'   streaming on (`TRUE`) or off (`FALSE`, which also turns off the chunks
+#'   in memory), and `tidygenclust.radmix_chunk_mb` sets the size of the
+#'   chunks in MB (by default, a sixteenth of the memory available, between
+#'   16 and 256 MB, when streaming, and 64 MB in memory). Once the data are
+#'   much larger than the memory, a fit runs at the speed of the disk.
 #'
 #'   ## Comparison with ADMIXTURE
 #'
-#'   The model, the log-likelihood and the optimisation strategy are those of
-#'   ADMIXTURE (Alexander et al. 2009; Alexander and Lange 2011), so both
-#'   programs reach the same maximum likelihood estimates, up to local optima
-#'   and the convergence criterion (ADMIXTURE stops when the log-likelihood
-#'   increases by less than 1e-4 between iterations). The test suite checks
-#'   this on the `EUR_subset` data of SnpArrays.jl. Note that:
+#'   The model, the log-likelihood and the algorithm are those of ADMIXTURE,
+#'   so both programs reach the same maximum likelihood estimates, up to
+#'   local optima and the convergence criterion (ADMIXTURE stops when the
+#'   log-likelihood increases by less than 1e-4 between iterations). The
+#'   test suite checks this, and that the cross-validation errors and the
+#'   supervised estimates agree, on the `EUR_subset` data of SnpArrays.jl.
+#'   Note that:
 #'   - ADMIXTURE reports the frequency of the second allele in the PLINK bim
 #'     file, which for a `gen_tibble` is the reference allele, so its P
 #'     matrices are 1 - P of those returned here;
-#'   - cross-validation follows ADMIXTURE (see above), and the test suite
-#'     checks that the errors agree with those of ADMIXTURE on `EUR_subset`;
 #'   - ADMIXTURE treats the autosomal genotypes of every individual as
 #'     diploid, whereas `gt_radmix()` counts a single allele per locus for
-#'     pseudohaploid individuals (see above);
-#'   - supervised analyses (`supervised`) follow ADMIXTURE's `--supervised`
-#'     option: the same fixed ancestry of the reference individuals, the
-#'     same order of the populations, and the same requirement that `k`
-#'     equals their number; `supervised` gives the populations as a vector
-#'     (with `NA` for the individuals to estimate) instead of a `.pop` file
-#'     (with `-`). The test suite checks the estimates against those of
-#'     ADMIXTURE on `EUR_subset`;
+#'     pseudohaploid individuals;
+#'   - `supervised` gives the populations as a vector (with `NA` for the
+#'     individuals to estimate) instead of a `.pop` file (with `-`);
 #'   - bootstrap standard errors, available in ADMIXTURE, are not
 #'     implemented.
 #'
@@ -415,103 +355,103 @@
 #'   randomness: probabilistic algorithms for constructing approximate
 #'   matrix decompositions. SIAM Review, 53(2), 217-288.
 #'
-#' @param x a [`tidypopgen::gen_tibble`], or genotype likelihoods from
-#'   another package (see "Genotype likelihoods" in the details), possibly
-#'   grouped
+#' @param x a [`tidypopgen::gen_tibble`] (possibly grouped), or genotype
+#'   likelihoods from another package (see "Genotype likelihoods" in the
+#'   details)
 #' @param k an integer vector giving the number(s) of ancestral populations
 #' @param n_runs the number of runs for each value of `k` (defaults to 1)
-#' @param seed the seed for the random number generator (defaults to `NULL`).
-#'   Either a vector of length `n_runs` (the same seeds are used for each `k`)
-#'   or of length `n_runs * length(k)`. The global random number generator
-#'   state is restored on exit.
-#' @param max_iter the maximum number of iterations (defaults to 1000)
+#' @param seed the seeds of the runs: a vector of length `n_runs` (the same
+#'   seeds are used for each `k`) or of length `n_runs * length(k)`; the
+#'   state of the global random number generator is then restored on exit.
+#'   Defaults to `NULL`, to draw from (and advance) the global generator
+#' @param max_iter the maximum number of iterations (defaults to 1000; 0
+#'   returns the starting values, after any EM priming)
 #' @param rtol the convergence threshold on the relative change in
-#'   log-likelihood between iterations (defaults to 1e-8). A threshold of
-#'   1e-7 takes 10-20% less time, but can stop a few log-likelihood units
-#'   short of convergence, with ancestry proportions up to about 0.05 away
-#'   from the converged ones
-#' @param step_tol optional second convergence threshold: the largest change
-#'   of any ancestry proportion or allele frequency in the first round of
-#'   block updates of an iteration (e.g. 1e-4). If given, the fit stops only
-#'   when both this change and the relative change in log-likelihood fall
-#'   below their thresholds. Defaults to `NULL`, to stop on `rtol` alone.
-#'   Not used by the refits of cross-validation.
-#' @param n_em_iter the number of EM iterations used to prime the estimates
-#'   (defaults to 5, as in ADMIXTURE); not used with `init = "svd"`
+#'   log-likelihood between iterations (defaults to 1e-8; see "Algorithm"
+#'   in the details)
+#' @param step_tol optional second convergence threshold (e.g. 1e-4), on the
+#'   largest change of any ancestry proportion or allele frequency in the
+#'   first round of block updates of an iteration: the fit then stops only
+#'   when both thresholds are met. Defaults to `NULL`, to stop on `rtol`
+#'   alone; not used by the refits of cross-validation
+#' @param n_em_iter the number of EM iterations that prime a random start
+#'   (defaults to 5, as in ADMIXTURE); not used with the starts from the
+#'   SVD, nor when both `init_q` and `init_p` are given
 #' @param n_qn the number of secant pairs used by the quasi-Newton
 #'   acceleration (defaults to 3, as in ADMIXTURE)
-#' @param gl_curvature the curvature used by the Newton steps for genotype
+#' @param gl_curvature the curvature of the Newton steps for genotype
 #'   likelihoods: `"complete"` (the default), that of the expected
-#'   log-likelihood of the genotypes; or `"observed"`, that of the
-#'   log-likelihood itself (floored), usually faster on low-depth data (see
-#'   "Genotype likelihoods" in the details). Not used with genotypes, for
-#'   which the two are the same
+#'   log-likelihood of the genotypes, or `"observed"`, that of the
+#'   log-likelihood itself (floored), usually faster on low-depth data. Not
+#'   used with genotypes, for which the two are the same
 #' @param init how the starting values of each run are chosen: `"random"`
-#'   (the default), random values followed by `n_em_iter` EM iterations, as
-#'   in ADMIXTURE; or `"svd"`, from a truncated SVD of the
-#'   genotypes, which needs fewer iterations but is not suited to exploring
-#'   the modes of the likelihood with several runs (see "Starting values
-#'   from the SVD" in the details). `"svd"` cannot be combined with `init_q`
-#'   or `init_p`.
+#'   (the default), random values primed by `n_em_iter` EM iterations, as in
+#'   ADMIXTURE; `"svd"`, from a truncated SVD of the genotypes computed by
+#'   [tidypopgen::gt_pca()]; or `"svd_block"`, from a randomised SVD
+#'   computed by passes over the genotypes. The starts from an SVD cannot be
+#'   combined with `init_q`, `init_p` or `supervised` (see "Starting values
+#'   from the SVD" in the details)
 #' @param svd_power the number of power iterations of the randomised SVD of
-#'   genotype likelihoods used by `init = "svd"` (defaults to 3; see
-#'   "Starting values from the SVD" in the details). Not used with
-#'   genotypes, whose truncated SVD is computed by
-#'   [tidypopgen::gt_pca_partialSVD()]
+#'   `init = "svd_block"`, and of both SVD starts for genotype likelihoods
+#'   (defaults to 3)
+#' @param svd_scores how the scores of the individuals in the SVD are
+#'   corrected for missing data: `"simple"` (the default), not at all;
+#'   `"least_squares"`, refitted on the loci at which each individual has
+#'   data; or `"plink"`, divided by its fraction of loci with data. Only
+#'   with `init = "svd_block"`, or either SVD start for genotype likelihoods
 #' @param init_q optional matrix (individuals x k) of starting ancestry
-#'   proportions; only allowed with a single value of `k`
-#' @param init_p optional matrix (loci x k) of starting allele frequencies
-#'   (of the alternate allele, or of `allele2` for genotype likelihoods, as
-#'   in the P matrices returned by this
-#'   function; those of [tidypopgen::gt_admixture()] give the frequency of
-#'   the reference allele, so use `1 - P`); only allowed with a single value
-#'   of `k`. If it has row names (as the P matrices returned by this
-#'   function), they are used to match its rows to the loci of `x` (it can
-#'   then include other loci, which are ignored); otherwise its rows must be
-#'   in the order of the loci of `x`
+#'   proportions; only with a single value of `k`
+#' @param init_p optional matrix (loci x k) of starting allele frequencies,
+#'   as the P matrices returned by this function (those of
+#'   [tidypopgen::gt_admixture()] give the frequency of the reference allele,
+#'   so use `1 - P`); only with a single value of `k`. Its rows are matched
+#'   to the loci of `x` by their names if it has row names (other loci are
+#'   then ignored), and by position otherwise
 #' @param fix_q,fix_p booleans; if `TRUE`, Q (respectively P) is kept at the
-#'   value given in `init_q` (respectively `init_p`)
+#'   value given in `init_q` (respectively `init_p`). Default to `FALSE`;
+#'   they cannot both be `TRUE`, nor be combined with `crossval` or
+#'   `supervised`
 #' @param supervised optional vector (character or factor) with one element
-#'   per individual of `x`, for a supervised analysis (as ADMIXTURE's
-#'   `--supervised`): the population of each reference individual, whose
-#'   ancestry is then fixed, and `NA` for the individuals to estimate. `k`
-#'   must be a single value, equal to the number of populations. See
-#'   "Supervised analyses" in the details.
+#'   per individual of `x`, for a supervised analysis: the population of
+#'   each reference individual, whose ancestry is then fixed, and `NA` for
+#'   the individuals to estimate. `k` must be a single value, equal to the
+#'   number of populations
 #' @param use_imputed boolean; if `TRUE`, imputed genotypes are used as if
-#'   they were observed; otherwise they are treated as missing (the default).
-#'   Only for genotypes.
+#'   they were observed; otherwise they are treated as missing (the
+#'   default). Not available for genotype likelihoods
 #' @param crossval boolean; should the cross-validation error be computed
-#'   (defaults to `FALSE`)? See the details (for genotype likelihoods, the
-#'   error is the deviance of the held-out likelihoods).
-#' @param n_folds the number of folds used for cross-validation (defaults to
-#'   5, as in ADMIXTURE)
+#'   (defaults to `FALSE`)?
+#' @param n_folds the number of folds of cross-validation, at least 2
+#'   (defaults to 5, as in ADMIXTURE)
 #' @param cv_max_iter,cv_rtol the maximum number of iterations and the
 #'   convergence threshold of the refit of each fold in cross-validation
-#'   (default to `max_iter`, as for the full data, and to 1e-7, or `rtol` if
-#'   it is larger). Smaller `cv_max_iter` or larger `cv_rtol` make
-#'   cross-validation faster but bias its errors downwards (see
-#'   "Cross-validation" in the details).
-#' @param n_cores the number of cores to use (defaults to 1); the results
-#'   do not depend on it
+#'   (default to `max_iter`, and to 1e-7, or `rtol` if it is larger).
+#'   Smaller `cv_max_iter` or larger `cv_rtol` make cross-validation faster,
+#'   but bias its errors downwards
+#' @param n_cores the number of threads (defaults to 1); the results do not
+#'   depend on it
 #' @param verbose boolean; should progress be printed (defaults to `FALSE`)?
-#'   With `verbose = TRUE`, the log-likelihood is also computed (and logged)
-#'   every 5 EM steps during the initial EM iterations; otherwise only their
-#'   number is logged, as these values are not needed by the algorithm.
+#'   A verbose fit also computes and logs the log-likelihood every 5 EM
+#'   iterations of the priming, which leaves the estimates unchanged
 #' @returns an object of class `gt_admix`, a list with elements:
-#' - `k` the number of clusters of each run
-#' - `Q` a list of [tidypopgen::q_matrix()] objects with the ancestry
-#'   proportions
-#' - `P` a list of matrices (loci x k) with the alternate allele frequencies
-#'   (frequencies of `allele2` for genotype likelihoods)
-#' - `log` a list with the log of each run
+#' - `k` the number of ancestral populations of each run
+#' - `Q` a list of [tidypopgen::q_matrix()] objects (individuals x k) with
+#'   the ancestry proportions
+#' - `P` a list of matrices (loci x k, with the names of the loci as row
+#'   names) with the frequencies of the alternate allele (of `allele2` for
+#'   genotype likelihoods)
+#' - `log` a list with the log of each run (a character vector)
 #' - `loglik` the log-likelihood of each run
 #' - `converged` whether each run converged
-#' - `cv` the cross-validation error of each run (if `crossval` is `TRUE`)
+#' - `cv` the cross-validation error of each run (only if `crossval` is
+#'   `TRUE`)
 #' - `id` the id column of `x`
-#' - `group` the group column of `x` (if `x` is grouped)
-#' - `ref_pops` the reference population of each column of Q and P (only for
-#'   a supervised analysis)
-#' - `algorithm` "radmix"
+#' - `group` the group column of `x` (only if `x` is grouped)
+#' - `ref_pops` the reference population of each column of Q and P (only
+#'   for a supervised analysis)
+#' - `algorithm` `"radmix"`
+#'
+#' The runs are ordered by `k`, then by run.
 #' @export
 #' @examples
 #' bed_file <-
@@ -538,7 +478,8 @@
 gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
                       rtol = 1e-8, step_tol = NULL, n_em_iter = 5,
                       n_qn = 3, gl_curvature = c("complete", "observed"),
-                      init = c("random", "svd"), svd_power = 3,
+                      init = c("random", "svd", "svd_block"), svd_power = 3,
+                      svd_scores = c("simple", "least_squares", "plink"),
                       init_q = NULL, init_p = NULL, fix_q = FALSE,
                       fix_p = FALSE, supervised = NULL,
                       use_imputed = FALSE, crossval = FALSE, n_folds = 5,
@@ -573,6 +514,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
     check_flag(get(flag), flag)
   }
   init <- match.arg(init)
+  svd_scores <- match.arg(svd_scores)
   gl_curvature <- match.arg(gl_curvature)
   check_count(cv_max_iter, "cv_max_iter", min = 0)
   # rtol and cv_rtol must be positive numbers
@@ -595,6 +537,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       stop("'step_tol' should be NULL or a positive number", call. = FALSE)
     }
   }
+  # (whole numbers, checked above, stored as integers from now on)
   k <- as.integer(k)
   n_runs <- as.integer(n_runs)
   n_folds <- as.integer(n_folds)
@@ -616,8 +559,12 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   if (!is.null(seed) && length(seed) == n_runs) {
     seed <- rep(seed, length(k))
   }
-  if (init == "svd" && (!is.null(init_q) || !is.null(init_p))) {
-    stop("'init = \"svd\"' cannot be combined with 'init_q' or 'init_p'",
+  # the starts from an SVD (the method of the SVD differs, see
+  # R/radmix_svd.R)
+  svd_start <- init != "random"
+  init_arg <- paste0("'init = \"", init, "\"'")
+  if (svd_start && (!is.null(init_q) || !is.null(init_p))) {
+    stop(init_arg, " cannot be combined with 'init_q' or 'init_p'",
       call. = FALSE
     )
   }
@@ -656,8 +603,8 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
         call. = FALSE
       )
     }
-    if (init == "svd") {
-      stop("'supervised' cannot be combined with 'init = \"svd\"'",
+    if (svd_start) {
+      stop("'supervised' cannot be combined with ", init_arg,
         call. = FALSE
       )
     }
@@ -676,8 +623,11 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
     gt_radmix_data(x)
   }
   # the method of another package must give the individuals and loci of x,
-  # which label the rows of Q and of P
-  n_loci_x <- nrow(tidypopgen::show_loci(x))
+  # which label the rows of Q and of P (the loci table of x, in the order of
+  # the loci of the data, is also used below to match init_p and to name
+  # the rows of P)
+  loci <- tidypopgen::show_loci(x)
+  n_loci_x <- nrow(loci)
   if (!isTRUE(data$n_indiv == nrow(x)) || !isTRUE(data$n_loci == n_loci_x)) {
     stop(
       "gt_radmix_data() gave data for ", format(data$n_indiv),
@@ -699,8 +649,9 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
     # cross-validation all use it
     data$gl_curvature <- gl_curvature
   }
-  # data larger than the memory are streamed (R/radmix_stream.R): the same
-  # results, with fewer reads of the backing file
+  # data larger than the memory are streamed, and genotypes in memory with
+  # many individuals have their Q-side passes in chunks of loci
+  # (R/radmix_stream.R): the same results, faster
   data <- radmix_stream_mode(data)
   # with as many clusters as individuals, each individual could form its own
   # ancestral population, so the model would not be identifiable
@@ -711,12 +662,25 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       call. = FALSE
     )
   }
+  # the SVD computed by passes over the data: init = "svd_block", and any
+  # SVD start for genotype likelihoods; only it can be corrected for missing
+  # data (radmix_svd_scores() in R/radmix_svd.R)
+  block_svd <- svd_start &&
+    (identical(data$kind, "gl_source") || init == "svd_block")
+  if (svd_scores != "simple" && !block_svd) {
+    stop(
+      "'svd_scores' can only be used with ",
+      "'init = \"svd_block\"' (or, for genotype likelihoods, ",
+      "'init = \"svd\"')",
+      call. = FALSE
+    )
+  }
   # the SVD start uses K + 5 components, which needs more individuals and
   # loci than that (it is meant for large datasets anyway)
   svd_rank <- max(k) + 5
-  if (init == "svd" && min(data$n_indiv, data$n_loci) <= svd_rank) {
+  if (svd_start && min(data$n_indiv, data$n_loci) <= svd_rank) {
     stop(
-      "init = \"svd\" needs more than max(k) + 5 = ", svd_rank,
+      init_arg, " needs more than max(k) + 5 = ", svd_rank,
       " individuals and loci",
       call. = FALSE
     )
@@ -731,7 +695,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   # in a different order, or include other loci) is matched to the loci by
   # name: matching by position would silently give wrong results
   if (!is.null(init_p) && !is.null(rownames(init_p))) {
-    p_rows <- match(tidypopgen::show_loci(x)$name, rownames(init_p))
+    p_rows <- match(loci$name, rownames(init_p))
     if (anyNA(p_rows)) {
       stop(
         "the row names of 'init_p' do not include all the loci of 'x' ",
@@ -771,8 +735,8 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   # The SVD of the genotypes for the SVD starts (R/radmix_svd.R), with the
   # components needed by the largest k, computed once and shared by all the
   # runs (each k uses its first k + 5 components). It is computed after the
-  # RNG state is saved above, in case it draws random numbers.
-  if (init == "svd") {
+  # RNG state is saved above, as it can draw random numbers.
+  if (svd_start) {
     if (verbose) {
       message(
         "Computing the SVD of the ",
@@ -781,13 +745,19 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
         " (", svd_rank, " components)"
       )
     }
-    if (identical(data$kind, "gl_source")) {
-      # (the randomised SVD of genotype likelihoods draws its test matrix
-      # from the generator, so that it depends on the first seed; the
-      # runs set their own seeds below)
+    if (block_svd) {
+      # by passes over the data: the only SVD of genotype likelihoods, and
+      # init = "svd_block" for genotypes (the randomised SVD draws its test
+      # matrix from the generator, so that it depends on the first seed;
+      # the runs set their own seeds below)
       if (!is.null(seed)) set.seed(seed[1])
-      svd_factors <- radmix_gl_svd_factors(data,
+      svd_factors <- radmix_block_svd_factors(data,
         rank = svd_rank, n_cores = n_cores, n_power = svd_power
+      )
+      # the scores of the individuals corrected for missing data (unchanged
+      # with the default)
+      svd_factors <- radmix_svd_scores(data, svd_factors,
+        scores = svd_scores, n_cores = n_cores
       )
     } else {
       svd_factors <- radmix_svd_factors(x, rank = svd_rank, n_cores = n_cores)
@@ -797,9 +767,6 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   # Run the fits, one per combination of k and run, filling in the elements
   # of the gt_admix object in the same order as gt_admixture() (by k, then by
   # run)
-  # show_loci() lists the loci in the same order as the columns prepared
-  # above (`data$cols`), so these names label the rows of P
-  loci_names <- tidypopgen::show_loci(x)$name
   adm_list <- list(
     k = integer(0), Q = list(), P = list(), log = list(),
     loglik = numeric(0), converged = logical(0)
@@ -810,6 +777,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   index <- 1
   for (this_k in k) {
     for (this_rep in seq_len(n_runs)) {
+      # each run starts from its own seed, if given
       if (!is.null(seed)) set.seed(seed[index])
       if (verbose) {
         message("Running k = ", this_k, ", run ", this_rep)
@@ -821,7 +789,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       # own random allele frequencies.
       run_q <- init_q
       run_p <- init_p
-      if (init == "svd") {
+      if (svd_start) {
         start <- radmix_svd_start(data,
           factors = svd_factors, k = this_k, n_cores = n_cores,
           verbose = verbose
@@ -837,12 +805,13 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
         n_qn = n_qn, n_cores = n_cores,
         verbose = verbose
       )
-      if (init == "svd") fit$log <- c(start$log, fit$log)
+      # the log of a run starts with that of its SVD start
+      if (svd_start) fit$log <- c(start$log, fit$log)
       # P has one row per locus, in the order of show_loci(x), and gives the
       # frequency of the alternate allele in each ancestral population (of
       # allele2, for genotype likelihoods)
       p_mat <- fit$p
-      dimnames(p_mat) <- list(loci_names, paste0(".P", seq_len(this_k)))
+      dimnames(p_mat) <- list(loci$name, paste0(".P", seq_len(this_k)))
       adm_list$k[index] <- this_k
       # q_matrix() gives Q the class and column names (.Q1, .Q2, ...) that
       # tidypopgen's methods (autoplot(), tidy(), augment()) expect

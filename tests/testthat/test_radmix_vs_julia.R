@@ -67,11 +67,13 @@ test_that("the full algorithm follows the same path as OpenADMIXTURE.jl", {
   )
   # same number of iterations, and the same log-likelihood at each of them
   # (loglik_history starts with that of the starting values, which the
-  # fixture does not include)
+  # fixture does not include). Box QP steps are solved exactly on [0, 1]^K by
+  # BPP Cholesky, whereas OpenADMIXTURE.jl's sweep solver freezes coordinates
+  # within 1e-5 of a bound, so intermediate and final values agree to ~1e-6.
   expect_true(fit$converged)
   expect_identical(fit$n_iter, length(fixture$run_loglik))
-  expect_equal(fit$loglik_history[-1], fixture$run_loglik, tolerance = 1e-10)
+  expect_equal(fit$loglik_history[-1], fixture$run_loglik, tolerance = 1e-5)
   # same estimates
-  expect_equal(fit$q, t(fixture$run_q), tolerance = 1e-8)
-  expect_equal(fit$p, t(fixture$run_p), tolerance = 1e-8)
+  expect_equal(fit$q, t(fixture$run_q), tolerance = 1e-5)
+  expect_equal(fit$p, t(fixture$run_p), tolerance = 1e-5)
 })

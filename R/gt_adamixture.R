@@ -26,8 +26,8 @@
 #'   genetic clustering. Bioinformatics, 42(Supplement_1). doi:
 #'   https://doi.org/10.1093/bioinformatics/btag236
 #'
-#' @param x either a [`tidypopgen::gen_tibble`], or the name of the binary plink
-#'   file (without the .bed extension)
+#' @param x either a [`tidypopgen::gen_tibble`], or the prefix of a set of
+#'   PLINK files (the path of the .bed file without its extension)
 #' @param k the number of ancestral components (clusters), either a single value
 #'   or a vector
 #' @param n_runs the number of repeats for each k value (1)
@@ -39,13 +39,19 @@
 #' @param tol the tolerance: the fit stops when the log-likelihood changes by
 #'   less than `tol` between iterations (0.1)
 #' @param max_iter the maximum number of iterations (10000)
-#' @param no_freqs do not save P-matrix (TRUE)
+#' @param no_freqs boolean; if `TRUE` (the default), the P matrices are not
+#'   returned
 #' @param cv the number of cross-validation folds, greater than 1 (NULL, no
 #'   cross-validation)
 #' @param verbose boolean; should the progress of ADAMIXTURE be printed
 #'   (TRUE)?
-#' @return an object of class `gt_admix`. See [tidypopgen::gt_admixture()] for
-#'   details. As for [gt_radmix()], the P matrices give the frequency of the
+#' @returns an object of class `gt_admix` (see [tidypopgen::gt_admixture()]):
+#'   a list with the value of k of each run (`k`), their Q matrices (`Q`), P
+#'   matrices (`P`, unless `no_freqs`) and cross-validation errors (`cv`, if
+#'   `cv` is set), the name of the algorithm (`algorithm`) and, for a
+#'   `gen_tibble`, the ids of the individuals (`id`) and, if it is grouped,
+#'   their group (`group`). The runs are in the order of `k`, and then of the
+#'   seeds. As for [gt_radmix()], the P matrices give the frequency of the
 #'   alternate allele of each locus (for PLINK files, of the first allele in
 #'   the bim file).
 #' @examples
@@ -94,6 +100,11 @@ gt_adamixture <- function(
   check_count(max_iter, "max_iter")
   if (!is.numeric(tol) || length(tol) != 1 || !is.finite(tol) || tol <= 0) {
     stop("'tol' should be a single positive number")
+  }
+  # the flags must be TRUE or FALSE: NA would fail in if() below with an
+  # obscure error, or reach python
+  for (flag in c("no_freqs", "verbose")) {
+    check_flag(get(flag), flag)
   }
   if (!is.null(cv)) {
     check_count(cv, "cv", min = 2,

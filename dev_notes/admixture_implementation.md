@@ -34,7 +34,7 @@ implemented, and ends with the origins of the code.
 | `src/radmix_quasi_newton.cpp` | The quasi-Newton step |
 | `src/radmix_projections.cpp` | Projections onto the simplex (Q) and the box (P) |
 | `src/radmix_als.cpp` | Alternating least squares on the factors of the SVD (`init = "svd"`) |
-| `src/radmix_gl_svd.cpp` | For the SVD start of genotype likelihoods: the emMAF allele frequencies and the products of the posterior dosages with blocks of vectors |
+| `src/radmix_block_svd.cpp` | The randomised SVD of `init = "svd_block"`, and of `init = "svd"` for genotype likelihoods: the allele frequencies (observed alleles, or emMAF) and the products of the standardised dosages with blocks of vectors, by passes over a view of either kind |
 | `src/radmix_geno_access.h` | Read-only view of the genotypes in the backing file, with the cross-validation masks, or of a source of genotype likelihoods |
 | `inst/include/tidygenclust/radmix_gl_source.h` | The C interface of a source of genotype likelihoods, for the packages that store them (`src/radmix_gl_source.cpp` is an example, used by the tests) |
 | `src/radmix_exports.cpp` | The R interface of the building blocks (used by the tests, and by R for the log-likelihood, the deviance and the projections) |
@@ -311,8 +311,9 @@ and Lange 2011)
 x_qn = x1 - V (U'(U - V))^-1 U'(x0 - x1).
 ```
 
-Only an `n_qn` x `n_qn` system is solved, so the step costs two passes over
-the parameters (`radmix_quasi_newton.cpp`). A system that is singular to
+Only an `n_qn` x `n_qn` system is solved, so the step costs three passes over
+the parameters (the sums of the small system, the point, and its
+projection; `radmix_quasi_newton.cpp`). A system that is singular to
 machine precision (secant pairs become nearly collinear close to
 convergence), or that is not finite, is rejected, and the step is skipped.
 The point ignores the constraints, so it is projected onto the feasible set.
@@ -781,14 +782,14 @@ E[g | D, f] = (w1 + 2 w2) / (w0 + w1 + w2)   (slice_gl()'s g with qp = f),
 ```
 
 with `f_j` the frequency of allele2 estimated by EM from the likelihoods
-(emMAF, Kim et al. 2011; `radmix_gl_freq_cpp()`, from 0.25, to a change
+(emMAF, Kim et al. 2011; `radmix_dosage_freq_cpp()`, from 0.25, to a change
 below 1e-6), as in the first step of PCAngsd. An individual without data
 gets the mean dosage (`X_ij = 0`), so no imputation is needed. X is never
-stored: `radmix_gl_svd_factors()` (`R/radmix_svd.R`) runs a randomised
+stored: `radmix_block_svd_factors()` (`R/radmix_svd.R`) runs a randomised
 SVD (Halko, Martinsson and Tropp 2011, algorithm 4.4: `rank + 10` vectors,
 `svd_power` power iterations, 3 by default; an argument of `gt_radmix()`
 since 18 Nov 2026, at Andrea's request) whose products with blocks of vectors
-(`radmix_gl_dosage_prod_cpp()`, `src/radmix_gl_svd.cpp`) are passes over
+(`radmix_dosage_prod_cpp()`, `src/radmix_block_svd.cpp`) are passes over
 the source: 8 passes, plus one for the frequencies. The factors are those
 of `radmix_svd_factors()`, and the ALS starts are unchanged. The test
 matrix is drawn after `set.seed(seed[1])`, so that starts are reproducible.
@@ -812,6 +813,241 @@ K = 5, where random starts take 137-246 iterations (15-29 s), the SVD
 start takes 27-125 (5-16 s) and reaches higher maxima, by 5,000 to 12,000
 units (`radmix_extensions_2026-11/svd_eval.R`, `svd_eval.csv`). As for
 genotypes, it pays for fits that are slow from random starts.
+
+### `init = "svd_block"` (2 Dec 2026, branch `svd_block`)
+
+The SVD of `init = "svd"` for genotypes (`tidypopgen::gt_pca()`) fails on
+ancient DNA: `method = "partial"` compares each pair of individuals over
+the loci genotyped in both, and stops when a pair has none (138 pairs of
+low-coverage individuals in the 5,242 of the AADR set of tidygenf's
+Southern Arc article); `method = "random"` (more than 20,000 individuals)
+needs complete or imputed genotypes. Decided by Andrea (2 Dec 2026):
+`init = "random"` stays the default, `"svd"` keeps `gt_pca()`, and a new
+`"svd_block"` gives the randomised SVD of the likelihoods for genotypes
+too, with missing genotypes imputed with the mean on the fly; which of the
+two SVDs gives better starts on such data needs exploring, so the user
+chooses.
+
+The plumbing is that of the likelihoods: `radmix_dosage_freq_cpp()` and
+`radmix_dosage_prod_cpp()` take a view of either kind, and only the
+standardised dosage of a slice of individuals at a locus differs
+(`slice_x()`): for genotypes, `d = 2 g / n_i` (g out of n_i trials, so a
+pseudohaploid stored 0/2 is a homozygote, as in `gt_pca()`), with f the
+frequency of the observed alleles (sum g / sum n_i, one allele per
+pseudohaploid), and 0 for a missing genotype; for likelihoods, the
+posterior dosage as before. The R driver, `radmix_block_svd_factors()`
+(formerly `radmix_gl_svd_factors()`), is shared unchanged; the likelihood
+path sums in the same order as before. Memory is linear in the numbers of
+individuals and loci (no relationship matrix), for any number of
+individuals. For likelihoods, `"svd"` and `"svd_block"` are the same.
+
+Tests: the products equal those of the mean-imputed standardised genotypes
+built in R, with missing genotypes and pseudohaploids, on 1 and 3 threads
+(identical); with complete genotypes, the factors are those of `gt_pca()`
+(to 1e-5) and the fit reaches the same maximum; a pair of individuals
+without loci genotyped in both stops `"svd"`, not `"svd_block"`;
+reproducible, RNG state restored; the same fit as `"svd"` for likelihoods.
+
+Mean imputation pulls individuals with many missing genotypes towards
+the centre of the SVD; `svd_scores` (below, 2 Dec 2026) counters it.
+
+First data point (2 Dec 2026, manica01, 8 P-cores): the ADMIXTURE set of
+tidygenf's Southern Arc article (5,242 AADR individuals, 94%
+pseudohaploid, 379,851 SNPs after tidypopgen's pseudohaploid LD pruning),
+K = 8:
+
+| start | log-likelihood | time |
+|---|---|---|
+| random, 5 seeds | best -281,271,057 (4 of 5 runs there) | ~8 min each |
+| `"svd"` (after `gt_impute_simple()`, as `gt_pca()` fails) | -281,271,065 | ~5 min |
+| `"svd_block"` | -281,216,820 | 2.8 min |
+
+`"svd_block"` found a mode 54,000 units higher, with a different
+structure: the random starts and `"svd"` give the four West Eurasian
+components of Lazaridis et al. 2022 (Anatolian farmers, western/Balkan
+hunter-gatherers, Iran/Caucasus, and EHG) plus African, Papuan, East Asian
+and Native American; `"svd_block"` splits the Africans (Khoisan, West
+African) and has no EHG component (EHG individuals: 0.65 western
+hunter-gatherer, 0.25 Iran/Caucasus, 0.11 Native American). So starts
+from different SVDs can reach different modes, and the better likelihood
+is not the more familiar picture: one more reason to let the user choose,
+and to compare starts by likelihood.
+
+No loss for likelihoods (2 Dec 2026, manica01, 8 P-cores, -O2 installs,
+A B B A A B in separate processes): simulated likelihoods of 2,000 admixed
+individuals (K = 8) at 100,000 loci (5% missing genotypes, Poisson(2)
+reads: 18% without reads), held by the dense example source, rank 13 + 10
+oversampling, 3 power iterations. Medians (ranges within 1%), in seconds:
+
+| step | dev (1e27d22) | `svd_block` |
+|---|---|---|
+| allele frequencies (EM) | 0.345 | 0.346 |
+| X b | 0.324 | 0.332 |
+| X' b | 0.298 | 0.278 |
+| whole randomised SVD | 3.18 | 3.10 |
+
+All results are identical to dev's. The first version of `svd_block` made
+X b 20% slower (0.385 s): it read the dosage from the slice buffer
+(`x[ii]`) in the loop over the columns of b, and since the compiler cannot
+tell that the buffer and the accumulator do not overlap, it reloaded it
+after each store; copying it to a local first (as dev did) fixed it. X' b
+is faster because it now reads the likelihoods in slices of 64 individuals
+rather than a whole locus at a time. The scripts are
+`dev_notes/admixture_svd_block/` (`gen_gl.R` simulates, `bench_gl.R`
+times one version, `compare_gl.R` compares).
+
+### `svd_scores` (and the dropped `svd_weights`): missing data in the SVD start (2 Dec 2026, branch `svd_shrinkage`)
+
+The problem. With mean imputation, the row of U of an individual with a
+fraction c of its loci with data is about c times its row with complete
+data (as a simple projection: `predict_gt_pca(project_method = "simple")`
+in tidypopgen). The ALS of the start (ADAMIXTURE's, which reads only the
+factors) fits P Q' to Pi = f 1' + 0.5 Z U', so such an individual's column
+of Pi is about c pi_i + (1 - c) f; since f is about P times the mean
+ancestry of the sample, the Q step gives it about c q_i + (1 - c) q_mean.
+That alone matters little (the first iterations of the fit refit Q from
+the genotypes), but the P step weighs all the individuals equally, so the
+blended columns pull the ancestral frequencies towards each other, and a
+group made mostly of low-coverage individuals may get no component of its
+own in the start. The fit maximises the likelihood of the observed
+genotypes, so only the mode reached and the speed can change, not the
+estimates at a given mode.
+
+What ADAMIXTURE does (1.9.6, `model/svd.py`, read 2 Dec 2026): a
+randomised SVD with dynamic shifts (dashSVD), single precision, on PLINK's
+packed genotypes; a missing genotype is 0 once centred (mean imputation,
+as here), without any correction; K components, k + 10 (at least 20)
+vectors, up to 5 power iterations (stopping when the leading singular
+values change by less than 10%), each one pass computing X'(X Q) chunk by
+chunk, orthonormalised by the eigendecomposition of the small Gram matrix;
+the subspace found on the scaled genotypes, then the SVD of the centred,
+unscaled genotypes within it. Its ALS (`model/als.py`) is the one adapted
+here (unweighted P step, Q step weighted by 1 / f(1 - f), momentum 0.8,
+best of 3 starts by log-likelihood).
+
+Decided by Andrea (2 Dec 2026): offer the corrections as options of the
+randomised SVD start, off by default, and compare them on the AADR set.
+
+- `svd_scores = "least_squares"`: each row of U refitted by least squares
+  on the loci at which the individual has data, on all the components of
+  the SVD (max(k) + 5, shared by all k; with missing data the restricted
+  loadings are not orthogonal, so this differs slightly from a fit on the
+  first k + 5): u_i = G_i^-1 a' x_i with a = W D = z / scale the loadings
+  of the standardised dosages and G_i = sum over the loci with data of
+  a_j a_j' (`radmix_svd_lsq_cpp()`). One pass over the data: one task per
+  slice of 64 individuals counts their loci with data, then sums a' x_i
+  and, for each individual, the rank-one terms of whichever set is smaller
+  (the loci with data, or those without, G_i = sum_j a_j a_j' minus their
+  sum), so that the cost is sum_i min(n_obs, n_missing) r(r + 1) / 2
+  (packed upper triangle), small for both moderns and low-coverage
+  ancients; then a Cholesky solve (pivot below 1e-12 of the largest
+  diagonal: singular). Individuals with r loci or fewer, or a singular
+  G_i, keep their uncorrected row (reported in the log). With complete
+  data, the scores are those of the SVD (exactly when the randomised SVD
+  spans all the individuals; test).
+- `svd_scores = "plink"`: each row divided by the fraction of loci with
+  data (PLINK 1.9's projection); one pass that only counts.
+- `svd_weights = TRUE` (dropped, see below): the P step of the ALS
+  weights each individual by its number of loci with data (normalised to
+  mean one): A = Q' V Q,
+  b_j = Q' V Ua za_j. The unweighted P step keeps its own code (Armadillo
+  computes Q Q' with a symmetric product, which rounds differently from
+  the weighted one), so the defaults give the starts of earlier versions
+  bit for bit. Weighting alone does not remove the blend; with the least
+  squares scores it gives an unbiased fit weighted by information.
+- Genotype likelihoods: the loci with data are those with reads, so the
+  corrections remove the shrinkage due to loci without reads, not that of
+  the posterior dosages of low-depth individuals towards 2f (PCAngsd's
+  iterations, with individual allele frequencies, would; not done).
+
+On the AADR (2 Dec 2026, manica01, 8 P-cores, 0.2.0.9001 at 42213da;
+the ADMIXTURE set of tidygenf's Southern Arc article, 5,242 individuals,
+94% pseudohaploid, 379,851 SNPs; seed 42 for all the SVD starts, so they
+share the SVD; `admixture_svd_block/validate_svd_scores.R`, results in
+`admixture_svd_block/validate_svd_2026-12-02.csv`):
+
+| K | start | start log-lik | final log-lik | iterations | minutes |
+|---|---|---|---|---|---|
+| 8 | `"simple"` | -284,181,574 | -281,216,816 | 15 | 3.0 |
+| 8 | `"simple"`, weights | -284,191,077 | -281,216,817 | 15 | 3.0 |
+| 8 | `"least_squares"` | -282,637,956 | -281,216,862 | 12 | 2.7 |
+| 8 | `"least_squares"`, weights | -282,645,950 | -281,216,818 | 16 | 3.3 |
+| 8 | `"plink"` | -282,915,705 | -281,216,818 | 14 | 3.0 |
+| 8 | `"plink"`, weights | -282,911,042 | -281,216,820 | 13 | 2.9 |
+| 8 | random, 5 seeds (Nov) | | best -281,271,057 | | ~8 each |
+| 9 | `"simple"` | -283,876,326 | -280,926,147 | 16 | 3.7 |
+| 9 | `"simple"`, weights | -283,893,263 | -280,926,153 | 11 | 2.9 |
+| 9 | `"least_squares"` | -282,297,087 | -280,926,154 | 11 | 3.0 |
+| 9 | `"least_squares"`, weights | -282,339,689 | -280,926,159 | 11 | 2.8 |
+| 9 | `"plink"` | -282,574,104 | -280,926,151 | 11 | 3.6 |
+| 9 | `"plink"`, weights | -282,579,859 | -280,926,140 | 12 | 2.9 |
+| 9 | random, seed 1 | | -280,781,678 | 28 | 4.6 |
+| 9 | random, seed 2 | | -280,770,817 | 64 | 11.7 |
+| 9 | random, seed 3 | | -280,910,158 | 29 | 4.8 |
+
+- The corrections work as intended: the least squares scores raise the
+  log-likelihood of the start by 1.5-1.6 million units (`"plink"` by
+  1.3), at no visible cost; the weights change little.
+- But all six SVD starts end at the same mode for each K (within 50
+  units, the same components): the shrinkage does not decide the mode
+  here. That mode splits the Africans (Ju|'hoan and Mbuti, Yoruba and
+  Mandenka) and has no component of the steppe and Eastern
+  hunter-gatherers (EHG share that of the Western hunter-gatherers, 0.65);
+  at K = 9 one component is nearly empty (no population above 0.04).
+- At K = 8 this mode is 54,000 units above the best of 5 random starts;
+  at K = 9, 155,000 units below the best of 3 (seed 2), and below all
+  three. The random starts at K = 9 give one African component, an EHG
+  and steppe one (Yamnaya, Khvalynsk 0.75), and one of the Levant. So on
+  these data a single SVD start does not reliably reach the best mode,
+  whatever its correction; random starts stay the default, and several
+  are needed.
+- With the least squares scores, the iterations fall from 15 to 12
+  (K = 8) and from 16 to 11 (K = 9); with the weights as well, less
+  consistently (16 and 11).
+
+Then (2 Dec 2026, Andrea's go-ahead) two changes of the ALS, to see
+whether the mode comes from the start's least squares
+(`admixture_svd_block/explore_als.R`, results in
+`explore_als_2026-12-02_*.csv`; least squares scores, seed 42):
+
+- 30 ALS solutions instead of 3: all in the same basin (log-likelihoods
+  within 12,000 units at K = 8, 16,000 at K = 9, against 1.5 million
+  gained by the scores), all with EHG in the component of the Western
+  hunter-gatherers; at K = 9 every one already has the African split and
+  a nearly empty component (no population above 0.08); at K = 8 the split
+  comes during the fit. The fit from the best of 30 ends at the same mode
+  as that from the best of 3 (K = 8: -281,216,817; K = 9:
+  -280,926,139).
+- Element-wise weights 1 / pi (1 - pi) in both steps (the binomial
+  information of each genotype; each individual and locus then has its
+  own normal equations, about 1e11 operations per step: 16-19 s per
+  iteration on 8 cores, against 0.1 s), 5 iterations from each of the
+  first 3 unweighted solutions. Weights from the SVD's predicted
+  frequencies were worse on simulated data (log-likelihoods of the start
+  3,000-6,000 units lower) and dropped; weights from the current fit
+  (iteratively reweighted) lowered the start on the AADR by 130,000-
+  230,000 units, and gave 2 of 3 starts at K = 9 a component of their own
+  for EHG, but the best of them by log-likelihood fitted to the same mode
+  (K = 8: -281,216,817; K = 9: -280,926,150). Dropped; the code is kept
+  under the tag `archive/svd-als-elementwise` (456a52b), which
+  `explore_als.R` needs.
+
+So the mode is set by the SVD start as a whole, not by the shrinkage, the
+number of ALS solutions or their weighting: with these data, the ALS on
+the K + 5 leading components finds no EHG component, while random starts
+do. Random starts stay the default, and several are needed for such data;
+the SVD start is a fast, reproducible single fit, whose mode can be
+better (K = 8) or worse (K = 9) than random starts.
+
+Decided by Andrea (2 Dec 2026), from these results: keep `svd_scores`
+(default `"simple"`, as ADAMIXTURE) for the PR into `dev`, and drop
+`svd_weights`, which changed nothing that the scores do not. The branch
+with the weights is kept under the tag `archive/svd-weights` (43a7b28),
+which `validate_svd_scores.R` needs.
+
+Not done (possible later): the fused pass per power iteration (as
+ADAMIXTURE), which would cut the passes of the SVD from 9 to 6; weighting
+pseudohaploids by their larger variance in the SVD.
 
 ## Numerical safeguards
 

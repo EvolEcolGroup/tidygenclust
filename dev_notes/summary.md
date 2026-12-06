@@ -1,6 +1,6 @@
 # tidygenclust: summary
 
-Updated 2026-11-28 (laptopX1). One section: the package's issue in
+Updated 2026-12-06 (laptopX1gen14). One section: the package's issue in
 dramanica/claude_jobs, with the single list of its tasks. Its first
 paragraph, status and next steps are copied into the issue
 (`scripts/sync_issue.py` of the dev-notes skill).
@@ -9,54 +9,26 @@ paragraph, status and next steps are copied into the issue
 
 tidygenclust: `gt_radmix()`, the native implementation of ADMIXTURE's method (port, speed-ups, consolidation), and its extension to genotype likelihoods. Earlier log of the likelihoods: dramanica/claude_jobs#12.
 
-**Status (2026-11-28).** 0.2.0 is on `main` and `dev`, ready for Andrea to submit to CRAN, with local `--as-cran`, win-builder (1 note: new submission), R-hub (linux, m1-san, macos-arm64, windows) and CI all passing (#45-#53). PR #54 (open, into `dev`) re-exports `tidypopgen::gt_admixture()`, the first step of moving it into tidygenclust. Handover: `dev_notes/handover.md`.
+**Status (2026-12-06).** `0.3.0` is prepared and merged to `main` after passing all local and remote CRAN checks (R-hub `linux`/`m1-san`/`macos-arm64`/`windows` and mac-builder all `OK`; win-builder R-devel `1 NOTE` for new submission; GitHub Actions green), including PR #58 (`cleanup`), the four `gt_radmix()` speed PRs (#60–#63), and PR #64 (`benchmark-fastmixture2`). Ready for Andrea to submit to CRAN with `devtools::submit_cran()` from `main`. Handover: `dev_notes/handover.md`.
 
-PR #38 (`radmix_extensions`, squash-merged into `dev` as df747aa on 18 Nov, CI green) added a fused pass for supervised fits (fits 0.88-0.89 of the time, the same estimates), cross-validation and SVD starts for genotype likelihoods, and inlined likelihood helpers; with tidypopgl's faster source (its branch `radmix_source_speed`), fits of likelihoods take 0.80-0.83 of the time. `dev` is now 0.1.5.9006, which tidypopgl's `gl_workflow` requires since its PR #47.
-
-Streaming (`radmix_streaming.md`, "Desktop"): with 10,000 individuals and a third of a 1.5 GB file cached, a short fit takes 9.1 s on the NVMe (6.6 s in memory; `dev` 105.5 s, reading the file 100 times), 25 s at 500 MB/s (`dev` 318 s). The prefetch only read 1/16 of each chunk on the desktop; fixed (madvise in pieces of 128 KB), it saves 20-27% with many individuals.
-
-`dev` holds PR #36 (merged 17 Nov: the speed-ups of `newspeed`, supervised
-analyses, the benchmark article with the full HGDP run) and genotype
-likelihoods (#35, 14 Nov), used by tidypopgl's `gl_workflow`, which
-dropped NGSadmix. PR #38 added:
-- **Supervised fits** evaluate each point and start the next iteration in
-  one pass, as unsupervised fits do: the free individuals' Q side gives
-  their update and log-likelihood, and a log-likelihood-only pass the
-  references'. HGDP K = 5 (139 or 660 references): 0.88-0.89 of the time on
-  1 and 8 threads, Q and P bit-identical.
-- **Cross-validation of likelihoods:** the deviance
-  `log max_x f(x) - log f(qp)` of each held-out individual and locus
-  (ADMIXTURE's deviance for hard calls); it chose the simulated K in 12 of
-  12 cases (depths 1-4 and genotypes).
-- **SVD start of likelihoods:** a randomised SVD of the posterior dosages
-  under emMAF frequencies, computed by passes over the source; at K = 5 on
-  simulated data it converged 2.6-4x faster than random starts for two
-  seeds of three, to higher maxima.
-- **Speed of likelihood fits:** `slice_gl()` and `loglik_gl_slice()` now
-  run in the AVX2 clones (they were 17% of a fit in baseline code), and
-  tidypopgl's source decodes with one table lookup and AVX2 gathers (it
-  was 23% of a fit).
-
-The designs are in `admixture_implementation.md`, the timings in
-`radmix_performance.md` and `radmix_extensions_2026-11/`.
+`main` has 0.3.0: `gt_radmix()` (native ADMIXTURE with streaming, cross-validation, supervised fits, genotype likelihoods, `init = "svd_block"`, `svd_scores`, and the December 2026 C++ speed-ups), native `gt_clumppling()`, and wrappers of ADAMIXTURE and fastmixture (ADMIXTURE re-exported from tidypopgen). Designs and numbers: `admixture_implementation.md`, `radmix_performance.md`, `radmix_streaming.md`, `clumppling_implementation.md`.
 
 **Next steps**
-- [ ] **P2** [review] PR #54 (re-export of `gt_admixture()`, no version bump): merge into `dev`, and into `main` before submitting if it should ship in 0.2.0.
-- [ ] **P2** [andrea] submit 0.2.0 to CRAN (`devtools::submit_cran()` from `main`; `cran-comments.md` ready), then, once CRAN accepts it, tag it, bump `dev` to 0.2.0.9000 and delete the branch `cran_submission`.
+- [ ] **P1** [andrea] submit `0.3.0` to CRAN from `main` (`devtools::submit_cran()`), confirm the CRAN email, then after acceptance tag the release (`usethis::use_github_release()`), delete `cran_submission` / `cran_submission_0.3.0`, and bump `dev` (`usethis::use_dev_version()`).
 - [ ] **P2** [desktop] run ASan/UBSan (and valgrind on small fits) on medium data with forced streaming, K up to 12 and 8 threads (details in the handover's desktop queue): after the submission.
 - [ ] **P3** [claude] move `gt_admixture()` into tidygenclust (`admixture_move.md`): tidypopgen first exports its autosome filter; a tidygenclust release with its own copy comes before tidypopgen deprecates its copy.
-- [ ] **P3** [cleanup] delete the article's data and the builds on manica01 (`~/project_temp/claude/tidygenclust/stream/`, about 75 GB) when Andrea no longer needs them.
+- [ ] **P3** [decide] the open findings of the clean-up (`cleanup_2026-12.md`, section 6): fastmixture's `chunk` default, EM priming order in projections, unread clumppling pair summaries, the growth of `inst/env_snapshots/`, `Inf` and tiny `radmix_chunk_mb`.
+- [ ] **P3** [cleanup] delete the article's data and the builds on manica01 (`~/project_temp/claude/tidygenclust/stream/`, about 75 GB) and merged branches/worktrees (`cleanup_*`, `svd_shrinkage`, `benchmark-fastmixture2`, `cran-fixes-2026-12-06`) when no longer needed.
 
 Backlog (P3, in `handover.md`): `-fprofile-update=single` under covr, the vignette's P comparison as code, P as a matrix or a data.frame (decide), bootstrap standard errors, the remaining speed leads, an EM-based PCA for the SVD start of likelihoods.
 
 **Done**
-- Remote checks and fixes for CRAN (#48-#53): win-builder, R-hub with m1-san, UBSan fix, `cran-comments.md`. 28 Nov 2026.
-- Examples for the exported functions (#45, #47), on `main` (#46); version still 0.2.0. 28 Nov 2026.
-- 0.2.0 on `main` for CRAN: #40 merged into `dev` (#43), CRAN tidypopgen, `dev` into `main` (#44). 28 Nov 2026.
-- The benchmark article with streaming reviewed and merged into `dev` (#41, 27 Nov); tidypopgl's prefetch function (tidypopgl#91, 28 Nov); old branches deleted (28 Nov).
-- Streaming defaults kept (stream above 0.8 times the memory available, prefetch in pieces of 128 KB, alternation on), and the Q side in chunks for data in memory too (c521e36, 79e21c4). Andrea, 26 Nov 2026.
-- Bounds of likelihood estimates: keep `[1e-5, 1 - 1e-5]`, as for genotypes, not NGSadmix's 1e-9 (`admixture_implementation.md`). Andrea, 20 Nov 2026.
-- Clean-up: local `radmix_extensions` and untracked `data-raw/radmix/perf_verification/` deleted on laptopX1; `~/tgc_newspeed_work`, `~/tgc_bench_article`, `~/tgc_supfused_work` and `vignettes/articles/data/hgdp/runs` (about 6.4 GB) deleted on manica01. 20 Nov 2026.
-- tidypopgl's PR #47 (`radmix_source_speed`: faster source, requires 0.1.5.9006, cross-validation in its vignette) squash-merged into `gl_workflow` (201f29f). Andrea, 19 Nov 2026.
-- Version 0.1.5.9006 on `dev` (d889f63), the first with #38's cross-validation and SVD starts for likelihoods; required by tidypopgl's PR #47. Andrea, 19 Nov 2026.
-- `radmix_extensions` (merged as #38) deleted on origin and manica01. Andrea, 19 Nov 2026.
+- `0.3.0` CRAN prep (`cran-fixes-2026-12-06` / `cran_submission_0.3.0`): local `--as-cran`, R-hub (`linux`, `m1-san`, `macos-arm64`, `windows`), mac-builder and win-builder R-devel all clean; `DESCRIPTION`, `NEWS.md` and `cran-comments.md` updated and merged to `dev` and `main`, 6 Dec 2026.
+- PR #64 (`benchmark-fastmixture2`): reran HGDP benchmark on `manica01` (`tidygenclust 0.2.0.9006`) and added `fastmixture2 2.3.0` to `admixture_benchmark.Rmd`, merged into `dev`, 6 Dec 2026.
+- `hess_opt` (0.2.0.9006): hoisted P-side `qq`, SIMD `hess_buffer()`, multiversioned 2-locus `loglik()`, and zero-padding `6x8` `hess_block()` (9–14% faster at K = 10–20 on P/mixed cores, 4–5% on E-cores; bit-identical `Q`/`P`), 6 Dec 2026.
+- PR #62 (`qp_reg_block`, 0.2.0.9005): zero-spill 2-locus register-blocked `qp = Q * P` (6–10% faster at K = 10–20, 2–5% at K = 3–5; bit-identical), 6 Dec 2026.
+- PR #61 (`pair_montgomery`, 0.2.0.9004): Pair-Montgomery batch inversion in `slice_coef()` (6–8% faster on P-cores, 6–11% on mixed P+E, 17–22% on E-cores, 3–5% on GLs), 6 Dec 2026.
+- PR #60 (`qp_bpp_avx`, 0.2.0.9003): BPP Cholesky + AVX2 upper-triangle `sweep_upper()` box-QP solver (7–15% faster at K = 8–20), 6 Dec 2026.
+- PR #58 (`cleanup`, 0.2.0.9002) merged into `dev`, 6 Dec 2026.
+- PR #57 (`svd_scores`) merged into `dev` (c564864), 2 Dec 2026.
+- #56 merged into `dev` (6604f48): `init = "random"` the default, SVD starts `"svd"` and `"svd_block"` (block SVD as for likelihoods, 3% faster than before for those), 2 Dec 2026.

@@ -1,3 +1,8 @@
+# The passes over the genotypes of gt_radmix() (src/radmix_kernels.cpp,
+# through their wrappers in src/radmix_exports.cpp), against the reference
+# implementation in R (helper-radmix-reference.R), on genotypes and on
+# genotype likelihoods
+
 sim <- radmix_simulate_admixed(n = 60, m = 200, k = 3, missing = 0.05)
 
 test_that("kernels match the reference on simulated data with missing values", {
@@ -110,16 +115,15 @@ test_that("loglik handles extreme frequencies and non-integer dosages", {
   # non-integer dosages)
   dat <- inp$dat
   dat$lut[1:3] <- c(0, 0.7, 2)
-  geno <- dat
   g <- radmix_decode(dat)
   expect_true(any(g == 0.7, na.rm = TRUE))
   expect_equal(
-    radmix_loglik_cpp(geno, st$q, st$p, 2),
+    radmix_loglik_cpp(dat, st$q, st$p, 2),
     radmix_ref_loglik(g, inp$n, st$q, st$p),
     tolerance = 1e-10
   )
   expect_equal(
-    radmix_update_q_loglik_cpp(geno, st$q, st$p, 2)$loglik,
+    radmix_update_q_loglik_cpp(dat, st$q, st$p, 2)$loglik,
     radmix_ref_loglik(g, inp$n, st$q, st$p),
     tolerance = 1e-10
   )
@@ -294,6 +298,18 @@ test_that("update kernels keep a column whose Newton step is not finite", {
   p_new <- radmix_update_p_cpp(dat, q, p, 1)
   expect_false(anyNA(p_new))
   expect_equal(p_new[, 1], c(1e-5, 0.6))
+  # symmetric upper-bound case: qp = 1 and h > 0 (individual 1 at locus 2
+  # carries genotype 0 while population 1 has allele frequency 1)
+  p2 <- p
+  p2[1, 1] <- 0.4
+  p2[1, 2] <- 1
+  q_new2 <- radmix_update_q_cpp(dat, q, p2, 1)
+  expect_false(anyNA(q_new2))
+  expect_equal(q_new2[, 1], c(1 - 1e-5, 1e-5))
+  expect_false(isTRUE(all.equal(q_new2[, -1], q[, -1])))
+  p_new2 <- radmix_update_p_cpp(dat, q, p2, 1)
+  expect_false(anyNA(p_new2))
+  expect_equal(p_new2[, 2], c(1 - 1e-5, 0.2))
 })
 
 # With few individuals, the Q-side kernels also split the loci into segments

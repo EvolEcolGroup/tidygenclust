@@ -97,33 +97,46 @@ radmix_svd_factors <- function(x, rank, n_cores = 1, max_grm = 20000) {
   )
 }
 
-#' The factors of a truncated SVD of genotype likelihoods, for the starts of
-#' gt_radmix(init = "svd")
+#' The factors of a truncated SVD computed by passes over the data, for the
+#' starts of gt_radmix(init = "svd_block"), and of init = "svd" for genotype
+#' likelihoods
 #'
-#' The counterpart of `radmix_svd_factors()` for genotype likelihoods (a
-#' source given by a method of [gt_radmix_data()]): the genotypes are not
-#' observed, so the SVD is that of their posterior dosages (expected
-#' numbers of copies of `allele2`) under Hardy-Weinberg proportions with the
-#' frequency f of `allele2` at each locus, estimated from the likelihoods by
-#' EM (emMAF, Kim et al. 2011), centred by 2 f and scaled by
-#' sqrt(2 f (1 - f)), as in the first step of PCAngsd (Meisner and
-#' Albrechtsen 2018); an individual without data at a locus gets the mean
-#' dosage, 2 f (src/radmix_gl_svd.cpp). For the likelihoods of hard calls
-#' without missing genotypes, the dosages are the genotypes, and the SVD is
-#' that of `radmix_svd_factors()`.
+#' A randomised SVD (Halko, Martinsson and Tropp 2011, algorithm 4.4) with
+#' `rank + 10` vectors and `n_power` power iterations, whose products with
+#' the standardised dosages are passes over the data of `data` (2 n_power + 2
+#' passes, plus one for the frequencies; src/radmix_block_svd.cpp). The
+#' dosages are never stored, and no relationship matrix is computed, so
+#' that memory grows linearly with the numbers of individuals and loci. Its
+#' random test matrix is drawn from R's generator.
 #'
-#' The dosages are never stored: the truncated SVD is a randomised SVD
-#' (Halko, Martinsson and Tropp 2011, algorithm 4.4) with `rank + 10`
-#' vectors and `n_power` power iterations, whose products with the dosages
-#' are passes over the likelihoods (2 n_power + 2 passes, plus one for the
-#' frequencies). Its random test matrix is drawn from R's generator.
-#' @param data the list of kind `"gl_source"` given by [gt_radmix_data()]
+#' - Genotypes: the observed allele counts on the diploid scale
+#'   (pseudohaploids as homozygotes, as in `radmix_svd_factors()`), centred
+#'   by 2 f and scaled by sqrt(2 f (1 - f)), with f the frequency of the
+#'   observed alleles (one allele per pseudohaploid). A missing genotype
+#'   gets the mean dosage, 2 f (0 once centred): it is imputed on the fly,
+#'   so that missing genotypes need no imputation, and pairs of individuals
+#'   without any locus genotyped in both (common with ancient DNA) are no
+#'   problem, unlike in `radmix_svd_factors()`. With complete genotypes, the
+#'   SVD is that of `radmix_svd_factors()`, up to the precision of the
+#'   randomised SVD.
+#' - Genotype likelihoods (a source given by a method of
+#'   [gt_radmix_data()]): the genotypes are not observed, so the SVD is that
+#'   of their posterior dosages (expected numbers of copies of `allele2`)
+#'   under Hardy-Weinberg proportions with the frequency f of `allele2` at
+#'   each locus, estimated from the likelihoods by EM (emMAF, Kim et al.
+#'   2011), centred and scaled as above, as in the first step of PCAngsd
+#'   (Meisner and Albrechtsen 2018); an individual without data at a locus
+#'   gets the mean dosage, 2 f. For the likelihoods of hard calls without
+#'   missing genotypes, the dosages are the genotypes.
+#' @param data the data of `gt_radmix()`: the output of `radmix_prepare()`
+#'   (genotypes), or the list of kind `"gl_source"` given by
+#'   [gt_radmix_data()]
 #' @param rank the number of components
-#' @param n_cores the number of threads of the passes over the likelihoods
+#' @param n_cores the number of threads of the passes over the data
 #' @param n_power the number of power iterations
 #' @returns a list with elements `z` (loci x rank), `u` (individuals x
-#'   rank) and `f` (the frequency of `allele2` at each locus), as
-#'   `radmix_svd_factors()`
+#'   rank) and `f` (the frequency of the alternate allele, or of `allele2`,
+#'   at each locus), as `radmix_svd_factors()`
 #' @references Halko N, Martinsson PG, Tropp JA (2011) Finding structure
 #'   with randomness: probabilistic algorithms for constructing approximate
 #'   matrix decompositions. SIAM Review 53: 217-288.
@@ -136,22 +149,29 @@ radmix_svd_factors <- function(x, rank, n_cores = 1, max_grm = 20000) {
 #'   admixture proportions in low-depth NGS data. Genetics 210: 719-731.
 #' @keywords internal
 #' @noRd
-radmix_gl_svd_factors <- function(data, rank, n_cores = 1, n_power = 3) {
-  f <- radmix_gl_freq_cpp(data, n_cores)
+radmix_block_svd_factors <- function(data, rank, n_cores = 1,
+                                     n_power = 3) {
+  # the allele frequencies that centre and scale the dosages (one pass)
+  f <- radmix_dosage_freq_cpp(data, n_cores)
+  # the number of random vectors: the rank, oversampled by 10 (Halko et al.
+  # 2011)
   n_vec <- rank + 10
   # the range of the dosages: Y = X Omega, refined by power iterations
   # (each product orthonormalised first, for numerical stability)
   omega <- matrix(stats::rnorm(data$n_loci * n_vec), data$n_loci, n_vec)
-  y <- radmix_gl_dosage_prod_cpp(data, f, omega, FALSE, n_cores)
+  y <- radmix_dosage_prod_cpp(data, f, omega, FALSE, n_cores)
   for (it in seq_len(n_power)) {
-    z <- radmix_gl_dosage_prod_cpp(data, f, qr.Q(qr(y)), TRUE, n_cores)
-    y <- radmix_gl_dosage_prod_cpp(data, f, qr.Q(qr(z)), FALSE, n_cores)
+    z <- radmix_dosage_prod_cpp(data, f, qr.Q(qr(y)), TRUE, n_cores)
+    y <- radmix_dosage_prod_cpp(data, f, qr.Q(qr(z)), FALSE, n_cores)
   }
   qy <- qr.Q(qr(y))
   # X ~ Qy Qy' X = Qy B', with B = X' Qy (loci x n_vec), whose SVD
   # B = W D V' gives X ~ (Qy V) D W'
-  b <- radmix_gl_dosage_prod_cpp(data, f, qy, TRUE, n_cores)
+  b <- radmix_dosage_prod_cpp(data, f, qy, TRUE, n_cores)
   sv <- svd(b, nu = rank, nv = rank)
+  # the factors of the expected allele frequencies, as those of
+  # radmix_svd_factors(): z = W D times the scale of each locus (1 for
+  # monomorphic loci, whose standardised dosages are all 0), and u = Qy V
   scale <- sqrt(2 * f * (1 - f))
   scale[scale == 0] <- 1
   list(
@@ -161,12 +181,87 @@ radmix_gl_svd_factors <- function(data, rank, n_cores = 1, n_power = 3) {
   )
 }
 
-#' A start for gt_radmix(init = "svd")
+#' Scores of the individuals corrected for missing data, for
+#' gt_radmix(svd_scores)
+#'
+#' In the SVD of `radmix_block_svd_factors()`, an individual without data
+#' at a locus gets the mean dosage, so the row of U of an individual with a
+#' fraction c of its loci with data is shrunk towards 0 by about c, as in a
+#' simple projection (the allele frequencies that the SVD predicts for it
+#' are then about c times its own plus 1 - c times the mean, and the ALS
+#' of the start gives it ancestry proportions pulled towards the mean of
+#' the sample). Two corrections, as in [tidypopgen::predict.gt_pca()]:
+#'
+#' - `"least_squares"`: each row of U is refitted by least squares on the
+#'   loci at which the individual has data (`radmix_svd_lsq_cpp()`, two
+#'   passes over the data, one that counts the loci with data and one that
+#'   sums the terms of the fit; the `lsqproject` of smartpca), on all the
+#'   components of the SVD. The rows of individuals with no more loci than
+#'   components (whose fit is not defined) are left as they are.
+#' - `"plink"`: each row of U is divided by the fraction of loci at which
+#'   the individual has data, as PLINK 1.9 projects individuals (one pass
+#'   over the data, which only counts).
+#'
+#' With `"simple"`, U is left as it is. With genotype likelihoods, the
+#' loci with data are those with reads: the corrections then remove the
+#' shrinkage due to loci without reads, not that of the posterior dosages
+#' of individuals of low depth towards the mean.
+#' @param data the data given to `radmix_block_svd_factors()`
+#' @param factors the output of `radmix_block_svd_factors()`
+#' @param scores `"simple"`, `"least_squares"` or `"plink"`
+#' @param n_cores the number of threads of the passes over the data
+#' @returns `factors`, with `u` corrected, and elements `scores` (as
+#'   given), `n_obs` (the number of loci at which each individual has data,
+#'   or `NULL` with `"simple"`, which does not count them) and `n_unfitted`
+#'   (the number of individuals whose rows were left as they are by
+#'   `"least_squares"`, 0 otherwise)
+#' @references Patterson N, Price AL, Reich D (2006) Population structure
+#'   and eigenanalysis. PLoS Genetics 2: e190.
+#' @keywords internal
+#' @noRd
+radmix_svd_scores <- function(data, factors, scores = "simple",
+                              n_cores = 1) {
+  # the correction and its counts, reported in the log of the start
+  factors$scores <- scores
+  factors$n_obs <- NULL
+  factors$n_unfitted <- 0
+  if (scores == "simple") {
+    return(factors)
+  }
+  # the loadings of the standardised dosages, X ~ U a' (z = a * scale; see
+  # radmix_block_svd_factors()); none for "plink", which only counts the
+  # loci with data
+  a <- matrix(0, data$n_loci, 0)
+  if (scores == "least_squares") {
+    scale <- sqrt(2 * factors$f * (1 - factors$f))
+    scale[scale == 0] <- 1
+    a <- factors$z / scale
+  }
+  # the number of loci with data of each individual (one pass over the
+  # data) and, for "least_squares", its refitted row of U (NaN where the
+  # fit is not defined; a second pass)
+  res <- radmix_svd_lsq_cpp(data, factors$f, a, n_cores)
+  factors$n_obs <- res$n_obs
+  if (scores == "least_squares") {
+    fitted <- !is.nan(res$u[, 1])
+    factors$u[fitted, ] <- res$u[fitted, , drop = FALSE]
+    factors$n_unfitted <- sum(!fitted)
+  } else if (scores == "plink") {
+    # (individuals without any data keep their row)
+    frac <- res$n_obs / data$n_loci
+    has_data <- frac > 0
+    factors$u[has_data, ] <- factors$u[has_data, , drop = FALSE] /
+      frac[has_data]
+  }
+  factors
+}
+
+#' A start for gt_radmix(init = "svd") and gt_radmix(init = "svd_block")
 #'
 #' Fits `n_starts` ALS solutions (`radmix_als_cpp()`, src/radmix_als.cpp)
 #' to the factors of the SVD with K + 5 components, each from random allele
 #' frequencies drawn from R's random number generator, and returns the one
-#' with the highest log-likelihood (one pass over the genotypes each). R's
+#' with the highest log-likelihood (one pass over the data each). R's
 #' BLAS is set to one thread while the ALS runs, and restored afterwards.
 #'
 #' The inputs of the ALS (the factors scaled by 0.5 and augmented with the
@@ -174,9 +269,11 @@ radmix_gl_svd_factors <- function(data, rank, n_cores = 1, n_power = 3) {
 #' are prepared as in ALS() of ADAMIXTURE 1.8.9 (adamixture/model/als.py,
 #' Copyright (c) 2024, Ioannidis Lab, BSD 3-clause licence), from which the
 #' ALS itself is adapted (see src/radmix_als.cpp and inst/COPYRIGHTS).
-#' @param data the output of `radmix_prepare()`
-#' @param factors the output of `radmix_svd_factors()`, with at least K + 5
-#'   components
+#' @param data the data of `gt_radmix()` (genotypes or genotype
+#'   likelihoods, see `radmix_fit()`), for the log-likelihoods
+#' @param factors the output of `radmix_svd_factors()`, or of
+#'   `radmix_block_svd_factors()` and `radmix_svd_scores()`, with at least
+#'   K + 5 components
 #' @param k the number of ancestral populations
 #' @param n_starts the number of ALS solutions
 #' @param n_cores the number of cores (OpenMP threads)
@@ -206,6 +303,17 @@ radmix_svd_start <- function(data, factors, k, n_starts = 3, n_cores = 1,
     "SVD start: best of ", n_starts, " ALS solutions, with ", rank,
     " components"
   ))
+  if (!is.null(factors$scores) && factors$scores != "simple") {
+    log <- add_log(log, paste0(
+      "SVD scores corrected for missing data (", factors$scores, ")",
+      if (factors$n_unfitted > 0) {
+        paste0(
+          "; ", factors$n_unfitted, " individuals with too few loci kept ",
+          "their uncorrected scores"
+        )
+      }
+    ))
+  }
   # the ALS with one BLAS thread: its products are tall and skinny, so BLAS
   # threads (OpenBLAS uses all the cores by default) gain nothing and compete
   # with the OpenMP threads of its bounded least squares (HGDP, 1043 x
@@ -222,6 +330,8 @@ radmix_svd_start <- function(data, factors, k, n_starts = 3, n_cores = 1,
     als <- radmix_als_cpp(za, ua, w, init_p,
       max_iter = 1000, tol = 1e-4, n_cores = n_cores
     )
+    # the log-likelihood of the solution (a pass over the data), which
+    # chooses the start
     als$loglik <- radmix_loglik_cpp(data, als$q, als$p, n_cores)
     als$index <- s
     log <- add_log(log, paste0(
