@@ -1,5 +1,11 @@
 # tidygenclust (development version)
 
+* `gt_radmix()` is 7–15% faster at moderate-to-high K (K = 8–20) with no
+  slowdown at small K: box-constrained P-side Newton steps now use Block
+  Principal Pivoting Cholesky with Murty anti-cycling, and the fallback
+  Jennrich–Sampson sweep solver maintains only the padded upper triangle in
+  an AVX2 + FMA `target_clones` build (falling back cleanly on non-AVX2
+  machines)
 * new `init = "svd_block"` in `gt_radmix()`: a start from a randomised SVD
   computed by passes over the genotypes, with missing genotypes imputed with
   the mean on the fly, so that it works for any number of individuals and
