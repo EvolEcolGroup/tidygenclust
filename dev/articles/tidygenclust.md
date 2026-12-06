@@ -389,10 +389,9 @@ would be a sensible choice.
 
 For a comparison of
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
-with the original ADMIXTURE program, with fastmixture and with
-ADAMIXTURE, see the article “Benchmarking gt_radmix() against ADMIXTURE,
-fastmixture and ADAMIXTURE” (in the Articles section of the website of
-the package).
+with the original ADMIXTURE program, with fastmixture, with ADAMIXTURE
+and with OpenADMIXTURE.jl, see the article “Benchmarking gt_radmix()”
+(in the Articles section of the website of the package).
 
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
 implements the method and the algorithm of ADMIXTURE: when using it,

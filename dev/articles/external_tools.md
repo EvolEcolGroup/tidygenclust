@@ -19,8 +19,7 @@ run them, alongside
 on the lizard *Anolis punctatus* dataset (Prates et al. 2018) used in
 the main vignette, and we check that the four programs give consistent
 ancestry proportions. For a comparison of their performance, see the
-article “Benchmarking gt_radmix() against ADMIXTURE, fastmixture and
-ADAMIXTURE”.
+article “Benchmarking gt_radmix()”.
 
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
 estimates individual ancestry proportions (Q) and ancestral allele
@@ -333,8 +332,8 @@ rbind(
 )
 #>             max_abs_difference correlation
 #> gt_radmix          0.005020889   0.9999980
-#> fastmixture        0.005003755   0.9999981
-#> ADAMIXTURE         0.005080578   0.9999979
+#> fastmixture        0.005003754   0.9999981
+#> ADAMIXTURE         0.005074944   0.9999979
 ```
 
 ## Cross-validation

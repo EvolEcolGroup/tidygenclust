@@ -63,21 +63,36 @@ A method for genotype likelihoods returns a list with the elements:
   [`tidypopgen::show_loci()`](https://evolecolgroup.github.io/tidypopgen/reference/show_loci.html)
   (which label the rows of Q and of P);
 
+- optionally, for data larger than the memory, `prefetch`: an external
+  pointer to a C function that asks the operating system to read a range
+  of loci into memory, tagged with the symbol `tidygenclust_gl_prefetch`
+  (called when
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
+  streams the data); and `locus_bytes`: the number of bytes of storage
+  per locus, from which
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
+  decides whether to stream and sets the size of the chunks (without it,
+  the data are streamed only when the option
+  `tidygenclust.radmix_stream` is `TRUE`);
+
 and any other element that must stay alive while
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
 uses the source (e.g. the file-backed matrix that the context points
-into). The C function is specified in the header
+into). The C functions are specified in the header
 `include/tidygenclust/radmix_gl_source.h` of the installed package,
-which a package can copy (or use with `LinkingTo: tidygenclust`): it
+which a package can copy (or use with `LinkingTo: tidygenclust`): `fill`
 gives the likelihoods of 1 and 2 copies of `allele2` relative to that of
-0 copies, and whether each individual has data, and it is called from
-several threads, so it must not call R. The file
-`src/radmix_gl_source.cpp` of tidygenclust's sources is an example, used
-by its tests. `P` then gives the frequency of `allele2`. Starts from the
-SVD and imputed genotypes are not available for genotype likelihoods:
+0 copies, and whether each individual has data. Both functions are
+called from several threads, so they must not call R. The file
+`src/radmix_gl_source.cpp` of tidygenclust's sources is an example (of
+`fill` only), used by its tests. `P` then gives the frequency of
+`allele2`.
+
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
-checks them itself, and calls a method with `x` alone (`use_imputed` is
-only given to the method for a `gen_tibble`, when it is `TRUE`).
+calls a method with `x` alone, unless `use_imputed = TRUE`, which it
+passes on. Imputed genotypes are not available for genotype likelihoods:
+[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
+refuses them itself, whether or not the method does.
 
 The list for a `gen_tibble` is internal to tidygenclust, and may change.
 

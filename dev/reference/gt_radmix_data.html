@@ -15,7 +15,7 @@ on the packages that store them. Users do not need to call it."><meta property="
 
     <a class="navbar-brand me-2" href="../index.html">tidygenclust</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9001</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9002</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -94,27 +94,36 @@ should be used, as in <code><a href="gt_radmix.html">gt_radmix()</a></code></p><
 elements:</p><ul><li><p><code>kind</code>: <code>"gl_source"</code>;</p></li>
 <li><p><code>version</code>: <code>1L</code>, the version of the interface;</p></li>
 <li><p><code>fill</code>: an external pointer (made with <code>R_MakeExternalPtrFn()</code>) to a
-C function that fills the likelihoods of a block of individuals at one
-locus, tagged with the symbol <code>tidygenclust_gl_fill</code>;</p></li>
+C function that fills the likelihoods of a block of individuals at
+one locus, tagged with the symbol <code>tidygenclust_gl_fill</code>;</p></li>
 <li><p><code>ctx</code>: an external pointer to the data that the function reads (its
 context);</p></li>
-<li><p><code>n_indiv</code>, <code>n_loci</code>: the numbers of individuals and loci, in the order
-of the rows of <code>x</code> and of <code><a href="https://evolecolgroup.github.io/tidypopgen/reference/show_loci.html" class="external-link">tidypopgen::show_loci()</a></code> (which label the
-rows of Q and of P);</p></li>
+<li><p><code>n_indiv</code>, <code>n_loci</code>: the numbers of individuals and loci, in the
+order of the rows of <code>x</code> and of <code><a href="https://evolecolgroup.github.io/tidypopgen/reference/show_loci.html" class="external-link">tidypopgen::show_loci()</a></code> (which label
+the rows of Q and of P);</p></li>
+<li><p>optionally, for data larger than the memory, <code>prefetch</code>: an external
+pointer to a C function that asks the operating system to read a
+range of loci into memory, tagged with the symbol
+<code>tidygenclust_gl_prefetch</code> (called when <code><a href="gt_radmix.html">gt_radmix()</a></code> streams the
+data); and <code>locus_bytes</code>: the number of bytes of storage per locus,
+from which <code><a href="gt_radmix.html">gt_radmix()</a></code> decides whether to stream and sets the size
+of the chunks (without it, the data are streamed only when the option
+<code>tidygenclust.radmix_stream</code> is <code>TRUE</code>);</p></li>
 </ul><p>and any other element that must stay alive while <code><a href="gt_radmix.html">gt_radmix()</a></code> uses
 the source (e.g. the file-backed matrix that the context points into).
-The C function is specified in the header
+The C functions are specified in the header
 <code>include/tidygenclust/radmix_gl_source.h</code> of the installed package,
 which a package can copy (or use with <code>LinkingTo: tidygenclust</code>):
-it gives the likelihoods of 1 and 2 copies of <code>allele2</code> relative to
-that of 0 copies, and whether each individual has data, and it is
-called from several threads, so it must not call R. The file
-<code>src/radmix_gl_source.cpp</code> of tidygenclust's sources is an example,
-used by its tests. <code>P</code> then gives the frequency of <code>allele2</code>.
-Starts from the SVD and imputed genotypes are not available for
-genotype likelihoods: <code><a href="gt_radmix.html">gt_radmix()</a></code> checks them itself,
-and calls a method with <code>x</code> alone (<code>use_imputed</code> is only given to the
-method for a <code>gen_tibble</code>, when it is <code>TRUE</code>).</p>
+<code>fill</code> gives the likelihoods of 1 and 2 copies of <code>allele2</code> relative to
+that of 0 copies, and whether each individual has data. Both functions
+are called from several threads, so they must not call R. The file
+<code>src/radmix_gl_source.cpp</code> of tidygenclust's sources is an example (of
+<code>fill</code> only), used by its tests. <code>P</code> then gives the frequency of
+<code>allele2</code>.</p>
+<p><code><a href="gt_radmix.html">gt_radmix()</a></code> calls a method with <code>x</code> alone, unless
+<code>use_imputed = TRUE</code>, which it passes on. Imputed genotypes are not
+available for genotype likelihoods: <code><a href="gt_radmix.html">gt_radmix()</a></code> refuses them itself,
+whether or not the method does.</p>
 <p>The list for a <code>gen_tibble</code> is internal to tidygenclust, and may
 change.</p>
     </div>

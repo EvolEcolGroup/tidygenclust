@@ -40,7 +40,7 @@ two parts:
   they reach.
 
 We also compare the memory used by the programs, which is important for
-large dataset. While the other programs store genotypes in a more
+large datasets. While the other programs store genotypes in a more
 compact 2-bit packed encoding,
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
 uses one byte per genotype with memory mapping. Although this uses more

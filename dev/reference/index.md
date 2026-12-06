@@ -10,7 +10,7 @@ functions.
   : Estimate ancestry proportions with the ADMIXTURE method
 
 - [`gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_clumppling.md)
-  : Run clumppling
+  : Align replicate runs of a clustering algorithm with clumppling
 
 - [`subset_gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/subset_gt_clumppling.md)
   :
@@ -23,7 +23,9 @@ functions.
   Tidy a `gt_clumppling` object
 
 - [`autoplot(`*`<gt_clumppling>`*`)`](https://evolecolgroup.github.io/tidygenclust/dev/reference/autoplot_gt_clumppling.md)
-  : autoplot for clumppling objects
+  :
+
+  Plot the modes of a `gt_clumppling` object
 
 ## External tools
 
@@ -40,7 +42,7 @@ Optional tools, installed in the conda environment `ctidygenclust`
 - [`tgc_tools_version()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/tgc_tools_version.md)
   :
 
-  Print version of the optional tools installed by `tidygenclust`
+  Versions of the optional tools installed by `tidygenclust`
 
 ### ADMIXTURE
 

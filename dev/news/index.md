@@ -13,6 +13,34 @@
   [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md):
   corrects the randomised SVD start for individuals with many missing
   genotypes (`"least_squares"` or `"plink"`)
+- shorter, corrected documentation of
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md),
+  [`gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_clumppling.md),
+  [`gt_fastmixture()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_fastmixture.md),
+  [`gt_adamixture()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_adamixture.md)
+  and the installers, and a clean-up of the code that changes no results
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md):
+  fix a spurious warning about a missing cgroup file on Linux (e.g. for
+  processes in the root cgroup)
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md):
+  fix the checks of its options: `tidygenclust.radmix_stream` must be
+  `TRUE`, `FALSE` or `NULL`, and `tidygenclust.radmix_chunk_mb = NA`
+  gives a clear error
+- [`gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_clumppling.md):
+  fix the tolerance given in the error for Q matrices whose rows do not
+  sum to 1
+- [`subset_gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/subset_gt_clumppling.md):
+  fix an empty `indivs`, which gave an object without individuals (now
+  an error)
+- [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
+  of a `gt_clumppling` object: fix the error message for a `group` of
+  the wrong length after
+  [`subset_gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/subset_gt_clumppling.md)
+- [`gt_adamixture()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_adamixture.md)
+  and
+  [`gt_fastmixture()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_fastmixture.md):
+  fix the checks of their flags (`no_freqs`, `verbose`, `random_init`),
+  which must be `TRUE` or `FALSE`
 
 ## tidygenclust 0.2.0
 

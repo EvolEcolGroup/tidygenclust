@@ -17,7 +17,7 @@ Ioannidis (2026)."><meta property="og:image" content="https://evolecolgroup.gith
 
     <a class="navbar-brand me-2" href="../index.html">tidygenclust</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9001</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9002</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,8 +80,8 @@ Ioannidis (2026).</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>either a <code><a href="https://evolecolgroup.github.io/tidypopgen/reference/gen_tibble.html" class="external-link">tidypopgen::gen_tibble</a></code>, or the name of the binary plink
-file (without the .bed extension)</p></dd>
+<dd><p>either a <code><a href="https://evolecolgroup.github.io/tidypopgen/reference/gen_tibble.html" class="external-link">tidypopgen::gen_tibble</a></code>, or the prefix of a set of
+PLINK files (the path of the .bed file without its extension)</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
@@ -114,7 +114,8 @@ less than <code>tol</code> between iterations (0.1)</p></dd>
 
 
 <dt id="arg-no-freqs">no_freqs<a class="anchor" aria-label="anchor" href="#arg-no-freqs"></a></dt>
-<dd><p>do not save P-matrix (TRUE)</p></dd>
+<dd><p>boolean; if <code>TRUE</code> (the default), the P matrices are not
+returned</p></dd>
 
 
 <dt id="arg-cv">cv<a class="anchor" aria-label="anchor" href="#arg-cv"></a></dt>
@@ -129,8 +130,13 @@ cross-validation)</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>an object of class <code>gt_admix</code>. See <code><a href="https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html" class="external-link">tidypopgen::gt_admixture()</a></code> for
-details. As for <code><a href="gt_radmix.html">gt_radmix()</a></code>, the P matrices give the frequency of the
+    <p>an object of class <code>gt_admix</code> (see <code><a href="https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html" class="external-link">tidypopgen::gt_admixture()</a></code>):
+a list with the value of k of each run (<code>k</code>), their Q matrices (<code>Q</code>), P
+matrices (<code>P</code>, unless <code>no_freqs</code>) and cross-validation errors (<code>cv</code>, if
+<code>cv</code> is set), the name of the algorithm (<code>algorithm</code>) and, for a
+<code>gen_tibble</code>, the ids of the individuals (<code>id</code>) and, if it is grouped,
+their group (<code>group</code>). The runs are in the order of <code>k</code>, and then of the
+seeds. As for <code><a href="gt_radmix.html">gt_radmix()</a></code>, the P matrices give the frequency of the
 alternate allele of each locus (for PLINK files, of the first allele in
 the bim file).</p>
     </div>

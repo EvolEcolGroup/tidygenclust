@@ -21,8 +21,8 @@ tgc_fastmixture_install(
 
 - fastmixture_hash:
 
-  a string with the commit hash of the `fastmixture` version to install.
-  Default is the latest tested version.
+  a string with the hash of the commit of the github repository of
+  `fastmixture` to install (defaults to the latest tested version).
 
 ## Value
 

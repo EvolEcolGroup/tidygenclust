@@ -1,21 +1,8 @@
 # Tidy a `gt_clumppling` object
 
-A `tidy` method to extract information from a
+Extract the modes of a
 [`gt_clumppling`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_clumppling.md)
-object, and return it as a tibble. It can extract:
-
-- 'modes': all the modes detected by
-  [`gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_clumppling.md).
-  The modes have label 'KxMy', where 'x' and 'y' represent the K value
-  and the mode rank.
-
-- 'major_modes': modes of rank 1 for each K.
-
-- 'Q_modes', 'q_modes': a list of q matrices, one per mode, each tidied
-  into a tibble
-
-- 'Q_major_modes', 'q_major_modes': the same output as 'Q_modes' but
-  subsetted to only the major modes.
+object, or their ancestry proportions, as tibbles.
 
 ## Usage
 
@@ -33,26 +20,36 @@ tidy(
 
 - x:
 
-  the
+  a
   [`gt_clumppling`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_clumppling.md)
   object
 
 - matrix:
 
-  a string defining the information to be extracted, one of: "modes",
-  "major_modes", "Q_modes" (or "q_modes"), "Q_major_modes" (or
-  "q_major_modes").
+  the information to extract, one of "modes" (the default, all the
+  modes), "major_modes" (the major mode of each K), "Q_modes" (or
+  "q_modes", the ancestry proportions of all the modes) and
+  "Q_major_modes" (or "q_major_modes", those of the major modes)
 
 - ...:
 
-  Additional arguments. Not used. Needed to match generic signature
-  only.
+  not used (must be empty)
 
 ## Value
 
-a [tibble::tibble](https://tibble.tidyverse.org/reference/tibble.html)
-of the information of interest (for "Q_modes" and "Q_major_modes", a
-named list of tibbles, one per mode)
+for "modes" and "major_modes", a
+[tibble::tibble](https://tibble.tidyverse.org/reference/tibble.html)
+with the K (`k`), the rank within K (`m`) and the label (`label`) of
+each mode. For "Q_modes" and "Q_major_modes", a list of tibbles named
+after the modes, each with one row per individual and cluster: the index
+of the individual (`id`), the cluster (`q`, as text) and the ancestry
+proportion (`percentage`, between 0 and 1).
+
+## Details
+
+Modes are labelled by their K and their rank within K (e.g. "K3M2" is
+the second mode with K = 3). Modes are ranked by decreasing number of
+replicates, so that mode 1 is the major mode of each K.
 
 ## Examples
 
