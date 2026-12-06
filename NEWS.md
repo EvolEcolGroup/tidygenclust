@@ -1,5 +1,9 @@
 # tidygenclust (development version)
 
+* `gt_radmix()` is a further 6–10% faster at K = 10–20 and 2–5% faster at
+  K = 3–5 across P-cores, E-cores, and mixed P+E cores (bit-identical
+  results): `qp = Q * P` is now register-blocked in 8-individual chunks
+  and shared across pairs of loci (`slice_qp_pair()`)
 * `gt_radmix()` is a further 6–8% faster on P-cores (6–11% on mixed P+E
   cores, 17–22% on E-cores, 3–5% on genotype likelihoods) across K = 2–10
   using Pair-Montgomery batch inversion (Montgomery 1987) in `slice_coef()`

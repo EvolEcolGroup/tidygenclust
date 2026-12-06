@@ -5,6 +5,27 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-06 (manica01): Zero-spill 2-locus register-blocked `qp` (`qp_reg_block`)
+
+- **Done:** replaced the per-locus `qp[ii] += qk[ii] * pk` loop in
+  `slice_geno()` (`src/radmix_kernels.cpp`) with 8-individual (2 `ymm`)
+  register-blocked `slice_qp_pair()` (for paired loci in `accum_q_block()`
+  and `accum_p_block()`) and `slice_qp_one()` (for single-locus callers).
+  Updating each locus in its own 8-wide SIMD loop keeps all four AVX2
+  accumulators strictly in `ymm` registers across `k = 0..K-1` (verified
+  by `objdump`) and halves `qT` reads across locus pairs. Also screened
+  `fast_012` arithmetic genotype decoding (1.01–1.08x slower; GCC did not
+  emit `vcvtdq2pd`) and `HESS_BLOCK_MIN_K = 5, 6` (0.959–0.984x on P-cores
+  but 1.026–1.042x slower on E-cores); both dropped.
+- **Where:** branch `qp_reg_block` off `dev` (`c1de00a`), version
+  `0.2.0.9005`.
+- **Result:** balanced 3-repeat medians on `manica01`: `0.901x` on
+  `1P K=10`, `0.932–0.936x` on `8P K=10–20`, `0.910–0.925x` on mixed
+  `4P+4E` / `8P+8E` `K=10`, `0.934x` on `8E K=10`, and `0.953–0.979x` on
+  `K=3–5`. Strictly bit-identical (`Q`, `P`, `LL` identical to `dev` and
+  across 1 vs 8 threads).
+- **Notes changed:** `radmix_performance.md`, `progress.md`, `handover.md`.
+
 ## 2026-12-06 (manica01): Pair-Montgomery batch inversion in `slice_coef()` (`pair_montgomery`)
 
 - **Done:** replaced the two divisions per genotype (`1/x`, `1/y`) in

@@ -508,7 +508,89 @@ static const double GL_CURV_FLOOR = 0.25;
 // entry ii of the slice is individual idx[ii] of the data (idx points to
 // the entry of row i0). Without it (idx = NULL, the default), ldq is I and
 // the individuals are i0 to i1 - 1.
-template <bool GL>
+// Register-blocked 1-locus and 2-locus qp = Q_tile * P computation.
+// Processes individuals in 8-double (2 ymm register) chunks so the
+// accumulators stay strictly in registers across all k = 0..K-1, eliminating
+// K redundant loads and stores of qp per locus. Updating each locus in its
+// own 8-wide SIMD loop lets GCC keep all four AVX2 accumulators in registers
+// with zero stack spills (matching HB_V = 8 in hess_block()), while sharing
+// each qT slice across the pair of loci. Summation over k is in the exact
+// same order (0..K-1), so results are bit-identical to the plain loop.
+static RADMIX_INLINE void slice_qp_one(const double* __restrict qT,
+                                       const double* __restrict pj,
+                                       int K, size_t i0, size_t ni,
+                                       size_t I, double* __restrict qp) {
+  size_t ii0 = 0;
+  for (; ii0 + 8 <= ni; ii0 += 8) {
+    double acc[8];
+#pragma omp simd
+    for (int v = 0; v < 8; v++) acc[v] = 0.0;
+    for (int k = 0; k < K; k++) {
+      const double pk = pj[k];
+      const double* __restrict qk = qT + I * k + i0 + ii0;
+#pragma omp simd
+      for (int v = 0; v < 8; v++) acc[v] += qk[v] * pk;
+    }
+#pragma omp simd
+    for (int v = 0; v < 8; v++) qp[ii0 + v] = acc[v];
+  }
+  if (ii0 < ni) {
+    const size_t rem = ni - ii0;
+    for (size_t v = 0; v < rem; v++) qp[ii0 + v] = 0.0;
+    for (int k = 0; k < K; k++) {
+      const double pk = pj[k];
+      const double* __restrict qk = qT + I * k + i0 + ii0;
+      for (size_t v = 0; v < rem; v++) qp[ii0 + v] += qk[v] * pk;
+    }
+  }
+}
+
+static RADMIX_INLINE void slice_qp_pair(const double* __restrict qT,
+                                        const double* __restrict pj1,
+                                        const double* __restrict pj2,
+                                        int K, size_t i0, size_t ni,
+                                        size_t I,
+                                        double* __restrict qp1,
+                                        double* __restrict qp2) {
+  size_t ii0 = 0;
+  for (; ii0 + 8 <= ni; ii0 += 8) {
+    double acc[2][8];
+#pragma omp simd
+    for (int v = 0; v < 8; v++) acc[0][v] = 0.0;
+#pragma omp simd
+    for (int v = 0; v < 8; v++) acc[1][v] = 0.0;
+    for (int k = 0; k < K; k++) {
+      const double* __restrict qk = qT + I * k + i0 + ii0;
+      const double p1 = pj1[k], p2 = pj2[k];
+#pragma omp simd
+      for (int v = 0; v < 8; v++) acc[0][v] += qk[v] * p1;
+#pragma omp simd
+      for (int v = 0; v < 8; v++) acc[1][v] += qk[v] * p2;
+    }
+#pragma omp simd
+    for (int v = 0; v < 8; v++) qp1[ii0 + v] = acc[0][v];
+#pragma omp simd
+    for (int v = 0; v < 8; v++) qp2[ii0 + v] = acc[1][v];
+  }
+  if (ii0 < ni) {
+    const size_t rem = ni - ii0;
+    for (size_t v = 0; v < rem; v++) {
+      qp1[ii0 + v] = 0.0;
+      qp2[ii0 + v] = 0.0;
+    }
+    for (int k = 0; k < K; k++) {
+      const double p1 = pj1[k], p2 = pj2[k];
+      const double* __restrict qk = qT + I * k + i0 + ii0;
+      for (size_t v = 0; v < rem; v++) {
+        const double qv = qk[v];
+        qp1[ii0 + v] += qv * p1;
+        qp2[ii0 + v] += qv * p2;
+      }
+    }
+  }
+}
+
+template <bool GL, bool HAVE_QP = false>
 static RADMIX_INLINE void slice_geno(const GenoView& geno,
                                      const double* qT, const double* pj,
                                      int K, size_t j, size_t i0, size_t i1,
@@ -521,16 +603,7 @@ static RADMIX_INLINE void slice_geno(const GenoView& geno,
   double* __restrict qp = s.qp.data();
   double* __restrict g = s.g.data();
   double* __restrict h = s.h.data();
-  // qp = sum_k qT[, k] p_kj, one population at a time: each pass is an axpy
-  // over contiguous memory, which vectorises (a loop over k innermost would
-  // be a short reduction with stride I)
-  std::fill(qp, qp + ni, 0.0);
-  for (int k = 0; k < K; k++) {
-    const double pk = pj[k];
-    const double* __restrict qk = qT + I * k + i0;
-#pragma omp simd
-    for (size_t ii = 0; ii < ni; ii++) qp[ii] += qk[ii] * pk;
-  }
+  if (!HAVE_QP) slice_qp_one(qT, pj, K, i0, ni, I, qp);
   // genotype likelihoods (a constant: see slice_gl())
   if (GL) {
     slice_gl(geno, j, i0, ni, s, idx);
@@ -667,13 +740,13 @@ static RADMIX_INLINE void slice_geno(const GenoView& geno,
 // does give an infinite coefficient: that genotype is impossible under the
 // current estimates (the Newton update then discards the step of that
 // column, see newton_column()).
-template <bool NEWTON, bool GL>
+template <bool NEWTON, bool GL, bool HAVE_QP = false>
 static RADMIX_INLINE void slice_coef(const GenoView& geno,
                                      const double* qT, const double* pj,
                                      int K, size_t j, size_t i0, size_t i1,
                                      Slice& s, const size_t* idx = nullptr,
                                      size_t ldq = 0) {
-  slice_geno<GL>(geno, qT, pj, K, j, i0, i1, s, idx, ldq);
+  slice_geno<GL, HAVE_QP>(geno, qT, pj, K, j, i0, i1, s, idx, ldq);
   const size_t ni = i1 - i0;
   const double* __restrict qp = s.qp.data();
   const double* __restrict g = s.g.data();
@@ -1027,10 +1100,17 @@ static double accum_q_block(const GenoView& geno, const double* qT,
     const bool two = j + 1 < j1;
     const double* pj = p + K * j;
     const double* pj2 = two ? pj + K : pj;
-    slice_coef<NEWTON, GL>(geno, qT, pj, K, j, i0, i1, s[0], fi, ldq);
-    if (two)
-      slice_coef<NEWTON, GL>(geno, qT, pj2, K, j + 1, i0, i1, s[1], fi, ldq);
-    else s[1].zero_coef(ni);
+    if (two) {
+      const size_t I_q = fi == nullptr ? geno.nrow() : ldq;
+      slice_qp_pair(qT, pj, pj2, K, i0, ni, I_q, s[0].qp.data(),
+                    s[1].qp.data());
+      slice_coef<NEWTON, GL, true>(geno, qT, pj, K, j, i0, i1, s[0], fi, ldq);
+      slice_coef<NEWTON, GL, true>(geno, qT, pj2, K, j + 1, i0, i1, s[1], fi,
+                                   ldq);
+    } else {
+      slice_coef<NEWTON, GL>(geno, qT, pj, K, j, i0, i1, s[0], fi, ldq);
+      s[1].zero_coef(ni);
+    }
     // The log-likelihood comes from the same qp and genotypes as the
     // coefficients (slice_coef() leaves s.qp, s.g and s.h in place, and,
     // for genotype likelihoods, s.e1, s.e2 and s.obs), so it costs no extra
@@ -1607,12 +1687,16 @@ static void accum_p_block(const GenoView& geno, const double* qT,
     // zero coefficients, when jj + 1 == nj)
     for (size_t jj = 0; jj < nj; jj += 2) {
       const size_t j = j0 + jj;
-      slice_coef<NEWTON, GL>(geno, qT, p + K * j, K, j, i0, i1, s[0]);
-      if (jj + 1 < nj)
-        slice_coef<NEWTON, GL>(geno, qT, p + K * (j + 1), K, j + 1, i0, i1,
-                               s[1]);
-      else
+      if (jj + 1 < nj) {
+        slice_qp_pair(qT, p + K * j, p + K * (j + 1), K, i0, ni, I,
+                      s[0].qp.data(), s[1].qp.data());
+        slice_coef<NEWTON, GL, true>(geno, qT, p + K * j, K, j, i0, i1, s[0]);
+        slice_coef<NEWTON, GL, true>(geno, qT, p + K * (j + 1), K, j + 1, i0,
+                                     i1, s[1]);
+      } else {
+        slice_coef<NEWTON, GL>(geno, qT, p + K * j, K, j, i0, i1, s[0]);
         s[1].zero_coef(ni);
+      }
       // the output columns of the two loci (those of the second follow
       // those of the first)
       double* o1 = out1 + K * jj;

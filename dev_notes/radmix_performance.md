@@ -42,7 +42,8 @@ copies of the parameters to 10.
 | 2026-11-18 | genotype likelihoods: `slice_gl()` and `loglik_gl_slice()` forced inline into the AVX2 clones (they were calls to baseline code, 17% of a fit) | fits on likelihoods 0.96 of the time; 0.80 (1 thread) and 0.83 (8 threads) with tidypopgl's faster source (its branch `radmix_source_speed`) | genotypes bit-identical; likelihoods by rounding (FMA), same iterations |
 | 2026-11-15 | refits of cross-validation to `cv_rtol = 1e-7` instead of `rtol` | CV passes 0.46 of before on EUR_subset, 0.89 on the HGDP (see "Cross-validation refits") | CV errors biased by at most 2e-4, same K chosen |
 | 2026-12-06 | box-QP Block Principal Pivoting Cholesky + AVX2 upper-triangle `sweep_upper()` (`qp_bpp_avx`, #60) | 0.85–0.93x at K = 10–20 on EUR/HGDP/GLs (8 P-cores, 8P+8E, 4P+4E, 8E, 8P+16E), neutral at K <= 5; QP share on HGDP K = 20 drops from 22.4% to 6.5% (99.95% BPP hit rate after iter 4) | exact [0, 1]^K box QP (within ~1e-5 of Jennrich–Sampson's `small = 1e-5` boundary clamp); thread-invariant |
-| 2026-12-06 | Pair-Montgomery simultaneous inversion (Montgomery 1987) in `slice_coef()` (`pair_montgomery`) | halves divisions per genotype in registers (zero extra arrays); 0.916–0.941x on HGDP K = 3–10 (1P/8P), 0.925–0.938x on AADR K = 5–8, 0.953–0.967x on GLs, 0.886–0.952x on mixed P+E (`4P+4E`, `8P+8E`, `unpin16`, `8P+16E`), 0.780–0.830x on `8E`, 0.990x at K = 20; beats 2-vec/4-vec Montgomery and AVX2 `vrcpps`+NR | bit-identical on homozygotes, pseudohaploids and missing calls; <= 1 ULP on heterozygotes (`max|dQ| <= 1.5e-11`); thread-invariant |
+| 2026-12-06 | Pair-Montgomery simultaneous inversion (Montgomery 1987) in `slice_coef()` (`pair_montgomery`, #61) | halves divisions per genotype in registers (zero extra arrays); 0.916–0.941x on HGDP K = 3–10 (1P/8P), 0.925–0.938x on AADR K = 5–8, 0.953–0.967x on GLs, 0.886–0.952x on mixed P+E (`4P+4E`, `8P+8E`, `unpin16`, `8P+16E`), 0.780–0.830x on `8E`, 0.990x at K = 20; beats 2-vec/4-vec Montgomery and AVX2 `vrcpps`+NR | bit-identical on homozygotes, pseudohaploids and missing calls; <= 1 ULP on heterozygotes (`max|dQ| <= 1.5e-11`); thread-invariant |
+| 2026-12-06 | Zero-spill 2-locus register-blocked `qp = Q * P` (`slice_qp_pair()`, `slice_qp_one()`, `qp_reg_block`) | 8-individual (2 `ymm`) chunks keep both loci's `qp` accumulators strictly in registers across `k = 0..K-1` and halve `qT` reads; 0.901x (`1P K=10`), 0.932–0.936x (`8P K=10–20`), 0.910–0.925x (`4P+4E`, `8P+8E` K=10), 0.934x (`8E K=10`), 0.953–0.979x (`K=3–5`) | bit-identical (`Q`, `P`, `LL` identical to `dev` and across 1 vs 8 threads) |
 
 The changes of 13 and 15 November were made on the branches `newspeed` and
 `supervised` (from b5999cc), measured on the desktop on 15 November, and
@@ -421,6 +422,13 @@ Listed so that they are not retried without new evidence.
   -144k/-83k LL). Because `hess_block()` already cut Hessian accumulation
   to ~20–25% of runtime, the fixed-iteration ceiling even at zero Hessian
   cost was only 0.68–0.83x on HGDP K = 5–20. Dropped.
+- Arithmetic `0/1/2/NA` genotype decoding (`fast_012` fast path replacing
+  `gtab[b]`/`htab[b]` lookups, 6 December 2026, desktop): GCC did not
+  vectorise the byte-to-double ternary into `vcvtdq2pd`, making fits
+  1.01–1.08x slower than the L1 lookup tables. Lowering `HESS_BLOCK_MIN_K`
+  from 7 to 5 or 6 helped slightly on P-cores (0.984x at K = 5, 0.959x at
+  K = 6) but regressed on E-cores (1.042x and 1.026x), so 7 stays optimal
+  for mixed P+E CPUs. Both dropped.
 
 ## Leads not pursued yet
 
