@@ -1,9 +1,10 @@
 # tidygenclust: handover
 
-Updated 2026-12-06. PR #58 (`cleanup`, version 0.2.0.9002) is merged into
-`dev` (`bbbda90`). Branch `qp_bpp_avx` (version 0.2.0.9003) adds the BPP
-Cholesky + AVX2 upper-triangle QP solver for `gt_radmix()` (7–15% faster at
-K = 10–20 across P, E, and mixed P+E cores). 0.2.0 is still on `main`,
+Updated 2026-12-06. PR #58 (`cleanup`, 0.2.0.9002), PR #60 (`qp_bpp_avx`,
+0.2.0.9003: BPP Cholesky + AVX2 upper-triangle QP solver), and
+`pair_montgomery` (0.2.0.9004: Pair-Montgomery batch inversion in
+`slice_coef()`, 6–8% faster on P-cores, 6–11% on mixed P+E, 17–22% on
+E-cores at K = 2–10) are merged into `dev`. 0.2.0 is still on `main`,
 prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
 `progress.md`; designs are in the topic documents listed in `README.md`.
 
@@ -11,7 +12,6 @@ prepared for CRAN (checks of 28 Nov). `summary.md` first. History is in
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
-| `qp_bpp_avx` | BPP Cholesky box-QP + AVX2 upper-triangle `sweep_upper()` (0.2.0.9003) + `dev_notes/radmix_qn_retry/` prototype | `dev` (bbbda90) | yes | PR pending |
 | `cleanup` | the clean-up before CRAN (PR #58) | `dev` (c564864) | yes | yes (#58): delete |
 | `cleanup_radmix_r`, `cleanup_radmix_kernels`, `cleanup_radmix_solvers`, `cleanup_clumppling`, `cleanup_tools` | the clean-up by area (merged into `cleanup` with merge commits, so their hashes stay in its history) | `dev` (c564864) | no | into `cleanup`; delete once the PR merges |
 | `svd_shrinkage` | `svd_scores` (#57) | `dev` | yes | yes (#57): delete, local and origin |

@@ -682,23 +682,53 @@ static RADMIX_INLINE void slice_coef(const GenoView& geno,
   double* __restrict b = s.b.data();
   double* __restrict d1 = s.d1.data();
   double* __restrict d2 = s.d2.data();
-#pragma omp simd
+  // Pair-Montgomery simultaneous inversion (Montgomery 1987, Math. Comp.
+  // 48:243-264): invert x and y together as inv = 1 / (x * y), rx = y * inv,
+  // ry = x * inv, halving the divisions per genotype in registers with no
+  // extra scratch arrays. On homozygotes (one of x, y is 1) and missing
+  // calls (both 1) the result is bit-identical to 1/x and 1/y; on
+  // heterozygotes it agrees to 1 ULP. If any impossible genotype yields
+  // xy == 0 (g > 0 with qp == 0, or h > 0 with qp == 1), the cold loop
+  // recomputes the slice directly so +Inf is preserved rather than NaN.
+  double min_xy = 1.0;
+#pragma omp simd reduction(min:min_xy)
   for (size_t ii = 0; ii < ni; ii++) {
     // x = (g > 0) ? qp : 1 and y = (h > 0) ? 1 - qp : 1, written with
     // arithmetic masks so that the loop has no branches
     const double mg = (double) (g[ii] > 0), mh = (double) (h[ii] > 0);
     const double x = mg * qp[ii] + (1.0 - mg);
     const double y = mh * (1.0 - qp[ii]) + (1.0 - mh);
+    const double xy = x * y;
+    min_xy = xy < min_xy ? xy : min_xy;
+    const double inv = 1.0 / xy;
+    const double rx = y * inv, ry = x * inv;
     if (NEWTON) {
-      // two divisions instead of four: g / x = g * (1 / x), and
-      // g / x^2 = (g / x) * (1 / x)
-      const double rx = 1.0 / x, ry = 1.0 / y;
       const double ax = g[ii] * rx, by = h[ii] * ry;
       d1[ii] = ax - by;
       d2[ii] = ax * rx + by * ry;
     } else {
-      a[ii] = g[ii] / x;
-      b[ii] = h[ii] / y;
+      a[ii] = g[ii] * rx;
+      b[ii] = h[ii] * ry;
+    }
+  }
+#if defined(__GNUC__) || defined(__clang__)
+  if (__builtin_expect(!(min_xy > 0.0), 0)) {
+#else
+  if (!(min_xy > 0.0)) {
+#endif
+    for (size_t ii = 0; ii < ni; ii++) {
+      const double mg = (double) (g[ii] > 0), mh = (double) (h[ii] > 0);
+      const double x = mg * qp[ii] + (1.0 - mg);
+      const double y = mh * (1.0 - qp[ii]) + (1.0 - mh);
+      if (NEWTON) {
+        const double rx = 1.0 / x, ry = 1.0 / y;
+        const double ax = g[ii] * rx, by = h[ii] * ry;
+        d1[ii] = ax - by;
+        d2[ii] = ax * rx + by * ry;
+      } else {
+        a[ii] = g[ii] / x;
+        b[ii] = h[ii] / y;
+      }
     }
   }
   // Genotype likelihoods with gl_curvature = "observed": the negative

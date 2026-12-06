@@ -5,6 +5,27 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-06 (manica01): Pair-Montgomery batch inversion in `slice_coef()` (`pair_montgomery`)
+
+- **Done:** replaced the two divisions per genotype (`1/x`, `1/y`) in
+  `slice_coef()` (`src/radmix_kernels.cpp`) with in-register
+  Pair-Montgomery simultaneous inversion (Montgomery 1987, `inv = 1 / (x * y)`,
+  `rx = y * inv`, `ry = x * inv`, with a cold post-loop fallback when
+  `min_xy <= 0` for impossible genotypes). Compared against 2-vector and
+  4-vector tree Montgomery (spills / extra register pressure) and AVX2
+  `vrcpps` + 2 Newton–Raphson FMA steps (port contention on FMA pipes);
+  Pair-Montgomery beat all of them across every topology while using fewer
+  instructions than `dev` and zero intrinsics.
+- **Where:** branch `pair_montgomery` off `dev` (`92bbf29`), version
+  `0.2.0.9004`.
+- **Result:** balanced 3-repeat medians on `manica01`: `0.916–0.941x` on
+  HGDP K = 3–10 (1P/8P), `0.990x` at K = 20, `0.925–0.938x` on AADR K = 5–8
+  (bit-exact), `0.953–0.967x` on depth-2 GLs, `0.886–0.952x` on mixed P+E
+  (`4P+4E`, `8P+8E`, `unpin16`, `8P+16E`), and `0.780–0.830x` on `8E`.
+  Full 53-bit FP64 precision (`max|dQ| <= 1.5e-11`, bit-identical on
+  pseudohaploids/homozygotes, bit-identical 1 vs 8 threads).
+- **Notes changed:** `radmix_performance.md`, `progress.md`, `handover.md`.
+
 ## 2026-12-06 (manica01): BPP Cholesky + AVX2 upper-triangle QP solver (`qp_bpp_avx`)
 
 - **Done:** investigated novel speedups for `gt_radmix()` on `manica01`.
