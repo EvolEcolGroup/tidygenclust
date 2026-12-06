@@ -5,6 +5,34 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-06 (manica01): Hessian & `loglik` micro-optimisations (`hess_opt`)
+
+- **Done:** profiled `dev` (`5e31580`) against `-march=native` and `-O3`
+  with `perf` across K = 3, 10, 20 on `hgdp_bench` (1,043 x 130,943): the
+  old 11–16% `-march=native` gap had already shrunk to 0.4–2.7% at K <= 10
+  and 4.6% at K = 20, pinpointed to repeated strided P-side `qq` (3.0–4.7%),
+  scalar Q-side `hess_buffer()` (3.2–4.6%), and uncloned standalone
+  `loglik()` (1.5–2.5%), with `hess_block()` taking 28% (K = 10) to 44%
+  (K = 20). Implemented four pure-`double` improvements in
+  `src/radmix_kernels.cpp`: (1) hoist `qq` precomputation once per
+  `p_side()` pass (capped at 64 MB / 8M doubles, contiguous `qi[K]` +
+  SIMD); (2) `#pragma omp simd` in `hess_buffer()`; (3) `RADMIX_MULTIVERSION`
+  2-locus `loglik_block<GL>` using `slice_qp_pair()`; (4) zero-padding
+  `6x8` `hess_block()` via `hess_strip<6, 4, 2, 1>` (12 `ymm` accumulators,
+  zero stack spills verified by `objdump`, zero wasted padding pairs for
+  any K). Also confirmed we will not borrow ideas from the unpublished
+  `admixer` preview (float Hessians, damped QN retries, mini-batch warm-up)
+  until it can be properly credited.
+- **Where:** branch `hess_opt` off `dev` (`5e31580`), version `0.2.0.9006`.
+- **Result:** balanced 3-repeat medians on `manica01`: `0.903x` (`8P K=10`),
+  `0.863x` (`8P K=20`), `0.915x` (`4P+4E K=10`), `0.906x` (`8P+8E K=10`),
+  `0.863x` (`8P+8E K=20`), `0.955–0.960x` (`8E K=10–20`), neutral at K = 3.
+  `Q` and `P` are strictly bit-identical to `dev` (`LL` within 1 ULP from
+  per-locus `loglik_block` sums) and strictly thread-invariant (1 vs 8
+  threads).
+- **Notes changed:** `radmix_performance.md`, `progress.md`, `handover.md`,
+  `summary.md`.
+
 ## 2026-12-06 (manica01): Zero-spill 2-locus register-blocked `qp` (`qp_reg_block`)
 
 - **Done:** replaced the per-locus `qp[ii] += qk[ii] * pk` loop in
