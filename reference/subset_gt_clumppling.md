@@ -1,10 +1,9 @@
 # Subset a `gt_clumppling` object
 
-This function subsets `gt_clumppling` objects to a set of individuals or
-a set of values of K. This is intended to create plot insets, or to
-visualise a subset of individuals during data analysis. To understand
-the modes within a subset of individuals in your data, you should subset
-your `gt_admix` object and re-run `gt_clumppling`.
+Keep some values of K (with their modes), a block of individuals, or
+both, of a
+[`gt_clumppling`](https://evolecolgroup.github.io/tidygenclust/reference/gt_clumppling.md)
+object, e.g. to plot them as an inset.
 
 ## Usage
 
@@ -16,20 +15,37 @@ subset_gt_clumppling(x, k = NULL, indivs = NULL)
 
 - x:
 
-  a gt_clumppling object
+  a
+  [`gt_clumppling`](https://evolecolgroup.github.io/tidygenclust/reference/gt_clumppling.md)
+  object
 
 - k:
 
-  a vector of values of K to subset to: consecutive values of `K_range`
-  (e.g. `c(17, 19)` if `K_range` is 17, 19 and 21), in increasing order
+  an optional vector of values of K to keep: values of `x$K_range` that
+  follow each other in it, in increasing order (e.g. `c(17, 19)` if
+  `K_range` is 17, 19 and 21). Defaults to `NULL` (all values of K).
 
 - indivs:
 
-  a vector of individual indices to keep
+  an optional vector of the indices of the individuals to keep:
+  consecutive and increasing (a block of individuals, see
+  [`tidypopgen::gt_admix_reorder_q()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admix_reorder_q.html)).
+  Defaults to `NULL` (all individuals).
 
 ## Value
 
-a gt_clumppling object subsetted to the individuals specified
+a `gt_clumppling` object with the modes of the values of K in `k` and
+the individuals in `indivs`
+
+## Details
+
+Subsetting by individuals keeps the modes, their statistics and costs
+computed on all the individuals (and
+[`autoplot()`](https://evolecolgroup.github.io/tidygenclust/reference/autoplot_gt_clumppling.md)
+warns about it): to find the modes of a subset of individuals, subset
+the `gt_admix` object and run
+[`gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_clumppling.md)
+again.
 
 ## Examples
 

@@ -64,7 +64,7 @@ clustering and compare them. There are also several articles in the
 
 1.  Benchmarking
     [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-    against ADMIXTURE, fastmixture and ADAMIXTURE.
+    against ADMIXTURE, fastmixture, ADAMIXTURE and OpenADMIXTURE.jl.
 
 2.  Benchmarking
     [`gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_clumppling.md)

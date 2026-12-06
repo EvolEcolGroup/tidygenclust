@@ -2,8 +2,8 @@
 
 `ADMIXTURE` (used by
 [`tidypopgen::gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html))
-is an optional tool. This function adds it to an existing
-`ctidygenclust` environment (created with
+is an optional tool. This function adds its latest version in bioconda
+to an existing `ctidygenclust` environment (created with
 [`tgc_tools_install()`](https://evolecolgroup.github.io/tidygenclust/reference/tgc_tools_install.md)).
 Like the other optional tools, it is only available on Linux at the
 moment (see
@@ -27,11 +27,10 @@ tgc_admixture_install(conda_yaml = "auto", ci_install = FALSE)
 
 - ci_install:
 
-  a boolean indicating if the installation is being run on continuous
-  integration (CI) services. Default is FALSE. If TRUE, the function
-  will look for the conda yaml file in the `inst/env_snapshots` folder
-  of the package source directory, rather than in the installed package
-  directory. This is useful when testing the package on CI services.
+  boolean; if `TRUE`, the snapshots used with `conda_yaml = "auto"` are
+  taken from the `inst/env_snapshots` folder of the source of the
+  package, in the working directory (e.g. on continuous integration),
+  rather than from the installed package (defaults to `FALSE`).
 
 ## Value
 

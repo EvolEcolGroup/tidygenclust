@@ -350,9 +350,9 @@ anole_res %>%
     ##            .Q1     .Q2       .Q3     .Q4
     ## [1,] 0.0000100 0.99997 0.0000100 0.00001
     ## [2,] 0.0000100 0.99997 0.0000100 0.00001
-    ## [3,] 0.6758906 0.00001 0.3240894 0.00001
+    ## [3,] 0.6758707 0.00001 0.3241093 0.00001
     ## [4,] 0.0000100 0.00001 0.9999700 0.00001
-    ## [5,] 0.7311626 0.00001 0.2688174 0.00001
+    ## [5,] 0.7311421 0.00001 0.2688379 0.00001
     ## [6,] 0.0000100 0.00001 0.0000100 0.99997
 
 Or the P matrix of the first run of K = 3:
@@ -365,12 +365,12 @@ anole_res %>%
 ```
 
     ##                    .P1   .P2       .P3
-    ## locus_137_2  0.0000100 1e-05 0.3920899
-    ## locus_137_13 0.8353815 1e-05 0.1677643
-    ## locus_137_16 0.8399713 1e-05 0.0000100
-    ## locus_203_57 0.4999378 1e-05 0.1833636
-    ## locus_346_34 0.0000100 1e-05 0.3321202
-    ## locus_346_37 0.9999900 1e-05 0.2612229
+    ## locus_137_2  0.0000100 1e-05 0.3920900
+    ## locus_137_13 0.8353866 1e-05 0.1677636
+    ## locus_137_16 0.8399771 1e-05 0.0000100
+    ## locus_203_57 0.4999374 1e-05 0.1833641
+    ## locus_346_34 0.0000100 1e-05 0.3321203
+    ## locus_346_37 0.9999900 1e-05 0.2612228
 
 We can now compare the cross-validation errors for our range of K values
 2-4, stored in the `cv` element of our `gt_admix` object, to help
@@ -389,10 +389,9 @@ would be a sensible choice.
 
 For a comparison of
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-with the original ADMIXTURE program, with fastmixture and with
-ADAMIXTURE, see the article “Benchmarking gt_radmix() against ADMIXTURE,
-fastmixture and ADAMIXTURE” (in the Articles section of the website of
-the package).
+with the original ADMIXTURE program, with fastmixture, with ADAMIXTURE
+and with OpenADMIXTURE.jl, see the article “Benchmarking gt_radmix()”
+(in the Articles section of the website of the package).
 
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 implements the method and the algorithm of ADMIXTURE: when using it,

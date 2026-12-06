@@ -477,9 +477,10 @@ startup <- do.call(rbind, lapply(seq_len(n_repeats), function(i) {
 ### Running the benchmark again
 
 Install `tidygenclust` with `R CMD INSTALL`, rather than loading it with
-`devtools::load_all()`, which compiles its C++ code without
-optimisation. Create the conda environment with the python
-implementation (from the root of the package):
+[`devtools::load_all()`](https://devtools.r-lib.org/reference/load_all.html),
+which compiles its C++ code without optimisation. Create the conda
+environment with the python implementation (from the root of the
+package):
 
 ``` sh
 bash data-raw/clumppling/setup_clumppling_env.sh

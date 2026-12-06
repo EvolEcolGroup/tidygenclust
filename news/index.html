@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tidygenclust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,34 @@
       <small>Source: <a href="https://github.com/EvolEcolGroup/tidygenclust/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.0" id="tidygenclust-030">tidygenclust 0.3.0<a class="anchor" aria-label="anchor" href="#tidygenclust-030"></a></h2>
+<ul><li>
+<code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> is a further 9–14% faster at K = 10–20 on P-cores and mixed P+E cores (4–5% on E-cores; bit-identical <code>Q</code> and <code>P</code>): P-side <code>q_ki q_k'i</code> products are hoisted once per pass, Q-side <code>hess_buffer()</code> is vectorised, standalone <code>loglik()</code> is multiversioned with 2-locus <code>slice_qp_pair()</code>, and <code>hess_block()</code> uses a zero-padding <code>6x8</code> AVX2 register tile</li>
+<li>
+<code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> is a further 6–10% faster at K = 10–20 and 2–5% faster at K = 3–5 across P-cores, E-cores, and mixed P+E cores (bit-identical results): <code>qp = Q * P</code> is now register-blocked in 8-individual chunks and shared across pairs of loci (<code>slice_qp_pair()</code>)</li>
+<li>
+<code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> is a further 6–8% faster on P-cores (6–11% on mixed P+E cores, 17–22% on E-cores, 3–5% on genotype likelihoods) across K = 2–10 using Pair-Montgomery batch inversion (Montgomery 1987) in <code>slice_coef()</code> to halve the divisions per genotype with full double precision</li>
+<li>
+<code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> is 7–15% faster at moderate-to-high K (K = 8–20) with no slowdown at small K: box-constrained P-side Newton steps now use Block Principal Pivoting Cholesky with Murty anti-cycling, and the fallback Jennrich–Sampson sweep solver maintains only the padded upper triangle in an AVX2 + FMA <code>target_clones</code> build (falling back cleanly on non-AVX2 machines)</li>
+<li>new <code>init = "svd_block"</code> in <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>: a start from a randomised SVD computed by passes over the genotypes, with missing genotypes imputed with the mean on the fly, so that it works for any number of individuals and any pattern of missing genotypes (e.g. low-coverage ancient DNA, where <code>init = "svd"</code> can fail); <code>init = "random"</code> remains the default</li>
+<li>new <code>svd_scores</code> argument of <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>: corrects the randomised SVD start for individuals with many missing genotypes (<code>"least_squares"</code> or <code>"plink"</code>)</li>
+<li>shorter, corrected documentation of <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>, <code><a href="../reference/gt_clumppling.html">gt_clumppling()</a></code>, <code><a href="../reference/gt_fastmixture.html">gt_fastmixture()</a></code>, <code><a href="../reference/gt_adamixture.html">gt_adamixture()</a></code> and the installers, and a clean-up of the code that changes no results</li>
+<li>
+<code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>: fix a spurious warning about a missing cgroup file on Linux (e.g. for processes in the root cgroup)</li>
+<li>
+<code><a href="../reference/gt_radmix.html">gt_radmix()</a></code>: fix the checks of its options: <code>tidygenclust.radmix_stream</code> must be <code>TRUE</code>, <code>FALSE</code> or <code>NULL</code>, and <code>tidygenclust.radmix_chunk_mb = NA</code> gives a clear error</li>
+<li>
+<code><a href="../reference/gt_clumppling.html">gt_clumppling()</a></code>: fix the tolerance given in the error for Q matrices whose rows do not sum to 1</li>
+<li>
+<code><a href="../reference/subset_gt_clumppling.html">subset_gt_clumppling()</a></code>: fix an empty <code>indivs</code>, which gave an object without individuals (now an error)</li>
+<li>
+<code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> of a <code>gt_clumppling</code> object: fix the error message for a <code>group</code> of the wrong length after <code><a href="../reference/subset_gt_clumppling.html">subset_gt_clumppling()</a></code>
+</li>
+<li>
+<code><a href="../reference/gt_adamixture.html">gt_adamixture()</a></code> and <code><a href="../reference/gt_fastmixture.html">gt_fastmixture()</a></code>: fix the checks of their flags (<code>no_freqs</code>, <code>verbose</code>, <code>random_init</code>), which must be <code>TRUE</code> or <code>FALSE</code>
+</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.0" id="tidygenclust-020">tidygenclust 0.2.0<a class="anchor" aria-label="anchor" href="#tidygenclust-020"></a></h2>
 <ul><li>

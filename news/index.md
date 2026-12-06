@@ -1,5 +1,71 @@
 # Changelog
 
+## tidygenclust 0.3.0
+
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
+  is a further 9–14% faster at K = 10–20 on P-cores and mixed P+E cores
+  (4–5% on E-cores; bit-identical `Q` and `P`): P-side `q_ki q_k'i`
+  products are hoisted once per pass, Q-side `hess_buffer()` is
+  vectorised, standalone `loglik()` is multiversioned with 2-locus
+  `slice_qp_pair()`, and `hess_block()` uses a zero-padding `6x8` AVX2
+  register tile
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
+  is a further 6–10% faster at K = 10–20 and 2–5% faster at K = 3–5
+  across P-cores, E-cores, and mixed P+E cores (bit-identical results):
+  `qp = Q * P` is now register-blocked in 8-individual chunks and shared
+  across pairs of loci (`slice_qp_pair()`)
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
+  is a further 6–8% faster on P-cores (6–11% on mixed P+E cores, 17–22%
+  on E-cores, 3–5% on genotype likelihoods) across K = 2–10 using
+  Pair-Montgomery batch inversion (Montgomery 1987) in `slice_coef()` to
+  halve the divisions per genotype with full double precision
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
+  is 7–15% faster at moderate-to-high K (K = 8–20) with no slowdown at
+  small K: box-constrained P-side Newton steps now use Block Principal
+  Pivoting Cholesky with Murty anti-cycling, and the fallback
+  Jennrich–Sampson sweep solver maintains only the padded upper triangle
+  in an AVX2 + FMA `target_clones` build (falling back cleanly on
+  non-AVX2 machines)
+- new `init = "svd_block"` in
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md):
+  a start from a randomised SVD computed by passes over the genotypes,
+  with missing genotypes imputed with the mean on the fly, so that it
+  works for any number of individuals and any pattern of missing
+  genotypes (e.g. low-coverage ancient DNA, where `init = "svd"` can
+  fail); `init = "random"` remains the default
+- new `svd_scores` argument of
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md):
+  corrects the randomised SVD start for individuals with many missing
+  genotypes (`"least_squares"` or `"plink"`)
+- shorter, corrected documentation of
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
+  [`gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_clumppling.md),
+  [`gt_fastmixture()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_fastmixture.md),
+  [`gt_adamixture()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_adamixture.md)
+  and the installers, and a clean-up of the code that changes no results
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md):
+  fix a spurious warning about a missing cgroup file on Linux (e.g. for
+  processes in the root cgroup)
+- [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md):
+  fix the checks of its options: `tidygenclust.radmix_stream` must be
+  `TRUE`, `FALSE` or `NULL`, and `tidygenclust.radmix_chunk_mb = NA`
+  gives a clear error
+- [`gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_clumppling.md):
+  fix the tolerance given in the error for Q matrices whose rows do not
+  sum to 1
+- [`subset_gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/reference/subset_gt_clumppling.md):
+  fix an empty `indivs`, which gave an object without individuals (now
+  an error)
+- [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
+  of a `gt_clumppling` object: fix the error message for a `group` of
+  the wrong length after
+  [`subset_gt_clumppling()`](https://evolecolgroup.github.io/tidygenclust/reference/subset_gt_clumppling.md)
+- [`gt_adamixture()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_adamixture.md)
+  and
+  [`gt_fastmixture()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_fastmixture.md):
+  fix the checks of their flags (`no_freqs`, `verbose`, `random_init`),
+  which must be `TRUE` or `FALSE`
+
 ## tidygenclust 0.2.0
 
 - [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)

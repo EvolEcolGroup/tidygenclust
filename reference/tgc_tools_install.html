@@ -23,7 +23,7 @@ ADAMIXTURE, a python package used by gt_adamixture().
 
     <a class="navbar-brand me-2" href="../index.html">tidygenclust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -82,48 +82,45 @@ on request:</p><ul><li><p><code>fastmixture</code>, a python package used by <co
 
 
 <dl><dt id="arg-tools">tools<a class="anchor" aria-label="anchor" href="#arg-tools"></a></dt>
-<dd><p>a vector with the tools to install, any of "fastmixture",
-"admixture" and "adamixture". Defaults to all of them.</p></dd>
+<dd><p>a character vector with the tools to install, any of
+"fastmixture", "admixture" and "adamixture" (defaults to all three).</p></dd>
 
 
 <dt id="arg-reset">reset<a class="anchor" aria-label="anchor" href="#arg-reset"></a></dt>
-<dd><p>a boolean used to reset the virtual environment. Only set to
-TRUE if you have a broken virtual environment that you want to reset.</p></dd>
+<dd><p>boolean; if <code>TRUE</code>, the conda environment is removed and
+created again, and the tools that it held are installed again. Only use
+it to repair a broken environment (defaults to <code>FALSE</code>).</p></dd>
 
 
 <dt id="arg-fastmixture-hash">fastmixture_hash<a class="anchor" aria-label="anchor" href="#arg-fastmixture-hash"></a></dt>
-<dd><p>a string with the commit hash of the <code>fastmixture</code>
-version to install. Default is the latest tested version.</p></dd>
+<dd><p>a string with the hash of the commit of the github
+repository of <code>fastmixture</code> to install (defaults to the latest tested
+version).</p></dd>
 
 
 <dt id="arg-adamixture-version">adamixture_version<a class="anchor" aria-label="anchor" href="#arg-adamixture-version"></a></dt>
 <dd><p>a string with the version of <code>ADAMIXTURE</code> to
-install from PyPI. Default is the latest tested version.</p></dd>
+install from PyPI (defaults to the latest tested version).</p></dd>
 
 
 <dt id="arg-conda-yaml">conda_yaml<a class="anchor" aria-label="anchor" href="#arg-conda-yaml"></a></dt>
-<dd><p>A vector of string with the path for the <code>yaml</code> files used
-for installation (one for <code>ctidygenclust</code> and, for osx only, one for
-admixture in x86 compatibility mode). The value of each
-string can either be "auto" (the default, select the latest available yaml
-that has been tested to work on a given operating system), NULL (let conda
-attempt to install the latest available packages from the internet), or a
-path to a specific conda yaml found in "inst/env_snapshots". For "auto" or
-NULL, it is also possible to provide a vector of length one, and the value
-will apply to all the conda environments (e.g. <code>conda_yaml="auto"</code> is
-equivalent to <code>conda_yaml = c("auto", "auto")</code> in osx); a single path is
-used for <code>ctidygenclust</code> (and "auto" for the environment of ADMIXTURE on
-osx). Tools that are not in <code>tools</code> are left out of the yaml files, as
-is <code>fastmixture</code>, which is always installed from github.</p></dd>
+<dd><p>the conda yaml file used to create the environment:
+"auto" (the default) for the latest snapshot tested on this operating
+system (in the <code>env_snapshots</code> folder of the package), <code>NULL</code> to let
+conda install the latest available packages, or the path of a yaml
+file. The tools that are not in <code>tools</code> are left out of the yaml file, as
+is <code>fastmixture</code>, which is always installed from github. On osx (not
+supported at the moment), a second value gives the yaml file of the
+separate environment of <code>ADMIXTURE</code>, <code>cadmixture86</code> (a single path is
+only used for <code>ctidygenclust</code>).</p></dd>
 
 
 <dt id="arg-ci-install">ci_install<a class="anchor" aria-label="anchor" href="#arg-ci-install"></a></dt>
-<dd><p>a boolean indicating if the installation is being run on
-continuous integration (CI) services. Default is FALSE. If TRUE, the
-function will look for the conda yaml file in the <code>inst/env_snapshots</code>
-folder of
-the package source directory, rather than in the installed package
-directory. This is useful when testing the package on CI services.</p></dd>
+<dd><p>boolean; if <code>TRUE</code>, the snapshots used with
+<code>conda_yaml = "auto"</code> are taken from the <code>inst/env_snapshots</code> folder of
+the source of the package, in the working directory (e.g. on continuous
+integration), rather than from the installed package (defaults to
+<code>FALSE</code>).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -144,17 +141,16 @@ not installed yet (alternatively, use <code><a href="tgc_fastmixture_install.htm
 <code><a href="tgc_admixture_install.html">tgc_admixture_install()</a></code> and <code><a href="tgc_adamixture_install.html">tgc_adamixture_install()</a></code> to add a tool to an
 existing environment).
 <code><a href="tgc_tools_version.html">tgc_tools_version()</a></code> reports the tools that are installed.</p>
-<p>For each tool, default to the latest version of these
-packages that has been tested to work with <code>tidygenclust</code>. It is possible
-to provide a more recent github commit for a specific tool, but this might
-lead to incompatibilities and errors.</p>
-<p>The conda environment is created from a conda yaml file with the
+<p>The conda environment is created from a yaml file with the
 versions of all the packages that have been tested on each operating
-system (see <code>conda_yaml</code>); <code>fastmixture</code> is then installed from its
-github repository, and <code>ADAMIXTURE</code> from PyPI, with <code>pip</code>, run in the
-environment with <code><a href="https://rstudio.github.io/reticulate/reference/conda_run2.html" class="external-link">reticulate::conda_run2()</a></code>. If the installation fails
-with the tested yaml, you can try <code>conda_yaml = NULL</code> to let conda
-install the latest available packages.</p>
+system (see <code>conda_yaml</code>), including <code>ADMIXTURE</code> (from bioconda);
+<code>fastmixture</code> is then installed from its github repository, and
+<code>ADAMIXTURE</code> from PyPI, with <code>pip</code>. By default, each tool is installed in
+the latest version tested with <code>tidygenclust</code>; other versions can be
+chosen with <code>fastmixture_hash</code> and <code>adamixture_version</code>, but they might
+not work. If the installation fails with the tested yaml file, try
+<code>conda_yaml = NULL</code>, which lets conda install the latest available
+packages.</p>
     </div>
 
     <div class="section level2">

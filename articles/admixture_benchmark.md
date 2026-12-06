@@ -9,42 +9,49 @@ ADMIXTURE (Alexander and Lange 2011).
 
 This article compares
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-with four programs that fit the same model: ADMIXTURE itself;
+with five programs that fit the same model: ADMIXTURE itself;
 OpenADMIXTURE.jl (Ko et al. 2023), a Julia implementation of the
 algorithm of ADMIXTURE (run without its selection of ancestry
-informative markers); fastmixture (Santander et al. 2024), and
-ADAMIXTURE (Saurina-i-Ricos et al. 2026). Note that OpenADMIXTURE.jl and
-ADAMIXTURE can also run on GPUs; this comparison is limited to the CPU
-implementations of the programs, which are all multithreaded. The actual
-speeds will depend on the exact set up and operating system, so these
-values should be interpreted with caution and only provide a general
-idea of the relative performance of the programs.
+informative markers); fastmixture (Santander et al. 2024), fastmixture2
+(Thunegard and Meisner 2026), and ADAMIXTURE (Saurina-i-Ricos et
+al. 2026). Note that OpenADMIXTURE.jl, fastmixture2 and ADAMIXTURE can
+also run on GPUs; this comparison is limited to the CPU implementations
+of the programs, which are all multithreaded. The actual speeds will
+depend on the exact set up and operating system, so these values should
+be interpreted with caution and only provide a general idea of the
+relative performance of the programs.
 
 The comparison uses the Human Genome Diversity Project (HGDP), and has
 two parts:
 
 - [Random starts](#random-starts): all the programs start from random
   values (ADMIXTURE and OpenADMIXTURE.jl have no other start, and
-  fastmixture and ADAMIXTURE are run with their option to do so). This
-  part checks that the programs find the same ancestry proportions, and
-  measures how long each takes on different numbers of cores, with and
-  without cross-validation (which OpenADMIXTURE.jl does not have).
+  fastmixture, fastmixture2 and ADAMIXTURE are run with their option to
+  do so). This part checks that the programs find the same ancestry
+  proportions, and measures how long each takes on different numbers of
+  cores, with and without cross-validation (which OpenADMIXTURE.jl does
+  not have).
 - [SVD and random starts](#svd-and-random-starts):
   [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
-  fastmixture and ADAMIXTURE can also start from a truncated singular
-  value decomposition (SVD) of the genotypes, which is the default for
-  fastmixture and ADAMIXTURE
+  fastmixture, fastmixture2 and ADAMIXTURE can also start from a
+  truncated singular value decomposition (SVD) of the genotypes, which
+  is the default for fastmixture, fastmixture2 and ADAMIXTURE
   ([`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
   does so with `init = "svd"`). Each of them is run from both starts,
   with several seeds, to compare their times and the log-likelihoods
   they reach.
 
 We also compare the memory used by the programs, which is important for
-large dataset. The other packages store the genotypes in a 2-bit packed
-encoding, whilst gt_radmix() use a byte per genotype with memory
-mapping, meaning that, whilst it uses more memory, it can also
-effectively stream data when it runs out of memory. The section [Data
-larger than the memory](#data-larger-than-the-memory), runs
+large datasets. While the other programs store genotypes in a more
+compact 2-bit packed encoding,
+[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
+uses one byte per genotype with memory mapping. Although this uses more
+memory, it also allows
+[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
+to effectively stream data when it exceeds available memory
+(fastmixture2 also supports memory-mapped out-of-core fitting on large
+datasets). The section [Data larger than the
+memory](#data-larger-than-the-memory), runs
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 alone on simulated data, with its memory capped below their size, to
 show what working out of memory costs.
@@ -52,9 +59,9 @@ show what working out of memory costs.
 All the programs are timed from the command line, each run being a new
 process that starts the program, reads the data and saves the results.
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-is also timed in an R session, and OpenADMIXTURE.jl in a Julia session,
-in which the package is already loaded (see [How long do they
-take?](#how-long-do-they-take)).
+and OpenADMIXTURE.jl are also respectively timed in an R session and in
+a Julia session, in which the package is already loaded (see [How long
+do they take?](#how-long-do-they-take)).
 
 The [results](#results) come first. A final section, [How the benchmark
 was run](#how-the-benchmark-was-run), describes the data and the runs,
@@ -64,33 +71,35 @@ with their code, and how to run the benchmark again.
 
 ### Summary
 
-The five programs estimated the ancestry proportions of 1,043
-individuals of the HGDP, typed at 130,943 loci, for K = 5 ancestral
-populations (see [The data](#the-data)). On this dataset:
+The six programs estimated the ancestry proportions of 1,043 individuals
+of the HGDP, typed at 130,943 loci, for K = 5 ancestral populations (see
+[The data](#the-data)). On this dataset:
 
-- **The same answer.** All the programs reached very similar
+- **Very similar results.** All the programs reached very similar
   log-likelihoods and almost identical ancestry proportions (see [Do the
   programs find the same ancestry
   proportions?](#do-the-programs-find-the-same-ancestry-proportions)).
-- **[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-  and ADAMIXTURE run at similar speeds**, about 8 times faster than
-  ADMIXTURE on 1 core and 40 times faster on 8 cores (see [How long do
-  they take?](#how-long-do-they-take)). fastmixture and OpenADMIXTURE.jl
-  had intermediate speeds.
+- **[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
+  fastmixture2 and ADAMIXTURE run at similar speeds**, about 8 to 10
+  times faster than ADMIXTURE on 1 core and more than 50 times faster on
+  8 cores (see [How long do they take?](#how-long-do-they-take)).
+  fastmixture and OpenADMIXTURE.jl had intermediate speeds.
 - **SVD starts save time.** Starting from an SVD of the genotypes made
-  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-  and ADAMIXTURE about 1.5 times faster than starting from random values
-  (about 5 s rather than 7-8 s on 8 cores), with the same results (see
-  [SVD and random starts](#svd-and-random-starts)).
-- **Memory.** ADAMIXTURE and fastmixture used the least memory, and
-  OpenADMIXTURE.jl the most.
+  [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
+  fastmixture2 and ADAMIXTURE about 1.5 times faster than starting from
+  random values (about 3 to 5 s rather than 5 to 8 s on 8 cores), with
+  the same results (see [SVD and random
+  starts](#svd-and-random-starts)).
+- **Memory usage varies.** fastmixture2, fastmixture and ADAMIXTURE
+  (without cross-validation) used the least memory, and OpenADMIXTURE.jl
+  the most.
   [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
   used more than ADMIXTURE, because it keeps a byte per genotype, but it
   can fit data larger than the memory (see [How much memory do they
   use?](#how-much-memory-do-they-use)).
-- **Data larger than the memory.**
+- **Fitting data larger than available memory.**
   [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-  fitted 50 GB of simulated genotypes with its memory capped at 8 GiB, a
+  fitted 50 GB of simulated genotypes with its memory capped at 8 GB, a
   sixth of the data, in about a third more time than in memory, with the
   same results (see [Data larger than the
   memory](#data-larger-than-the-memory)).
@@ -109,11 +118,11 @@ matching its clusters to those of ADMIXTURE:
 Each point is a run (on each number of cores, with and without
 cross-validation, and, for
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-and OpenADMIXTURE.jl, from the command line and in a session). All the
-runs reached very similar log-likelihoods, with almost identical
-ancestry proportions. ADMIXTURE stops a little earlier than the other
-programs, so its log-likelihood is slightly lower (the [detailed
-results](#detailed-results) give the numbers of each run).
+and OpenADMIXTURE.jl, from the command line and additionally in a
+session). All the runs reached very similar log-likelihoods, with almost
+identical ancestry proportions. ADMIXTURE stops a little earlier than
+the other programs, so its log-likelihood is slightly lower (the
+[detailed results](#detailed-results) give the numbers of each run).
 
 The ancestry proportions from each program (on 1 core, without
 cross-validation, and in a session for
@@ -129,80 +138,91 @@ Each program is timed from the command line, as a new process that
 starts the program, reads the bed file and writes Q and P (ADAMIXTURE
 also always draws a plot, which is included in its time).
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-and OpenADMIXTURE.jl are also timed in a session, where R or Julia is
-already running with the package loaded (and, for Julia, its code
-compiled); the time of
+and OpenADMIXTURE.jl are additionally timed in a session, where R or
+Julia is already running with the package loaded (and, for Julia, its
+code compiled); the time of
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-includes reading the bed file into a `gen_tibble`, which an analysis of
-several values of K would only do once.
+includes reading the bed file into a `gen_tibble` (which an analysis of
+several values of K would only do once).
 
 ![](admixture_benchmark_files/figure-html/plot_timings-1.png)
 
-[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-and ADAMIXTURE were the fastest, with similar times on every number of
-cores, with and without cross-validation. fastmixture made good use of
-more cores, whereas ADMIXTURE gained little from them. Starting R adds
-about a second to each run of
+[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
+fastmixture2 and ADAMIXTURE were the fastest, with similar times on
+every number of cores, with and without cross-validation. fastmixture
+made good use of more cores, whereas ADMIXTURE gained little from them.
+Starting R adds about a second to each run of
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 from the command line, and starting Julia and compiling OpenADMIXTURE.jl
 about 20 s to each of its runs (the [detailed
 results](#detailed-results) give the time of each run).
 
-Differences of a few percent between programs are not meaningful: each
-run was done once, and the relative speeds depend on the machine, the
-compiler and the libraries. For example, ADAMIXTURE computes its main
-sums with an optimised BLAS library, which can use the wider vector
+Speed differences of a few percent between programs are not meaningful:
+each run was done once, and the relative speeds depend on the machine,
+the compiler and the libraries. For example, ADAMIXTURE computes its
+main sums with an optimised BLAS library, which can use the wider vector
 instructions of some servers (AVX-512) and the matrix units of Apple
-processors, whereas
+processors, and fastmixture2 uses adaptive single-precision statistics
+with double-precision refinement and runtime SIMD dispatch (including
+AVX-512), whereas
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-uses its own loops, compiled for AVX2, and is multithreaded only where R
-supports OpenMP (which the CRAN builds of R for macOS do not, without
-extra set-up).
+uses double precision in its own loops, compiled for AVX2, and is
+multithreaded only where R supports OpenMP (which the CRAN builds of R
+for macOS do not without extra set-up).
 
 #### How much memory do they use?
 
-The peak resident memory of each run from the command line was recorded
-with `/usr/bin/time` (see the [detailed results](#detailed-results)).
-ADAMIXTURE, which keeps the genotypes in a 2-bit packed encoding, used
-the least memory without cross-validation, and fastmixture, whose memory
-does not grow with cross-validation, the least with it.
-OpenADMIXTURE.jl, including Julia, used the most.
+Peak resident memory usage was recorded for each command-line run using
+`/usr/bin/time` (see the [detailed results](#detailed-results)).
+fastmixture2, which stores genotypes in a 2-bit packed encoding, used
+the least memory both without and with cross-validation, followed
+closely by ADAMIXTURE without cross-validation and fastmixture with
+cross-validation (fastmixture’s memory does not grow with
+cross-validation, whereas ADAMIXTURE’s does). OpenADMIXTURE.jl,
+including Julia, exhibited the highest memory consumption. The memory
+usage of
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-used more than ADMIXTURE: it reads the genotypes from the backing file
-of the `gen_tibble`, a byte per genotype, which the system keeps in
-memory when it fits, and streams it when it does not (see [Data larger
-than the memory](#data-larger-than-the-memory)).
+exceeded that of ADMIXTURE. This is because
+[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
+reads genotypes from the backing file of the `gen_tibble`, where each
+genotype is stored as a single byte. This file is kept in memory by the
+system when it fits, and is streamed otherwise (see [Data larger than
+the memory](#data-larger-than-the-memory)).
 
 #### Cross-validation errors
 
 The cross-validation errors did not depend on the number of cores, and
 those of
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
-ADMIXTURE and ADAMIXTURE were almost the same (see the [detailed
-results](#detailed-results)). OpenADMIXTURE.jl has no cross-validation.
+ADMIXTURE, fastmixture2 and ADAMIXTURE were almost the same (see the
+[detailed results](#detailed-results)). OpenADMIXTURE.jl has no
+cross-validation.
 
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 and ADMIXTURE hold out a fold of the genotypes, refit the model on the
 others, and average the deviance of the held-out genotypes (Alexander
 and Lange 2011). They draw the folds differently, so their errors are
-close but not identical. ADAMIXTURE does the same, but refits each fold
-with only 5 iterations, starting from the estimates on all the
-genotypes. fastmixture holds out individuals rather than genotypes, and
-estimates their ancestry from the same genotypes on which it then
-computes the error, so its errors can be compared between values of K,
-but not with those of the other programs.
+close but not identical. fastmixture2 also holds out a fold of the
+genotypes and refits each fold from the full-data estimates (to a fold
+tolerance of 1e-7 by default, or independently from training-only starts
+with `--exact-cv`), scoring the same half binomial deviance. ADAMIXTURE
+does the same, but refits each fold with only 5 iterations, starting
+from the estimates on all the genotypes. fastmixture holds out
+individuals rather than genotypes, and estimates their ancestry from the
+same genotypes on which it then computes the error, so its errors can be
+compared between values of K, but not with those of the other programs.
 
 ### SVD and random starts
 
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
-fastmixture and ADAMIXTURE can start from a truncated SVD of the
-genotypes, followed by alternating least squares (ALS) on its factors,
-as well as from random values. fastmixture and ADAMIXTURE start from the
-SVD by default,
+fastmixture, fastmixture2 and ADAMIXTURE can start from a truncated SVD
+of the genotypes, followed by alternating least squares (ALS) on its
+factors, as well as from random values. By default, fastmixture,
+fastmixture2 and ADAMIXTURE start from the SVD while
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-from random values (the SVD is an option, `init = "svd"`). Each of the
-three programs was run from both starts with seeds 1 to 5, on 8 cores,
-without cross-validation, from the command line:
+starts from random values (the SVD is an option, `init = "svd"`). Each
+of the four programs was run from both starts with seeds 1 to 5, on 8
+cores, without cross-validation, from the command line:
 
 ![](admixture_benchmark_files/figure-html/plot_starts-1.png)
 
@@ -211,7 +231,7 @@ they can only be compared between the two starts of a program. The right
 panel shows how far each run ended below the highest log-likelihood of
 the benchmark (the dashed line marks 1).
 
-From an SVD, all three programs needed fewer iterations, and were about
+From an SVD, all four programs needed fewer iterations, and were about
 1.5 times faster than from random values. All the runs reached the same
 optimum from both starts; fastmixture stops a little short of it, by its
 own convergence criterion. The SVD of
@@ -223,14 +243,15 @@ without imputing the missing genotypes.
 ### Data larger than the memory
 
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-maps the backing file of the `gen_tibble` into memory, so the system
-keeps as much of the file in memory as it can and reads the rest from
-the disk. When the file is larger than the memory available to R,
+maps the backing file of the `gen_tibble` into memory, allowing the
+system to keep as much of the file in memory as it can and reads the
+rest from the disk. When the file exceeds the memory available to R,
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 streams it: each pass over the genotypes reads the file in chunks,
 alternating its direction from one pass to the next, and asks the system
-to read the next chunk while the current one is processed. The results
-are identical to those of the same fit in memory.
+to read the next chunk while the current one is processed. This approach
+yields results identical to those obtained when fitting the same model
+entirely in memory.
 
 To measure what this costs,
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
@@ -262,8 +283,8 @@ so it mimics a slower disk only in part.
 On a larger simulation, of 250,000 individuals at 200,000 loci (50 GB in
 the backing file, and 12.5 GB even as a bed file),
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-was run in memory and with its memory capped at 8 GiB, a sixth of the
-data:
+was run both with unrestricted memory access and with its memory capped
+at 8 GB, approximately one-sixth of the data size:
 
 | Memory | Disk | Time (s) | Relative to in memory | Read (GB) | Peak memory (GB) | Of which R (GB) |
 |:---|:---|---:|---:|---:|---:|---:|
@@ -282,38 +303,46 @@ read the data from the disk over and over.
 
 | Program | Cores | CV | Log-likelihood | Difference | Largest difference (same program) | RMSE (ADMIXTURE) | Largest difference (ADMIXTURE) |
 |:---|:---|:---|---:|---:|---:|---:|---:|
-| gt_radmix() (command line) | 1 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (command line) | 1 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (command line) | 2 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (command line) | 2 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (command line) | 4 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (command line) | 4 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (command line) | 8 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (command line) | 8 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (R session) | 1 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (R session) | 1 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (R session) | 2 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (R session) | 2 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (R session) | 4 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (R session) | 4 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (R session) | 8 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
-| gt_radmix() (R session) | 8 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00016 |
+| gt_radmix() (command line) | 1 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (command line) | 1 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (command line) | 2 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (command line) | 2 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (command line) | 4 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (command line) | 4 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (command line) | 8 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (command line) | 8 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (R session) | 1 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (R session) | 1 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (R session) | 2 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (R session) | 2 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (R session) | 4 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (R session) | 4 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (R session) | 8 | no | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
+| gt_radmix() (R session) | 8 | yes | -101,809,867.11 | 9.6 | 0 | 0.000019 | 0.00015 |
 | ADMIXTURE | 1 | no | -101,809,876.71 | 0 | 0 | 0 | 0 |
 | ADMIXTURE | 1 | yes | -101,809,876.71 | 0 | 0 | 0 | 0 |
-| ADMIXTURE | 2 | no | -101,809,876.71 | 0.000001 | 0 | 0 | 0 |
+| ADMIXTURE | 2 | no | -101,809,876.71 | 0.000077 | 0.000001 | 0.000000014 | 0.000001 |
 | ADMIXTURE | 2 | yes | -101,809,876.71 | 0.000077 | 0.000001 | 0.000000014 | 0.000001 |
-| ADMIXTURE | 4 | no | -101,809,876.71 | 0.000004 | 0 | 0 | 0 |
-| ADMIXTURE | 4 | yes | -101,809,876.71 | 0.000004 | 0 | 0 | 0 |
-| ADMIXTURE | 8 | no | -101,809,876.71 | 0.000004 | 0 | 0 | 0 |
-| ADMIXTURE | 8 | yes | -101,809,876.71 | 0.000002 | 0 | 0 | 0 |
+| ADMIXTURE | 4 | no | -101,809,876.71 | 0.000076 | 0.000001 | 0.000000014 | 0.000001 |
+| ADMIXTURE | 4 | yes | -101,809,876.71 | 0.000076 | 0.000001 | 0.000000014 | 0.000001 |
+| ADMIXTURE | 8 | no | -101,809,876.71 | 0.000003 | 0 | 0 | 0 |
+| ADMIXTURE | 8 | yes | -101,809,876.71 | 0.000004 | 0 | 0 | 0 |
 | fastmixture | 1 | no | -101,809,869.90 | 6.8 | 0 | 0.00023 | 0.0023 |
 | fastmixture | 1 | yes | -101,809,869.90 | 6.8 | 0 | 0.00023 | 0.0023 |
 | fastmixture | 2 | no | -101,809,869.90 | 6.8 | 0.000005 | 0.00023 | 0.0023 |
-| fastmixture | 2 | yes | -101,809,869.90 | 6.8 | 0.000008 | 0.00023 | 0.0023 |
-| fastmixture | 4 | no | -101,809,869.90 | 6.8 | 0.00001 | 0.00023 | 0.0023 |
-| fastmixture | 4 | yes | -101,809,869.90 | 6.8 | 0.000002 | 0.00023 | 0.0023 |
-| fastmixture | 8 | no | -101,809,869.90 | 6.8 | 0.000009 | 0.00023 | 0.0023 |
-| fastmixture | 8 | yes | -101,809,869.60 | 7.1 | 0.0002 | 0.00022 | 0.0023 |
+| fastmixture | 2 | yes | -101,809,869.90 | 6.8 | 0.000001 | 0.00023 | 0.0023 |
+| fastmixture | 4 | no | -101,809,869.90 | 6.8 | 0.000004 | 0.00023 | 0.0023 |
+| fastmixture | 4 | yes | -101,809,869.90 | 6.8 | 0.000006 | 0.00023 | 0.0023 |
+| fastmixture | 8 | no | -101,809,869.90 | 6.8 | 0.000002 | 0.00023 | 0.0023 |
+| fastmixture | 8 | yes | -101,809,869.90 | 6.8 | 0.000002 | 0.00023 | 0.0023 |
+| fastmixture2 | 1 | no | -101,809,867.09 | 9.6 | 0 | 0.000013 | 0.000085 |
+| fastmixture2 | 1 | yes | -101,809,867.09 | 9.6 | 0 | 0.000013 | 0.000085 |
+| fastmixture2 | 2 | no | -101,809,867.09 | 9.6 | 0.000001 | 0.000013 | 0.000085 |
+| fastmixture2 | 2 | yes | -101,809,867.09 | 9.6 | 0.000001 | 0.000013 | 0.000085 |
+| fastmixture2 | 4 | no | -101,809,867.09 | 9.6 | 0.000001 | 0.000013 | 0.000085 |
+| fastmixture2 | 4 | yes | -101,809,867.09 | 9.6 | 0.000001 | 0.000013 | 0.000085 |
+| fastmixture2 | 8 | no | -101,809,867.09 | 9.6 | 0.000001 | 0.000013 | 0.000085 |
+| fastmixture2 | 8 | yes | -101,809,867.09 | 9.6 | 0.000001 | 0.000013 | 0.000085 |
 | ADAMIXTURE | 1 | no | -101,809,867.10 | 9.6 | 0 | 0.000017 | 0.00021 |
 | ADAMIXTURE | 1 | yes | -101,809,867.10 | 9.6 | 0 | 0.000017 | 0.00021 |
 | ADAMIXTURE | 2 | no | -101,809,867.10 | 9.6 | 0 | 0.000017 | 0.00021 |
@@ -344,34 +373,38 @@ than 1e-6 do not show. {.table}
 
 | Program | Cores | Time (s) | Speed-up | Memory (MB) | Time with CV (s) | Speed-up with CV | Memory with CV (MB) |
 |:---|---:|---:|---:|---:|---:|---:|---:|
-| gt_radmix() (command line) | 1 | 40.6 | 1.0 | 560 | 108 | 1.0 | 620 |
-| gt_radmix() (command line) | 2 | 21.3 | 1.9 | 560 | 53.8 | 2.0 | 620 |
-| gt_radmix() (command line) | 4 | 11.4 | 3.5 | 560 | 28.1 | 3.8 | 620 |
-| gt_radmix() (command line) | 8 | 6.53 | 6.2 | 560 | 15.5 | 6.9 | 620 |
-| gt_radmix() (R session) | 1 | 40.7 | 1.0 | \- | 105 | 1.0 | \- |
-| gt_radmix() (R session) | 2 | 20.1 | 2.0 | \- | 52.6 | 2.0 | \- |
-| gt_radmix() (R session) | 4 | 10.3 | 4.0 | \- | 27.1 | 3.9 | \- |
-| gt_radmix() (R session) | 8 | 5.56 | 7.3 | \- | 14.7 | 7.2 | \- |
+| gt_radmix() (command line) | 1 | 34.9 | 1.0 | 560 | 92.8 | 1.0 | 610 |
+| gt_radmix() (command line) | 2 | 19.1 | 1.8 | 560 | 48.3 | 1.9 | 610 |
+| gt_radmix() (command line) | 4 | 10.4 | 3.4 | 560 | 25.2 | 3.7 | 610 |
+| gt_radmix() (command line) | 8 | 6.07 | 5.8 | 560 | 13.9 | 6.7 | 610 |
+| gt_radmix() (R session) | 1 | 35.2 | 1.0 | \- | 91.9 | 1.0 | \- |
+| gt_radmix() (R session) | 2 | 17.1 | 2.1 | \- | 46.3 | 2.0 | \- |
+| gt_radmix() (R session) | 4 | 9.05 | 3.9 | \- | 23.8 | 3.9 | \- |
+| gt_radmix() (R session) | 8 | 4.93 | 7.1 | \- | 13 | 7.1 | \- |
 | ADMIXTURE | 1 | 337 | 1.0 | 280 | 510 | 1.0 | 420 |
-| ADMIXTURE | 2 | 440 | 0.8 | 280 | 636 | 0.8 | 420 |
-| ADMIXTURE | 4 | 309 | 1.1 | 280 | 565 | 0.9 | 420 |
-| ADMIXTURE | 8 | 282 | 1.2 | 280 | 528 | 1.0 | 420 |
-| fastmixture | 1 | 462 | 1.0 | 200 | 735 | 1.0 | 200 |
-| fastmixture | 2 | 234 | 2.0 | 200 | 404 | 1.8 | 200 |
-| fastmixture | 4 | 124 | 3.7 | 200 | 194 | 3.8 | 200 |
-| fastmixture | 8 | 86 | 5.4 | 200 | 109 | 6.7 | 200 |
-| ADAMIXTURE | 1 | 44.5 | 1.0 | 150 | 108 | 1.0 | 910 |
-| ADAMIXTURE | 2 | 23 | 1.9 | 160 | 57.8 | 1.9 | 920 |
-| ADAMIXTURE | 4 | 12.3 | 3.6 | 170 | 33 | 3.3 | 930 |
-| ADAMIXTURE | 8 | 7.13 | 6.2 | 180 | 21.2 | 5.1 | 930 |
-| OpenADMIXTURE.jl (command line) | 1 | 230 | 1.0 | 1,600 | \- | \- | \- |
-| OpenADMIXTURE.jl (command line) | 2 | 124 | 1.9 | 1,160 | \- | \- | \- |
-| OpenADMIXTURE.jl (command line) | 4 | 73.1 | 3.1 | 1,160 | \- | \- | \- |
-| OpenADMIXTURE.jl (command line) | 8 | 50.3 | 4.6 | 1,270 | \- | \- | \- |
-| OpenADMIXTURE.jl (Julia session) | 1 | 209 | 1.0 | 1,600 | \- | \- | \- |
-| OpenADMIXTURE.jl (Julia session) | 2 | 102 | 2.1 | 1,170 | \- | \- | \- |
-| OpenADMIXTURE.jl (Julia session) | 4 | 54.3 | 3.8 | 1,150 | \- | \- | \- |
-| OpenADMIXTURE.jl (Julia session) | 8 | 31.4 | 6.7 | 1,160 | \- | \- | \- |
+| ADMIXTURE | 2 | 389 | 0.9 | 280 | 556 | 0.9 | 420 |
+| ADMIXTURE | 4 | 344 | 1.0 | 280 | 474 | 1.1 | 420 |
+| ADMIXTURE | 8 | 418 | 0.8 | 280 | 491 | 1.0 | 420 |
+| fastmixture | 1 | 466 | 1.0 | 200 | 729 | 1.0 | 200 |
+| fastmixture | 2 | 237 | 2.0 | 200 | 361 | 2.0 | 200 |
+| fastmixture | 4 | 125 | 3.7 | 200 | 196 | 3.7 | 200 |
+| fastmixture | 8 | 68 | 6.9 | 200 | 107 | 6.8 | 200 |
+| fastmixture2 | 1 | 32.1 | 1.0 | 130 | 89 | 1.0 | 170 |
+| fastmixture2 | 2 | 16 | 2.0 | 130 | 44.4 | 2.0 | 170 |
+| fastmixture2 | 4 | 8.48 | 3.8 | 130 | 23.5 | 3.8 | 180 |
+| fastmixture2 | 8 | 4.64 | 6.9 | 130 | 12.7 | 7.0 | 180 |
+| ADAMIXTURE | 1 | 44.8 | 1.0 | 150 | 108 | 1.0 | 910 |
+| ADAMIXTURE | 2 | 23 | 1.9 | 160 | 58.1 | 1.9 | 920 |
+| ADAMIXTURE | 4 | 12.2 | 3.7 | 170 | 33.2 | 3.2 | 930 |
+| ADAMIXTURE | 8 | 7.11 | 6.3 | 180 | 21.4 | 5.0 | 930 |
+| OpenADMIXTURE.jl (command line) | 1 | 229 | 1.0 | 1,580 | \- | \- | \- |
+| OpenADMIXTURE.jl (command line) | 2 | 123 | 1.9 | 1,130 | \- | \- | \- |
+| OpenADMIXTURE.jl (command line) | 4 | 73.4 | 3.1 | 1,140 | \- | \- | \- |
+| OpenADMIXTURE.jl (command line) | 8 | 50.9 | 4.5 | 1,270 | \- | \- | \- |
+| OpenADMIXTURE.jl (Julia session) | 1 | 209 | 1.0 | 1,580 | \- | \- | \- |
+| OpenADMIXTURE.jl (Julia session) | 2 | 103 | 2.0 | 1,170 | \- | \- | \- |
+| OpenADMIXTURE.jl (Julia session) | 4 | 54.3 | 3.8 | 1,120 | \- | \- | \- |
+| OpenADMIXTURE.jl (Julia session) | 8 | 31.4 | 6.7 | 1,170 | \- | \- | \- |
 
 Time (s) taken by each run, without and with cross-validation (CV),
 speed-up relative to the run of the same program on 1 core, and peak
@@ -386,6 +419,7 @@ OpenADMIXTURE.jl has no cross-validation. {.table}
 | gt_radmix() (R session)    | 0.42239 | 0.42239 | 0.42239 | 0.42239 |
 | ADMIXTURE                  | 0.42242 | 0.42242 | 0.42242 | 0.42242 |
 | fastmixture                | 0.42191 | 0.42191 | 0.42191 | 0.42191 |
+| fastmixture2               | 0.42238 | 0.42238 | 0.42238 | 0.42238 |
 | ADAMIXTURE                 | 0.42240 | 0.42240 | 0.42240 | 0.42240 |
 
 Cross-validation error of each program, on each number of cores.
@@ -395,12 +429,14 @@ Cross-validation error of each program, on each number of cores.
 
 | Program | Start | Time (s) | Iterations | Memory (MB) | At the best | Largest shortfall | Largest difference between runs | RMSE (ADMIXTURE) |
 |:---|:---|---:|---:|---:|---:|---:|---:|---:|
-| gt_radmix() | Random | 6.8 (6.38-8.23) | 21 | 560 | 5 of 5 | 0.1 | 0.00044 | 0.000019 |
-| gt_radmix() | SVD | 4.52 (4.5-4.63) | 7 | 690 | 5 of 5 | 0.028 | 0.000035 | 0.000023 |
-| fastmixture | Random | 68.2 (61.8-73.4) | 225 | 200 | 0 of 5 | 3.1 | 0.0017 | 0.00023 |
-| fastmixture | SVD | 43.5 (34.7-50.7) | 135 | 220 | 0 of 5 | 2.8 | 0.0014 | 0.00021 |
-| ADAMIXTURE | Random | 7.89 (7.82-8.75) | 21 | 180 | 5 of 5 | 0.012 | 0.00032 | 0.000011 |
-| ADAMIXTURE | SVD | 5.16 (5.07-5.45) | 9 | 200 | 5 of 5 | 0.012 | 0.00025 | 0.0000091 |
+| gt_radmix() | Random | 6.37 (5.83-7.72) | 21 | 560 | 5 of 5 | 0.056 | 0.00018 | 0.0000099 |
+| gt_radmix() | SVD | 4.48 (4.45-4.56) | 7 | 690 | 5 of 5 | 0.035 | 0.000035 | 0.000024 |
+| fastmixture | Random | 68.5 (62.5-72.6) | 225 | 200 | 0 of 5 | 3.1 | 0.0017 | 0.00023 |
+| fastmixture | SVD | 43.4 (35.6-51.5) | 135 | 220 | 0 of 5 | 2.8 | 0.0014 | 0.00021 |
+| fastmixture2 | Random | 4.86 (3.78-5.75) | 29 | 140 | 5 of 5 | 0.0023 | 0.00013 | 0.000013 |
+| fastmixture2 | SVD | 3.18 (3.12-3.21) | 10 | 150 | 5 of 5 | 0.001 | 0.000005 | 0.000013 |
+| ADAMIXTURE | Random | 7.84 (7.64-9.44) | 21 | 180 | 5 of 5 | 0.017 | 0.00032 | 0.000011 |
+| ADAMIXTURE | SVD | 5.2 (5.09-5.37) | 9 | 210 | 5 of 5 | 0.017 | 0.00025 | 0.0000091 |
 
 Median time (s; range in brackets) and number of iterations of the 5
 runs of each program from each start, and their median peak resident
@@ -418,7 +454,7 @@ line](#running-the-programs-from-the-command-line)). {.table}
 The benchmark is run with scripts in `vignettes/articles/code` (in the
 source code of the package). The first prepares the data. The second
 runs the programs from the command line: ADMIXTURE, fastmixture,
-ADAMIXTURE, and
+fastmixture2, ADAMIXTURE, and
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 and OpenADMIXTURE.jl with two more scripts, which `Rscript` and `julia`
 run. The last runs
@@ -429,8 +465,8 @@ the full runs take long enough for the variation between repeated runs
 to be small. The code shown below is taken from these scripts. Timings
 depend on the machine (see [Machine and
 software](#machine-and-software)), the compiler and the libraries: large
-differences between the programs should hold on other machines, but
-small ones need not (see [How long do they
+performance differences between programs are likely to persist across
+machines, whereas smaller ones may not (see [How long do they
 take?](#how-long-do-they-take)).
 
 ### The data
@@ -533,16 +569,16 @@ start_seeds=(1 2 3 4 5)
 ```
 
 Each program is run on 1, 2, 4 and 8 cores (with `-j` in ADMIXTURE,
-`--threads` in fastmixture, `-t` and `OMP_NUM_THREADS` in ADAMIXTURE,
-`n_cores` in
+`--threads` in fastmixture and fastmixture2, `-t` and `OMP_NUM_THREADS`
+in ADAMIXTURE, `n_cores` in
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 and the number of threads of Julia for OpenADMIXTURE.jl), with and
-without cross-validation (with `--cv` in ADMIXTURE, fastmixture and
-ADAMIXTURE, and `crossval` in
+without cross-validation (with `--cv` in ADMIXTURE, fastmixture,
+fastmixture2 and ADAMIXTURE, and `crossval` in
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md);
 OpenADMIXTURE.jl has none), from random values or from an SVD of the
-genotypes (with `--random-init` in fastmixture, `--init random` or
-`--init svd` in ADAMIXTURE, and `init` in
+genotypes (with `--random-init` in fastmixture and fastmixture2,
+`--init random` or `--init svd` in ADAMIXTURE, and `init` in
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)),
 with these functions:
 
@@ -631,6 +667,25 @@ run_fastmixture() {
   timed_exec "$run_dir/time.log" "$run_dir/console.log" "$fastmixture" "${args[@]}"
 }
 
+# fastmixture2 writes its output (Q, P and a log with its settings and
+# results) with the prefix given by --out, and prints its progress. It
+# starts from an SVD/ALS initialisation of the genotypes, or from random
+# values with --random-init
+run_fastmixture2() {
+  local n_cores=$1 crossval=$2 run_dir=$3 seed=$4 init=$5
+  local args=(
+    --bfile "${bed%.bed}" --K "$k" --threads "$n_cores" --seed "$seed"
+    --out "$run_dir/fastmixture2"
+  )
+  if [[ $crossval == TRUE ]]; then
+    args+=(--cv "$n_folds")
+  fi
+  if [[ $init == random ]]; then
+    args+=(--random-init)
+  fi
+  timed_exec "$run_dir/time.log" "$run_dir/console.log" "$fastmixture2" "${args[@]}"
+}
+
 # ADAMIXTURE writes its output (Q, P and a plot) in --save_dir, named after
 # --name and K (e.g. adamixture.5.Q), and prints its progress. We pass
 # --chrom_mode all explicitly and set OMP_NUM_THREADS before starting it so
@@ -699,8 +754,8 @@ run_openadmixture() {
 }
 ```
 
-and the time, Q matrix, log-likelihood, cross-validation error and
-number of iterations of each run are saved:
+The time, Q matrix, log-likelihood, cross-validation error and number of
+iterations of each run are saved:
 
 ``` bash
 # each run is done in its own directory, and its time includes starting the
@@ -734,6 +789,15 @@ run_and_record() {
         '^Final log-likelihood: ([^[:space:]]+).*' "$log_file")
       cv_error=$(extract \
         '^Cross-validation error \(SD\): ([^[:space:]]+).*' "$log_file")
+      ;;
+    fastmixture2)
+      q_file=$run_dir/fastmixture2.K$k.s$seed.Q
+      log_file=$run_dir/fastmixture2.K$k.s$seed.log
+      loglik=$(extract \
+        '^[[:space:]]*Final log-likelihood: ([^[:space:]]+).*' "$log_file")
+      cv_error=$(extract \
+        '^[[:space:]]*Cross-validation error: ([^[:space:]]+).*' "$log_file")
+      iterations_pattern='^[[:space:]]*Iterations: ([0-9]+).*'
       ;;
     adamixture)
       q_file=$run_dir/adamixture.$k.Q
@@ -789,8 +853,8 @@ with and without cross-validation:
 # (openadmixture, timed in Julia)
 timings=$out_dir/timings_cli.csv
 echo "$header" > "$timings"
-for tool in admixture fastmixture adamixture radmix_cli openadmixture_cli \
-  openadmixture; do
+for tool in admixture fastmixture fastmixture2 adamixture radmix_cli \
+  openadmixture_cli openadmixture; do
   for n_cores in "${cores[@]}"; do
     for crossval in FALSE TRUE; do
       if [[ $crossval == TRUE && $tool == openadmixture* ]]; then
@@ -810,7 +874,8 @@ done
 
 and then
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
-fastmixture and ADAMIXTURE from both starts, with several seeds:
+fastmixture, fastmixture2 and ADAMIXTURE from both starts, with several
+seeds:
 
 ``` bash
 # the programs that can start from an SVD of the genotypes as well as from
@@ -819,7 +884,7 @@ fastmixture and ADAMIXTURE from both starts, with several seeds:
 # from an SVD with seed 2)
 starts=$out_dir/starts_cli.csv
 echo "$header" > "$starts"
-for tool in fastmixture adamixture radmix_cli; do
+for tool in fastmixture fastmixture2 adamixture radmix_cli; do
   for init in random svd; do
     for start_seed in "${start_seeds[@]}"; do
       run_and_record "$tool" "${cores[-1]}" FALSE "$start_seed" "$init" \
@@ -884,9 +949,9 @@ if (crossval) {
 }
 ```
 
-and OpenADMIXTURE.jl by this Julia script (with `julia`), which runs it
-on all the loci, without its selection of ancestry informative markers,
-with its default settings (which
+and OpenADMIXTURE.jl is run by this Julia script (with `julia`), which
+runs it on all the loci, without its selection of ancestry informative
+markers, with its default settings (which
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 follows, except for its convergence threshold, see below):
 
@@ -1019,25 +1084,28 @@ Each program stops when its own default convergence criterion is met.
 ADMIXTURE stops when the log-likelihood increases by less than 1e-4
 between iterations. fastmixture checks every 5 iterations, and stops
 when the log-likelihood, divided by the number of observed genotypes,
-has increased by less than 1e-9. ADAMIXTURE, with its default solver
-(BR-QN; it also offers the Adam-EM algorithm of its paper), stops when
-the log-likelihood changes by less than 0.1 between iterations.
+has increased by less than 1e-9. fastmixture2 stops when the mean
+log-likelihood gain per informative genotype is less than 1e-10.
+ADAMIXTURE, with its default solver (BR-QN; it also offers the Adam-EM
+algorithm of its paper), stops when the log-likelihood changes by less
+than 0.1 between iterations.
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 stops when the relative change in the log-likelihood is less than 1e-8,
 and OpenADMIXTURE.jl when it is less than 1e-7. The numbers of
 iterations are not comparable either. An iteration of fastmixture is a
 pass of accelerated EM updates, first over mini-batches of the loci. An
-iteration of ADMIXTURE, ADAMIXTURE,
+iteration of ADMIXTURE, fastmixture2, ADAMIXTURE,
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-and OpenADMIXTURE.jl updates all the parameters with block-wise Newton
-steps. From random values, ADMIXTURE, ADAMIXTURE,
-[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
-and OpenADMIXTURE.jl first refine them with a few EM steps. From an SVD
-(computed by
+and OpenADMIXTURE.jl updates all the parameters using block-wise Newton
+/ sequential quadratic programming steps with quasi-Newton acceleration.
+From random initial values, these programs first refine the parameter
+estimates through a few EM steps (or bounded SQP steps in fastmixture2).
+From an SVD (computed by
 [`tidypopgen::gt_pca()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_pca.html)
 for
-[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)),
-fastmixture, ADAMIXTURE and
+[`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
+and by randomised SVD on up to 50,000 loci for fastmixture2),
+fastmixture, fastmixture2, ADAMIXTURE and
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md)
 start from the solution of alternating least squares on its factors; the
 ALS step of
@@ -1407,6 +1475,7 @@ tool_labels <- c(
   radmix = "gt_radmix() (R session)",
   admixture = "ADMIXTURE",
   fastmixture = "fastmixture",
+  fastmixture2 = "fastmixture2",
   adamixture = "ADAMIXTURE",
   openadmixture_cli = "OpenADMIXTURE.jl (command line)",
   openadmixture = "OpenADMIXTURE.jl (Julia session)"
@@ -1414,13 +1483,15 @@ tool_labels <- c(
 # the program of each of them
 tool_program <- c(
   radmix_cli = "radmix", radmix = "radmix", admixture = "admixture",
-  fastmixture = "fastmixture", adamixture = "adamixture",
+  fastmixture = "fastmixture", fastmixture2 = "fastmixture2",
+  adamixture = "adamixture",
   openadmixture_cli = "openadmixture", openadmixture = "openadmixture"
 )
 program_labels <- c(
   radmix = "gt_radmix()",
   admixture = "ADMIXTURE",
   fastmixture = "fastmixture",
+  fastmixture2 = "fastmixture2",
   adamixture = "ADAMIXTURE",
   openadmixture = "OpenADMIXTURE.jl"
 )
@@ -1429,6 +1500,7 @@ program_colours <- c(
   radmix = "#2a78d6",
   admixture = "#eb6834",
   fastmixture = "#1baf7a",
+  fastmixture2 = "#8b5fbf",
   adamixture = "#e87ba4",
   openadmixture = "#eda100"
 )
@@ -1452,7 +1524,8 @@ session_r <- read.csv(file.path(results_dir, "session_r.csv"))
 # the population and region of the individual of each row of the Q matrices
 individuals <- read.csv(file.path(results_dir, "individuals.csv"))
 # the Q matrix of a run, with 6 decimals (as written by ADMIXTURE and most
-# of the other programs; ADAMIXTURE writes 18 significant digits)
+# of the other programs; fastmixture2 writes 10 decimals and ADAMIXTURE
+# writes 18 significant digits)
 read_q <- function(run) {
   round(
     as.matrix(read.table(file.path(results_dir, "Q", paste0(run, ".Q")))),
@@ -1511,12 +1584,14 @@ agreement <- timings %>%
 
 To run the benchmark again (e.g. after changing `tidygenclust`, or on
 another machine), install `tidygenclust` with `R CMD INSTALL`, rather
-than loading it with `devtools::load_all()`, which compiles its C++ code
-without optimisation. Also install ADMIXTURE, fastmixture and
-ADAMIXTURE, e.g. in the conda environment created by
+than loading it with
+[`devtools::load_all()`](https://devtools.r-lib.org/reference/load_all.html),
+which compiles its C++ code without optimisation. Also install
+ADMIXTURE, fastmixture and ADAMIXTURE, e.g. in the conda environment
+created by
 [`tgc_tools_install()`](https://evolecolgroup.github.io/tidygenclust/reference/tgc_tools_install.md),
-and OpenADMIXTURE.jl, in the conda environment created (from the root of
-the package) by:
+fastmixture2 (`pip install fastmixture2`), and OpenADMIXTURE.jl, in the
+conda environment created (from the root of the package) by:
 
 ``` sh
 bash data-raw/radmix/setup_julia_env.sh
@@ -1557,26 +1632,27 @@ rmarkdown::render(
 
 |                  |                                                         |
 |:-----------------|:--------------------------------------------------------|
-| date             | 2026-11-24                                              |
+| date             | 2026-12-06                                              |
 | CPU              | 13th Gen Intel(R) Core(TM) i9-13900                     |
 | cores            | 24                                                      |
 | cores used       | 8                                                       |
 | RAM              | 126 GB                                                  |
 | ADMIXTURE        | 1.3.0                                                   |
 | fastmixture      | 1.3.0                                                   |
+| fastmixture2     | 2.3.0                                                   |
 | ADAMIXTURE       | 1.9.6                                                   |
 | Julia            | 1.12.7                                                  |
 | OpenADMIXTURE.jl | 0.1.0 (401ac5c4056f0f6f2a7ea6ffc3af69c2b1e56fdc)        |
 | R                | R version 4.5.2 (2025-10-31)                            |
 | BLAS             | /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 |
-| tidygenclust     | 0.1.5.9006                                              |
-| tidypopgen       | 1.0.0.9015                                              |
+| tidygenclust     | 0.2.0.9006                                              |
+| tidypopgen       | 1.1.0                                                   |
 
 The runs on data larger than the memory (25 and 26 November 2026; the
 fits in memory again on 27 November, after the passes over the
-individuals in memory were changed to take the loci in chunks) used the
-same machine, with `tidygenclust` 0.1.5.9007 and the data on a Samsung
-SSD 970 EVO Plus.
+individuals in memory were changed to take the loci in chunks) were
+performed on the same machine, using `tidygenclust` 0.1.5.9007 and data
+stored on a Samsung SSD 970 EVO Plus.
 
 ## References
 
@@ -1601,3 +1677,7 @@ clustering. *Bioinformatics*, 42(Supplement_1), btag236.
 Santander, C. G., Refoyo Martinez, A. & Meisner, J. (2024). Faster
 model-based estimation of ancestry proportions. *Peer Community
 Journal*, 4, e115.
+
+Thunegard, L. & Meisner, J. (2026). fastmixture2: Scalable genetic
+ancestry estimation for biobank-scale cohorts and beyond. *bioRxiv*,
+<https://doi.org/10.64898/2026.11.30.770199>.

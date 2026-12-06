@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tidygenclust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -82,8 +82,7 @@ run them, alongside <code><a href="../reference/gt_radmix.html">gt_radmix()</a><
 punctatus</em> dataset (Prates et al. 2018) used in the main vignette,
 and we check that the four programs give consistent ancestry
 proportions. For a comparison of their performance, see the article
-“Benchmarking gt_radmix() against ADMIXTURE, fastmixture and
-ADAMIXTURE”.</p>
+“Benchmarking gt_radmix()”.</p>
 <p><code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> estimates individual ancestry proportions
 (Q) and ancestral allele frequencies (P) with the method and the
 algorithm of ADMIXTURE, implemented in C++ within
@@ -351,9 +350,9 @@ proportions of each individual with those estimated by ADMIXTURE:</p>
 <span>  ADAMIXTURE <span class="op">=</span> <span class="fu">q_differences</span><span class="op">(</span><span class="va">anole_ada</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;             max_abs_difference correlation</span></span>
-<span><span class="co">#&gt; gt_radmix          0.005020889   0.9999980</span></span>
-<span><span class="co">#&gt; fastmixture        0.005003754   0.9999981</span></span>
-<span><span class="co">#&gt; ADAMIXTURE         0.005074944   0.9999979</span></span></code></pre></div>
+<span><span class="co">#&gt; gt_radmix          0.005020151   0.9999980</span></span>
+<span><span class="co">#&gt; fastmixture        0.005003755   0.9999981</span></span>
+<span><span class="co">#&gt; ADAMIXTURE         0.005080578   0.9999979</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="cross-validation">Cross-validation<a class="anchor" aria-label="anchor" href="#cross-validation"></a>

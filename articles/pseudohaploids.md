@@ -916,8 +916,9 @@ sample_size <- do.call(rbind, sample_size)
 
 To run the simulations again (e.g. after changing `tidygenclust`),
 install `tidygenclust` with `R CMD INSTALL`, rather than loading it with
-`devtools::load_all()`, which compiles its C++ code without
-optimisation, and run, from `vignettes/articles`:
+[`devtools::load_all()`](https://devtools.r-lib.org/reference/load_all.html),
+which compiles its C++ code without optimisation, and run, from
+`vignettes/articles`:
 
 ``` sh
 cd vignettes/articles

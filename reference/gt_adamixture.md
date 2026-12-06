@@ -30,7 +30,8 @@ gt_adamixture(
 
   either a
   [`tidypopgen::gen_tibble`](https://evolecolgroup.github.io/tidypopgen/reference/gen_tibble.html),
-  or the name of the binary plink file (without the .bed extension)
+  or the prefix of a set of PLINK files (the path of the .bed file
+  without its extension)
 
 - k:
 
@@ -63,7 +64,7 @@ gt_adamixture(
 
 - no_freqs:
 
-  do not save P-matrix (TRUE)
+  boolean; if `TRUE` (the default), the P matrices are not returned
 
 - cv:
 
@@ -76,9 +77,14 @@ gt_adamixture(
 
 ## Value
 
-an object of class `gt_admix`. See
-[`tidypopgen::gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html)
-for details. As for
+an object of class `gt_admix` (see
+[`tidypopgen::gt_admixture()`](https://evolecolgroup.github.io/tidypopgen/reference/gt_admixture.html)):
+a list with the value of k of each run (`k`), their Q matrices (`Q`), P
+matrices (`P`, unless `no_freqs`) and cross-validation errors (`cv`, if
+`cv` is set), the name of the algorithm (`algorithm`) and, for a
+`gen_tibble`, the ids of the individuals (`id`) and, if it is grouped,
+their group (`group`). The runs are in the order of `k`, and then of the
+seeds. As for
 [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/reference/gt_radmix.md),
 the P matrices give the frequency of the alternate allele of each locus
 (for PLINK files, of the first allele in the bim file).

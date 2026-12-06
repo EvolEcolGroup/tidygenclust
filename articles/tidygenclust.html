@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tidygenclust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -336,9 +336,9 @@ of K = 4 like so:</p>
 <pre><code><span><span class="co">##            .Q1     .Q2       .Q3     .Q4</span></span>
 <span><span class="co">## [1,] 0.0000100 0.99997 0.0000100 0.00001</span></span>
 <span><span class="co">## [2,] 0.0000100 0.99997 0.0000100 0.00001</span></span>
-<span><span class="co">## [3,] 0.6758906 0.00001 0.3240894 0.00001</span></span>
+<span><span class="co">## [3,] 0.6758707 0.00001 0.3241093 0.00001</span></span>
 <span><span class="co">## [4,] 0.0000100 0.00001 0.9999700 0.00001</span></span>
-<span><span class="co">## [5,] 0.7311626 0.00001 0.2688174 0.00001</span></span>
+<span><span class="co">## [5,] 0.7311421 0.00001 0.2688379 0.00001</span></span>
 <span><span class="co">## [6,] 0.0000100 0.00001 0.0000100 0.99997</span></span></code></pre>
 <p>Or the P matrix of the first run of K = 3:</p>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
@@ -346,12 +346,12 @@ of K = 4 like so:</p>
 <span>  <span class="fu"><a href="https://evolecolgroup.github.io/tidypopgen/reference/get_p_matrix.html" class="external-link">get_p_matrix</a></span><span class="op">(</span>k <span class="op">=</span> <span class="fl">3</span>, run <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##                    .P1   .P2       .P3</span></span>
-<span><span class="co">## locus_137_2  0.0000100 1e-05 0.3920899</span></span>
-<span><span class="co">## locus_137_13 0.8353815 1e-05 0.1677643</span></span>
-<span><span class="co">## locus_137_16 0.8399713 1e-05 0.0000100</span></span>
-<span><span class="co">## locus_203_57 0.4999378 1e-05 0.1833636</span></span>
-<span><span class="co">## locus_346_34 0.0000100 1e-05 0.3321202</span></span>
-<span><span class="co">## locus_346_37 0.9999900 1e-05 0.2612229</span></span></code></pre>
+<span><span class="co">## locus_137_2  0.0000100 1e-05 0.3920900</span></span>
+<span><span class="co">## locus_137_13 0.8353866 1e-05 0.1677636</span></span>
+<span><span class="co">## locus_137_16 0.8399771 1e-05 0.0000100</span></span>
+<span><span class="co">## locus_203_57 0.4999374 1e-05 0.1833641</span></span>
+<span><span class="co">## locus_346_34 0.0000100 1e-05 0.3321203</span></span>
+<span><span class="co">## locus_346_37 0.9999900 1e-05 0.2612228</span></span></code></pre>
 <p>We can now compare the cross-validation errors for our range of K
 values 2-4, stored in the <code>cv</code> element of our
 <code>gt_admix</code> object, to help identify the most appropriate
@@ -363,9 +363,9 @@ value of K for our dataset:</p>
 cross-validation error is at its lowest, here it looks like
 <code>k = 3</code> would be a sensible choice.</p>
 <p>For a comparison of <code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> with the original
-ADMIXTURE program, with fastmixture and with ADAMIXTURE, see the article
-“Benchmarking gt_radmix() against ADMIXTURE, fastmixture and ADAMIXTURE”
-(in the Articles section of the website of the package).</p>
+ADMIXTURE program, with fastmixture, with ADAMIXTURE and with
+OpenADMIXTURE.jl, see the article “Benchmarking gt_radmix()” (in the
+Articles section of the website of the package).</p>
 <p><code><a href="../reference/gt_radmix.html">gt_radmix()</a></code> implements the method and the algorithm of
 ADMIXTURE: when using it, make sure that you cite the original ADMIXTURE
 paper (Alexander et al. 2009) and, if you use cross-validation,

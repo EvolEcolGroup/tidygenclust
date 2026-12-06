@@ -21,8 +21,8 @@ tgc_adamixture_install(adamixture_version = "1.9.6")
 
 - adamixture_version:
 
-  a string with the version of `ADAMIXTURE` to install from PyPI.
-  Default is the latest tested version.
+  a string with the version of `ADAMIXTURE` to install from PyPI
+  (defaults to the latest tested version).
 
 ## Value
 

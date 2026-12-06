@@ -1,9 +1,8 @@
-# Print version of the optional tools installed by `tidygenclust`
+# Versions of the optional tools installed by `tidygenclust`
 
-This function returns the version of the optional tools installed by
+Returns the version of each optional tool installed by
 [`tgc_tools_install()`](https://evolecolgroup.github.io/tidygenclust/reference/tgc_tools_install.md):
-`fastmixture`, `ADMIXTURE` and `ADAMIXTURE`. Tools that are not
-installed have version NA.
+`fastmixture`, `ADMIXTURE` and `ADAMIXTURE`.
 
 ## Usage
 
@@ -13,8 +12,9 @@ tgc_tools_version()
 
 ## Value
 
-A list with the version of the optional tools installed by
-`tidygenclust`
+A list with the elements `fastmixture`, `admixture` and `adamixture`:
+the version reported by each tool (a character string), or `NA` if the
+tool is not installed or its version cannot be read.
 
 ## Examples
 
