@@ -12,7 +12,8 @@
 #' x2. The secant pairs (x1 - x0, x2 - x1) of the last `n_qn` iterations
 #' define a quasi-Newton step from x1, which is projected back onto the
 #' feasible set and accepted only if it improves on the log-likelihood of
-#' x0; otherwise x2 is used.
+#' x0; if rejected, up to `qn_damp` damped retries halve the extrapolation
+#' step before falling back to x2.
 #'
 #' @param data the data of `gt_radmix()`: the list returned by
 #'   `gt_radmix_data()` (genotypes, or a source of genotype likelihoods),
@@ -36,18 +37,24 @@
 #' @param n_em_iter number of EM iterations used to prime the estimates
 #'   (skipped if both `init_q` and `init_p` are given)
 #' @param n_qn number of secant pairs used by the quasi-Newton step
+#' @param qn_damp maximum number of damped retries (step halved each time)
+#'   when a quasi-Newton extrapolation fails to improve the log-likelihood
+#'   (`0` disables damping)
 #' @param n_cores number of threads
 #' @param verbose boolean; print progress
 #' @returns a list with elements `q` (individuals x K), `p` (loci x K),
-#'   `loglik`, `loglik_history`, `step_history`, `n_iter`, `converged` and
-#'   `log`
+#'   `loglik`, `loglik_history`, `step_history`, `n_iter`, `converged`,
+#'   `log` and `kkt` (named vector `c(p, q)` of first-order KKT optimality
+#'   residuals, or `NA` on cross-validation masked views)
 #' @keywords internal
 #' @noRd
 radmix_fit <- function(data, k, init_q = NULL, init_p = NULL,
                        fix_q = FALSE, fix_p = FALSE, sup_q = NULL,
                        max_iter = 1000, rtol = 1e-8, step_tol = Inf,
                        n_em_iter = 5,
-                       n_qn = 3, n_cores = 1, verbose = FALSE) {
+                       n_qn = 3, qn_damp = 2L, n_cores = 1,
+                       verbose = FALSE) {
+  check_count(qn_damp, "qn_damp", min = 0)
   # The whole fit runs in C++ (src/radmix_fit.cpp; the algorithm is
   # described in dev_notes/admixture_implementation.md). Running the loop in C++
   # means that the estimates live in buffers allocated once and reused at
@@ -68,6 +75,6 @@ radmix_fit <- function(data, k, init_q = NULL, init_p = NULL,
     fix_q = fix_q, fix_p = fix_p, max_iter = max_iter, rtol = rtol,
     step_tol = step_tol,
     n_em_iter = n_em_iter, n_qn = n_qn, n_cores = n_cores,
-    verbose = verbose, sup_q = sup_q
+    verbose = verbose, sup_q = sup_q, qn_damp = as.integer(qn_damp)
   )
 }

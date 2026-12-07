@@ -25,7 +25,10 @@
 // on the relative change of the log-likelihood. Written for tidygenclust:
 // the fused pass (update_q_loglik(), below), the log-likelihood of x2 only
 // after a rejection, the fixed set of swapped buffers, supervised analyses,
-// the log and the interrupts.
+// the log and the interrupts. Step-damped quasi-Newton retries and the
+// end-of-fit first-order KKT optimality check follow src/fit.hpp and
+// src/model.hpp of admixer (https://github.com/aalbrechtsen/admixer;
+// Copyright (c) 2026 aalbrechtsen, MIT licence, see inst/COPYRIGHTS).
 
 #include <Rcpp.h>
 #include <algorithm>
@@ -100,23 +103,30 @@ using namespace radmix;
 // n_cores: number of OpenMP threads of the passes over the genotypes (the
 //   results do not depend on it).
 // verbose: print the lines of the log as they come.
+// qn_damp: maximum number of damped retries (step halved each time) when a
+//   quasi-Newton extrapolation fails to improve the log-likelihood (0 = no
+//   damping).
 // Returns list(q = I x K, p = J x K, loglik, loglik_history, step_history,
-// n_iter, converged, log), with the estimates in the user layout;
+// n_iter, converged, log, kkt), with the estimates in the user layout;
 // loglik_history holds the log-likelihood of the start and of the end of
-// each iteration, and step_history the largest change of an estimate in the
-// first sweep of each iteration (see the stopping rule below).
+// each iteration, step_history the largest change of an estimate in the
+// first sweep of each iteration (see the stopping rule below), and kkt the
+// named vector c(p, q) of first-order KKT optimality residuals (NA on
+// cross-validation masked views).
 // [[Rcpp::export]]
 List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
                     Nullable<NumericMatrix> init_p, bool fix_q,
                     bool fix_p, int max_iter, double rtol,
                     double step_tol, int n_em_iter, int n_qn, int n_cores,
-                    bool verbose, Nullable<NumericMatrix> sup_q) {
+                    bool verbose, Nullable<NumericMatrix> sup_q,
+                    int qn_damp = 2) {
   // The arguments have been validated in R; these checks only guard against
   // misuse from within the package. Every R error must happen here, before
   // any parallel region.
   GenoView geno(data);
   const size_t I = geno.nrow(), J = geno.ncol(), K = k;
-  if (k < 1 || n_qn < 1 || n_cores < 1 || max_iter < 0 || n_em_iter < 0)
+  if (k < 1 || n_qn < 1 || n_cores < 1 || max_iter < 0 || n_em_iter < 0 ||
+      qn_damp < 0)
     stop("invalid arguments to radmix_fit_cpp()");
   if (I == 0 || J == 0)
     stop("There must be at least one individual and one locus.");
@@ -168,8 +178,13 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
   }
 
   // the current estimate x0 = (q, p), and the estimates after one and two
-  // sweeps of block updates, x1 = (q1, p1) and x2 = (q2, p2)
+  // sweeps of block updates, x1 = (q1, p1) and x2 = (q2, p2); q_try holds
+  // the speculative Q update of a trial quasi-Newton point without
+  // overwriting q1, so damped retries can extrapolate from (q1, p1) with
+  // zero extra P memory
   std::vector<double> q(nq), p(np), q1(nq), p1(np), q2(nq), p2(np);
+  std::vector<double> q_try(nq);
+  std::vector<double> qn_coef(n_qn);
 
   // Random start: uniform values, each column of q rescaled to sum to one.
   // Drawn from R's random number generator (all of q, then all of p), so
@@ -273,6 +288,8 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
   SecantPairs pairs(nq + np, n_qn);
   bool converged = false;
   int iter = 0;
+  int n_qn_rejected = 0;
+  int n_qn_damped = 0;
   for (iter = 1; iter <= max_iter; iter++) {
     const double ll_prev = ll_new;
 
@@ -305,9 +322,13 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
 
     // Quasi-Newton step (radmix_quasi_newton.cpp) from the last n_qn secant
     // pairs, kept in a circular buffer (fewer in the first iterations; their
-    // order does not matter). The point overwrites x0, which is no longer
-    // needed: if the step fails (a singular system), x0 is left untouched,
-    // ll_qn stays at -Inf, and x2 is used instead.
+    // order does not matter). Solve the small m x m system once, then try
+    // the full extrapolation (scale = 1.0) and, if it fails to improve on
+    // ll_prev, up to qn_damp damped retries with scale halved each time
+    // (0.5, 0.25, ...). Each trial writes into (q, p) and evaluates the
+    // speculative Q update into q_try so (q1, p1) stay intact for retries;
+    // if the system is singular or every trial fails, the iteration falls
+    // back to x2.
     pairs.store((iter - 1) % n_qn, q.data(), p.data(), q1.data(), p1.data(),
                 q2.data(), p2.data(), nq, np);
     const size_t n_used = std::min((size_t) iter, (size_t) n_qn);
@@ -316,22 +337,34 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
     // log-likelihood of the point that the iteration ends at (see above):
     // not after the last iteration allowed, nor with q fixed
     const bool speculate = !fix_q && iter < max_iter;
-    if (qn_step(pairs.U.data(), pairs.V.data(), nq + np, n_used, q.data(),
-                p.data(), q1.data(), p1.data(), k, I, J, q.data(), p.data(),
-                n_cores)) {
-      // A fixed block has u = v = 0, so the point keeps its value, but its
-      // projection could move it by rounding errors: restore it exactly.
-      if (fix_q) q = q1;
-      if (fix_p) p = p1;
-      // the same for the columns of the reference individuals
-      if (fx != nullptr) set_fixed(q);
-      // (q1 is no longer needed: x1 is only used by the secant pairs and the
-      // quasi-Newton step, so it can receive the update of the point)
-      if (speculate) {
-        ll_qn = update_q_loglik(geno, q.data(), p.data(), k, q1.data(),
-                                n_cores, fx);
-      } else {
-        ll_qn = loglik(geno, q.data(), p.data(), k, n_cores);
+    bool accepted = false;
+    if (qn_solve(pairs.U.data(), pairs.V.data(), nq + np, n_used, q.data(),
+                 p.data(), q1.data(), p1.data(), nq, qn_coef.data(),
+                 n_cores)) {
+      double scale = 1.0;
+      for (int d = 0; d <= qn_damp && !accepted; d++, scale *= 0.5) {
+        qn_extrapolate(pairs.V.data(), nq + np, n_used, q1.data(), p1.data(),
+                       qn_coef.data(), scale, k, I, J, q.data(), p.data(),
+                       n_cores);
+        // A fixed block has u = v = 0, so the point keeps its value, but its
+        // projection could move it by rounding errors: restore it exactly.
+        if (fix_q) q = q1;
+        if (fix_p) p = p1;
+        // the same for the columns of the reference individuals
+        if (fx != nullptr) set_fixed(q);
+        double ll_try;
+        if (speculate) {
+          ll_try = update_q_loglik(geno, q.data(), p.data(), k, q_try.data(),
+                                   n_cores, fx);
+        } else {
+          ll_try = loglik(geno, q.data(), p.data(), k, n_cores);
+        }
+        ll_qn = ll_try;
+        if (std::isfinite(ll_try) && ll_prev < ll_try) {
+          accepted = true;
+          if (speculate) std::swap(q1, q_try);
+          if (d > 0) n_qn_damped++;
+        }
       }
     }
 
@@ -341,13 +374,14 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
     // and tends to pay off in the following iterations. It also means that
     // L(x2) is only needed when the point is rejected, saving a pass over
     // the genotypes in most iterations. (isfinite() rejects -Inf and NaN.)
-    // If the point is rejected, the update of q computed with its
-    // log-likelihood is discarded, and that of x2 is computed instead.
+    // If all trials are rejected, the speculative update of q in q_try is
+    // discarded, and that of x2 is computed into q1 instead.
     double ll_basic = R_NaN;
-    if (std::isfinite(ll_qn) && ll_prev < ll_qn) {
+    if (accepted) {
       ll_new = ll_qn;
       q1_ready = speculate;
     } else {
+      n_qn_rejected++;
       if (speculate) {
         ll_basic = update_q_loglik(geno, q2.data(), p2.data(), k, q1.data(),
                                    n_cores, fx);
@@ -388,6 +422,11 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
   }
   // (a loop that runs to the end leaves iter at max_iter + 1)
   if (iter > max_iter) iter = max_iter;
+  if (iter > 0) {
+    log.add("Quasi-Newton: " + std::to_string(n_qn_rejected) + " of " +
+            std::to_string(iter) + " extrapolations rejected, " +
+            std::to_string(n_qn_damped) + " accepted after damping");
+  }
   if (converged) {
     log.add("Converged in " + std::to_string(iter) + " iterations.");
   } else {
@@ -395,6 +434,15 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
             " iterations.");
   }
   log.add("Loglikelihood: " + fmt(ll_new, 12));
+  // First-order KKT optimality check at the end of a full-data fit (skipped
+  // on cross-validation masked views so fold refits pay zero overhead).
+  double kkt_p = R_NaReal, kkt_q = R_NaReal;
+  if (!geno.cv_masked()) {
+    kkt_residual(geno, q.data(), p.data(), k, fix_q, fix_p, fx, n_cores,
+                 &kkt_p, &kkt_q);
+    log.add("Optimality check (max projected gradient): P " +
+            fmt(kkt_p, 4) + ", Q " + fmt(kkt_q, 4));
+  }
 
   // the estimates in the user layout (individuals x K and loci x K)
   NumericMatrix q_out(I, K), p_out(J, K);
@@ -406,5 +454,6 @@ List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q,
     Named("q") = q_out, Named("p") = p_out, Named("loglik") = ll_new,
     Named("loglik_history") = wrap(ll_history),
     Named("step_history") = wrap(step_history), Named("n_iter") = iter,
-    Named("converged") = converged, Named("log") = wrap(log.lines));
+    Named("converged") = converged, Named("log") = wrap(log.lines),
+    Named("kkt") = NumericVector::create(_["p"] = kkt_p, _["q"] = kkt_q));
 }

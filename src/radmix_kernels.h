@@ -34,7 +34,7 @@
 // semi-definite, as above), and the EM step is that of NGSadmix. With the
 // option gl_curvature = "observed" of the data (see GenoView), the
 // Hessians are instead those of L, with the curvature of each term floored
-// at a quarter of that of the expected log-likelihood (see slice_coef()).
+// at zero (see slice_coef()).
 //
 // Conventions
 // -----------
@@ -135,6 +135,17 @@ void update_p(const GenoView& geno, const double* q, const double* p, int K,
 // radmix_kernels.cpp).
 void deviance(const GenoView& geno, const double* q, const double* p, int K,
               int n_cores, double* dev, double* count);
+
+// First-order (KKT) optimality residual of (q, p) on the full problem,
+// computed in a single fused pass over the genotypes (see kkt_residual()
+// in radmix_kernels.cpp): *kkt_p is the maximum projected gradient entry
+// for P (0 if fix_p), and *kkt_q is the maximum projected gradient entry
+// for Q (0 if fix_q or all individuals are fixed). Results do not depend on
+// the number of threads or on streaming.
+void kkt_residual(const GenoView& geno, const double* q, const double* p,
+                  int K, bool fix_q, bool fix_p,
+                  const unsigned char* fixed, int n_cores, double* kkt_p,
+                  double* kkt_q);
 
 // The number of segments of loci into which the Q-side passes split their
 // work for I individuals and J loci (1 = none). It depends only on the

@@ -30,7 +30,10 @@
 // same secant pairs, kept in a circular buffer, and the same formula. The
 // computation is rewritten: deterministic chunked sums in one pass, an LU
 // solve that rejects singular systems (the original inverts U'(U - V)),
-// the point written over x0, and the projection inside the step.
+// the point written over x0, and the projection inside the step. The split
+// into qn_solve() and scaled qn_extrapolate() for damped retries follows
+// src/fit.hpp of admixer (https://github.com/aalbrechtsen/admixer;
+// Copyright (c) 2026 aalbrechtsen, MIT licence, see inst/COPYRIGHTS).
 
 #include <RcppArmadillo.h>
 #include <algorithm>
@@ -64,16 +67,12 @@ void SecantPairs::store(size_t col, const double* q, const double* p,
   }
 }
 
-// The quasi-Newton point (see radmix_quasi_newton.h and the top of this
-// file), in three steps: the small system, its solution, and the point
-// itself with its projection.
-bool qn_step(const double* U, const double* V, size_t n_par, size_t m,
-             const double* q, const double* p, const double* q1,
-             const double* p1, int K, size_t n_indiv, size_t n_loci,
-             double* q_out, double* p_out, int n_cores) {
-  // the size of the q block: element t of a secant vector is in the q
-  // block if t < nq, and is element t - nq of the p block otherwise
-  const size_t nq = (size_t) K * n_indiv;
+// Solve the small m x m quasi-Newton system lhs coef = rhs, with
+// lhs = U'(U - V) and rhs = U'(x0 - x1), in one deterministic chunked pass
+// over the parameters (see radmix_quasi_newton.h).
+bool qn_solve(const double* U, const double* V, size_t n_par, size_t m,
+              const double* q, const double* p, const double* q1,
+              const double* p1, size_t nq, double* coef_out, int n_cores) {
   // 1. The small system lhs coef = rhs, with lhs = U'(U - V) (m x m) and
   // rhs = U'(x0 - x1), in one pass over the parameters. Each chunk stores
   // its m * m + m partial sums (lhs column-major, then rhs) in its own slot
@@ -119,11 +118,23 @@ bool qn_step(const double* U, const double* V, size_t n_par, size_t m,
   arma::vec coef;
   if (!arma::solve(coef, lhs, rhs, arma::solve_opts::no_approx)) return false;
   if (!coef.is_finite()) return false;
-  // 3. x_qn = x1 - V coef, then projected onto the feasible set column by
-  // column. Element t of the output depends only on element t of x1 and V,
-  // so the output may overwrite x0, which is no longer needed. (The
-  // coefficients are copied into a plain vector, read by every thread.)
-  std::vector<double> cf(coef.begin(), coef.end());
+  for (size_t a = 0; a < m; a++) coef_out[a] = coef(a);
+  return true;
+}
+
+// Extrapolate x1 - scale * V coef and project each column of q onto the
+// shifted simplex and each column of p onto [1e-5, 1 - 1e-5] (see
+// radmix_quasi_newton.h).
+void qn_extrapolate(const double* V, size_t n_par, size_t m,
+                    const double* q1, const double* p1, const double* coef,
+                    double scale, int K, size_t n_indiv, size_t n_loci,
+                    double* q_out, double* p_out, int n_cores) {
+  const size_t nq = (size_t) K * n_indiv;
+  const size_t n_chunks = (n_par + QN_CHUNK - 1) / QN_CHUNK;
+  // pre-scale the m coefficients once; for powers of 2 (1.0, 0.5, 0.25)
+  // this is exact and bit-identical to unscaled coefficients when scale == 1
+  std::vector<double> cf(m);
+  for (size_t a = 0; a < m; a++) cf[a] = coef[a] * scale;
 #pragma omp parallel for num_threads(n_cores) schedule(static)
   for (ptrdiff_t c = 0; c < (ptrdiff_t) n_chunks; c++) {
     const size_t t0 = c * QN_CHUNK, t1 = std::min(n_par, t0 + QN_CHUNK);
@@ -142,6 +153,20 @@ bool qn_step(const double* U, const double* V, size_t n_par, size_t m,
 #pragma omp parallel for num_threads(n_cores) schedule(static)
   for (ptrdiff_t j = 0; j < (ptrdiff_t) n_loci; j++)
     project_p(p_out + (size_t) j * K, K);
+}
+
+// The quasi-Newton point (see radmix_quasi_newton.h): thin wrapper calling
+// qn_solve() and qn_extrapolate() with scale = 1.0.
+bool qn_step(const double* U, const double* V, size_t n_par, size_t m,
+             const double* q, const double* p, const double* q1,
+             const double* p1, int K, size_t n_indiv, size_t n_loci,
+             double* q_out, double* p_out, int n_cores) {
+  const size_t nq = (size_t) K * n_indiv;
+  std::vector<double> coef(m);
+  if (!qn_solve(U, V, n_par, m, q, p, q1, p1, nq, coef.data(), n_cores))
+    return false;
+  qn_extrapolate(V, n_par, m, q1, p1, coef.data(), 1.0, K, n_indiv, n_loci,
+                 q_out, p_out, n_cores);
   return true;
 }
 

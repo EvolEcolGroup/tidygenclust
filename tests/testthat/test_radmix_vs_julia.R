@@ -60,10 +60,12 @@ test_that("Newton updates of Q and P match OpenADMIXTURE.jl", {
 
 test_that("the full algorithm follows the same path as OpenADMIXTURE.jl", {
   # (q0 and p0 are K x I and K x J, the starting values are I x K and J x K;
-  # with both given, the EM priming is skipped, in both)
+  # with both given, the EM priming is skipped, in both). OpenADMIXTURE.jl
+  # uses no QN damping (qn_damp = 0); passing qn_damp = 0 checks exact path
+  # parity.
   fit <- radmix_fit(dat,
     k = k, init_q = t(q0), init_p = t(p0),
-    n_cores = 2
+    qn_damp = 0L, n_cores = 2
   )
   # same number of iterations, and the same log-likelihood at each of them
   # (loglik_history starts with that of the starting values, which the
@@ -76,4 +78,16 @@ test_that("the full algorithm follows the same path as OpenADMIXTURE.jl", {
   # same estimates
   expect_equal(fit$q, t(fixture$run_q), tolerance = 1e-5)
   expect_equal(fit$p, t(fixture$run_p), tolerance = 1e-5)
+  # with the default damped QN retries (qn_damp = 2), the fit still reaches
+  # the same maximum likelihood estimate
+  fit_damp <- radmix_fit(dat,
+    k = k, init_q = t(q0), init_p = t(p0),
+    n_cores = 2
+  )
+  expect_true(fit_damp$converged)
+  expect_equal(fit_damp$loglik, utils::tail(fixture$run_loglik, 1),
+    tolerance = 1e-5
+  )
+  expect_equal(fit_damp$q, t(fixture$run_q), tolerance = 1e-4)
+  expect_equal(fit_damp$p, t(fixture$run_p), tolerance = 1e-4)
 })

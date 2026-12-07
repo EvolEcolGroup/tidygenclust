@@ -608,9 +608,13 @@ test_that("gl_curvature = \"observed\" gives the floored observed curvature", {
   big <- radmix_simulate_admixed(
     n = 70, m = 301, k = 3, missing = 0.05, seed = 7
   )
-  inp <- radmix_ref_gl_inputs(radmix_test_gl(
-    radmix_simulate_gl(big$genotypes, depth = 2)
-  ))
+  gl_ll <- radmix_simulate_gl(big$genotypes, depth = 2)
+  # add uncertain bimodal GLs (1, 0.1, 1) where log f(x) is locally convex
+  # (d2_obs < 0) so the zero curvature floor genuinely binds
+  gl_ll[1:5, 1:5, 1] <- 0
+  gl_ll[1:5, 1:5, 2] <- log(0.1)
+  gl_ll[1:5, 1:5, 3] <- 0
+  inp <- radmix_ref_gl_inputs(radmix_test_gl(gl_ll))
   obs_dat <- inp$dat
   obs_dat$gl_curvature <- "observed"
   e1 <- inp$g$e1
@@ -627,10 +631,8 @@ test_that("gl_curvature = \"observed\" gives the floored observed curvature", {
     f1 <- -2 * (1 - qp) + 2 * e1 * (1 - 2 * qp) + 2 * e2 * qp
     f2 <- 2 * (1 - 2 * e1 + e2)
     d2_obs <- (f1 / f)^2 - f2 / f
-    tt <- radmix_ref_terms(inp$g, inp$n, q, p)
-    d2_em <- tt$a / tt$qp + tt$b / (1 - tt$qp)
-    # floored at a quarter of the complete-data curvature, 0 without data
-    w <- ifelse(inp$g$obs, pmax(d2_obs, 0.25 * d2_em), 0)
+    # floored at zero, 0 without data
+    w <- ifelse(inp$g$obs, pmax(d2_obs, 0), 0)
     hess_q <- array(0, c(k, k, 70))
     for (i in 1:70) hess_q[, , i] <- p %*% (w[i, ] * t(p))
     hess_p <- array(0, c(k, k, 301))
@@ -649,10 +651,10 @@ test_that("gl_curvature = \"observed\" gives the floored observed curvature", {
     expect_identical(radmix_grad_q_cpp(obs_dat, q, p, 3), gq)
     expect_identical(radmix_grad_p_cpp(obs_dat, q, p, 3), gp)
   }
-  # the floor binds for some genotypes, and not for others
+  # the zero floor binds for some genotypes, and not for others
   has_data <- inp$g$obs
-  expect_true(any(has_data & d2_obs < 0.25 * d2_em))
-  expect_true(any(has_data & d2_obs > 0.25 * d2_em))
+  expect_true(any(has_data & d2_obs < 0))
+  expect_true(any(has_data & d2_obs > 0))
   # genotypes ignore the option (their two curvatures are the same)
   geno_dat <- radmix_prepare(radmix_test_gt(big$genotypes))
   geno_obs <- geno_dat
