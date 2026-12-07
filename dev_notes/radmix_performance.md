@@ -45,6 +45,8 @@ copies of the parameters to 10.
 | 2026-12-06 | Pair-Montgomery simultaneous inversion (Montgomery 1987) in `slice_coef()` (`pair_montgomery`, #61) | halves divisions per genotype in registers (zero extra arrays); 0.916–0.941x on HGDP K = 3–10 (1P/8P), 0.925–0.938x on AADR K = 5–8, 0.953–0.967x on GLs, 0.886–0.952x on mixed P+E (`4P+4E`, `8P+8E`, `unpin16`, `8P+16E`), 0.780–0.830x on `8E`, 0.990x at K = 20; beats 2-vec/4-vec Montgomery and AVX2 `vrcpps`+NR | bit-identical on homozygotes, pseudohaploids and missing calls; <= 1 ULP on heterozygotes (`max|dQ| <= 1.5e-11`); thread-invariant |
 | 2026-12-06 | Zero-spill 2-locus register-blocked `qp = Q * P` (`slice_qp_pair()`, `slice_qp_one()`, `qp_reg_block`, #62) | 8-individual (2 `ymm`) chunks keep both loci's `qp` accumulators strictly in registers across `k = 0..K-1` and halve `qT` reads; 0.901x (`1P K=10`), 0.932–0.936x (`8P K=10–20`), 0.910–0.925x (`4P+4E`, `8P+8E` K=10), 0.934x (`8E K=10`), 0.953–0.979x (`K=3–5`) | bit-identical (`Q`, `P`, `LL` identical to `dev` and across 1 vs 8 threads) |
 | 2026-12-06 | Hoisted P-side `qq`, SIMD Q-side `hess_buffer()`, multiversioned 2-locus `loglik()`, and zero-padding `6x8` `hess_block()` (`hess_opt`) | closes the remaining `-march=native`/`-O3` gap and upgrades `hess_block()` to 12 `ymm` accumulators with exact `4/2/1` tail strips; 0.903x (`8P K=10`), 0.863x (`8P K=20`), 0.915x (`4P+4E K=10`), 0.906x (`8P+8E K=10`), 0.863x (`8P+8E K=20`), 0.955–0.960x (`8E K=10–20`), neutral at K = 3 | `Q` and `P` bit-identical (`max|dQ| = max|dP| = 0`), `LL` within 1 ULP (`1.5e-8` on `-1e8`), strictly thread-invariant |
+| 2026-12-07 | 2× step-damped QN retries (`scale = 1.0, 0.5, 0.25` from `x1`), `GL_CURV_FLOOR = 0.0` for `gl_curvature = "observed"`, and fused KKT optimality check (`radmix_qn_damp`, `0.3.0.9001`, adapted from `admixer`) | 1.00x bit-identical when 0 rejections; on harder called fits (`HGDP K=10–15`, `AADR K=8`) 0.84–0.95x and +45 LL on stalled AADR K=8; on GLs K=5 (0.5×–4× + mixed), `complete` 0.563x (237 vs 1,658 rej, +195 mean dLL) and `observed` with `GL_CURV_FLOOR = 0.0` 0.494x (83 vs 918 rej, +41 mean dLL; 3.28x faster than `complete` baseline) | bit-identical on zero-rejection fits; equal or better optima on rejected/GL fits; thread-invariant |
+| 2026-12-07 | Single-precision `6x16` AVX2 register-blocked Hessians for called genotypes with `K >= 8` (`radmix_hess_f32`, `0.3.0.9002`, inspired by `admixer --hess-float`; gradients, LL, QP solves, EM and GLs stay in `double`) | per-pass: 0.91–0.94x at K = 8 (`8P`), 0.85–0.93x at K = 10 (`1P`/`8P`/`8P+8E`/`8E`), 0.80x at K = 15 (`8P`), 0.76–0.82x at K = 20 (`8P`/`8P+8E`/`8E`); whole-fit wall time 0.62–0.70x at K = 10–20 (and stacked with `radmix_qn_damp` on `HGDP K=15`: 0/33 rejections, 5 damped) | `K < 8` and all GLs strictly bit-identical; `K >= 8` `max|dQ| ~ 3e-5` (at `rtol = 1e-8`), `|dLL| <= 0.3` on `-1e8` (often higher LL), strictly thread-invariant across 1, 8 and 16 threads |
 
 The changes of 13 and 15 November were made on the branches `newspeed` and
 `supervised` (from b5999cc), measured on the desktop on 15 November, and
@@ -450,25 +452,13 @@ Listed so that they are not retried without new evidence.
 - (Done 2026-11-13, folded into the next Q update rather than P, as that
   pass reads the same (q, p): 4 passes instead of 5 per accepted
   iteration.)
-- admixer's damped retries of a rejected quasi-Newton step (1.2-4.2x on
-  hard data there, nothing elsewhere; ours accepted 16 of 16 steps on HGDP
-  quick): a clean midpoint retry `0.5 * (x_qn + x2)` prototype is saved in
-  `dev_notes/radmix_qn_retry/qn3_ret1.patch` (screening on 5 Dec 2026: 1.00x
-  bit-identical with zero rejections, 0.91-0.96x on `EUR_K3`/`HGDP_K10`/
-  `AADR_K5`, and 0.77x on overspecified `GL_d2_K5_obs`; benchmark on genotype
-  likelihoods in the desktop queue). Also admixer's mini-batch warm-up
-  between EM and the main loop (there, K = 5 28.8 to ~20 s, K = 20 126.7 to
-  54.7 s).
+- (Done 2026-12-07, `radmix_qn_damp` and `radmix_hess_f32`, with explicit permission from Anders Albrechtsen): 2× step-damped QN retries (`scale = 1.0, 0.5, 0.25` outperformed `mid1`/`mid2` on both genotypes and GLs), `GL_CURV_FLOOR = 0.0` on `gl_curvature = "observed"`, and `6x16` single-precision Hessians for called genotypes at `K >= 8` (78 `vfmadd*ps` AVX2 FMA instructions). `admixer`'s mini-batch warm-up remains deferred (benchmark-gated; earlier subset warm-up had mode-quality regressions).
 - (Done 2026-11-15: `MIN_Q_TASKS` = 128, see "Tiles and the OpenMP
   schedule"; `TILE_J` and the schedule were measured and kept. They can
   still be set at compile time, `-DRADMIX_MIN_Q_TASKS`, `-DRADMIX_TILE_J`
   and `-DRADMIX_OMP_SCHEDULE`, for benchmarks.)
 - (Done 2026-11-18: the fused pass of supervised fits, split between the
   free individuals and the references, see above.)
-- Note on `admixer`-derived ideas (damped QN retries, mini-batch warm-up,
-  single-precision Hessians): `admixer` is currently an unpublished preview,
-  so we are intentionally holding off on borrowing ideas from it until it
-  is published and can be properly credited (Andrea, 6 Dec 2026).
 
 ## How to measure
 

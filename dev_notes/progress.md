@@ -5,6 +5,63 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-07 (laptopX1gen14 + manica01): Targeted `admixer` speed & diagnostics integration (4 stacked PRs off `dev`)
+
+- **Done:** following explicit author permission from Anders Albrechtsen
+  (`aalbrechtsen/admixer` v0.2.13, MIT), benchmarked QN damping variants,
+  `GL_CURV_FLOOR = 0.0`, `n_em_iter = 0`, and single-precision blocked
+  Hessians on `manica01` (444 `-O2` runs across HGDP, AADR, and 5 simulated
+  `gl_tibble` datasets at 0.5×–4× + mixed coverage, P-cores, E-cores, and
+  mixed P+E), and implemented four cleanly stacked branches off `dev`
+  (`391ec8a`, `0.3.0`):
+  1. `radmix_qn_damp` (`0.3.0.9001`): 2× step-damped QN retries
+     (`scale = 1.0, 0.5, 0.25` from `x1`), `GL_CURV_FLOOR = 0.0` for
+     `gl_curvature = "observed"`, and fused single-pass first-order KKT
+     optimality check (logged in `verbose = TRUE`).
+  2. `radmix_hess_f32` (`0.3.0.9002`): single-precision (`float`) `6x16`
+     AVX2 FMA register-blocked Hessians for called genotypes with `K >= 8`
+     (78 `vfmadd*ps` instructions; gradients, log-likelihoods, QP solves,
+     EM, `grad_q()`/`grad_p()`, and all GL fits stay in `double`).
+  3. `radmix_nconv` (`0.3.0.9003`): early-stopping multi-start convergence
+     testing (`n_conv`, `conv_tol = 0.01`, reusing `n_runs` as cap),
+     `conv_table` + `conv_reached`, standalone `gt_admix_conv()`, and shared
+     Hungarian solver header `src/radmix_lsap.h`.
+  4. `radmix_evaladmix` (`0.3.0.9004`): standalone `gt_evaladmix()`
+     implementing the corrected evalAdmix estimator (Garcia-Erill &
+     Albrechtsen 2020; van Waaij et al. 2023) for diploid, pseudohaploid,
+     mixed ploidy, and genotype likelihoods (`~24 N^2` bytes peak memory,
+     OpenMP row-strip parallelism), with `print()`, `summary()`, `tidy()`,
+     and `autoplot(..., with_barplot = TRUE)`.
+- **Where:** local stacked branches `radmix_qn_damp` → `radmix_hess_f32` →
+  `radmix_nconv` → `radmix_evaladmix` (worktrees in
+  `~/project_temp/claude/tidygenclust/wt_*` on `laptopX1gen14`; ready to
+  push and open PRs to `dev` once Andrea confirms timing with `0.3.0` CRAN).
+- **Result:**
+  - Benchmarks (`manica01`, `-O2` separate libraries, balanced repeats):
+    `scale2` beats `mid1`/`mid2` (`HGDP K=10–15` 0.84–0.95x, `AADR K=8`
+    +45 LL, GLs `complete` K=5 0.563x / +195 mean dLL); `scale2 + GL_CURV_FLOOR=0`
+    on `observed` GLs K=5 is 0.494x (3.28x faster than `complete` baseline,
+    +41 mean dLL); `n_em_iter = 0` regressed LL (-81 on `scale2`), so
+    `n_em_iter = 5` kept. `hess_f32` is 0.91–0.94x/pass at K=8, 0.85–0.93x
+    at K=10, 0.80x at K=15, 0.76–0.82x at K=20 (0.62–0.70x wall time at
+    K=10–20, strictly thread-invariant across 1, 8, 16 threads); stacked
+    with `scale2` on `HGDP K=15`, rejections dropped from 14 to 0/33 (5
+    damped).
+  - Verification on top of stack (`0.3.0.9004`): 0 lints on all touched
+    files, `devtools::test()` 4,190 PASS / 0 FAIL / 0 WARN / 4 pre-existing
+    skips, `R CMD check` clean, and end-to-end `tidypopgl::gl_tbl` check
+    (`gt_radmix(..., n_conv = 2)`, `gt_admix_conv()`, `gt_evaladmix()`,
+    `summary()`, `tidy()`, `autoplot(..., with_barplot = TRUE)`) passed on
+    `manica01`.
+- **Decision:** targeted integration of `admixer`'s best speed and
+  diagnostic features into `gt_radmix()` with MIT attribution (`cph` for
+  Anders Albrechtsen in `DESCRIPTION`, `inst/COPYRIGHTS`, file headers, and
+  roxygen `@references`); keep `n_runs` as the cap for `n_conv` (no
+  separate `max_runs`); defer mini-batch warm-up, split-merge `--search`,
+  and parental/paired ancestry (Andrea, 7 Dec 2026).
+- **Notes changed:** `radmix_performance.md`, `progress.md`, `handover.md`,
+  `summary.md`.
+
 ## 2026-12-06 (laptopX1gen14): Prepare `0.3.0` for CRAN and run remote checks (`cran-fixes-2026-12-06`)
 
 - **Done:** ran all local pre-submission checks on `dev` (`27e5fdb`:

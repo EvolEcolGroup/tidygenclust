@@ -1,18 +1,26 @@
 # tidygenclust: handover
 
-Updated 2026-12-06. `0.3.0` is prepared and merged to `dev` and `main`
+Updated 2026-12-07. `0.3.0` is prepared and merged to `dev` and `main`
 after passing local `--as-cran`, R-hub (`linux`, `m1-san`, `macos-arm64`,
 `windows`), mac-builder (R 4.6.1 Patched) and win-builder (R-devel) checks
-(`dev_notes/cran_checks_2026-12-06.md`). Includes PR #58 (`cleanup`),
-PRs #60–#63 (`gt_radmix()` speed-ups), and PR #64
-(`benchmark-fastmixture2`). Ready for Andrea to run
-`devtools::submit_cran()` from `main`. `summary.md` first. History is in
-`progress.md`; designs are in the topic documents listed in `README.md`.
+(`dev_notes/cran_checks_2026-12-06.md`). Ready for Andrea to run
+`devtools::submit_cran()` from `main`. In addition, four post-`0.3.0`
+branches integrating `admixer`'s speed-ups and diagnostics (`radmix_qn_damp`
+→ `radmix_hess_f32` → `radmix_nconv` → `radmix_evaladmix`, `0.3.0.9001`–
+`0.3.0.9004`) are implemented, benchmarked on `manica01`, stacked cleanly
+off `dev`, and verified (4,190 PASS / 0 FAIL / 0 WARN, `R CMD check` clean,
+and end-to-end `tidypopgl::gl_tbl` verified on `manica01`). `summary.md`
+first. History is in `progress.md`; designs are in the topic documents
+listed in `README.md`.
 
 ## Branches
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
+| `radmix_qn_damp` | PR 1 (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (391ec8a) | no (ready) | no |
+| `radmix_hess_f32` | PR 2 (`0.3.0.9002`): `6x16` float Hessians for called genotypes (`K >= 8`) | `radmix_qn_damp` | no (ready) | no |
+| `radmix_nconv` | PR 3 (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h` | `radmix_hess_f32` | no (ready) | no |
+| `radmix_evaladmix` | PR 4 (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot` | `radmix_nconv` | no (ready) | no |
 | `cran_submission_0.3.0` | `0.3.0` commit (`a46d833`) for R-hub run `47696402849` | `dev` (27e5fdb) | yes | delete after CRAN acceptance |
 | `cran_submission` | earlier `0.2.0` R-hub run (`3a3b88c`) | `main` | yes | delete after CRAN acceptance |
 | `benchmark-fastmixture2` | updated HGDP benchmark numbers on `manica01` (`0.2.0.9006`) + `fastmixture2` `2.3.0` | `dev` (27e5fdb) | yes | yes (#64): delete |
@@ -28,15 +36,20 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
 
 ## Next tasks
 
-### 0. **P1** [andrea] submit `0.3.0` to CRAN from `main`
+### 0. **P1** [andrea] submit `0.3.0` to CRAN from `main`, and push/merge the 4 stacked `admixer` PRs to `dev`
 
 - From a clean checkout of `main` (`Version: 0.3.0`, `NEWS.md` heading
   `# tidygenclust 0.3.0`, `cran-comments.md` updated), run
   `devtools::submit_cran()` (or `devtools::release()`) and confirm the
   CRAN email.
-- After acceptance: tag the release (`usethis::use_github_release()`),
-  delete remote branches `cran_submission` and `cran_submission_0.3.0`,
-  and bump `dev` to a development version (`usethis::use_dev_version()`).
+- Push and open/merge the 4 stacked post-`0.3.0` branches into `dev` in
+  order (`radmix_qn_damp` → `radmix_hess_f32` → `radmix_nconv` →
+  `radmix_evaladmix`, versions `0.3.0.9001`–`0.3.0.9004`), either right
+  away (since `main` is independent) or after CRAN acceptance. Once merged,
+  remove local worktrees `~/project_temp/claude/tidygenclust/wt_*` and
+  `admixer_ref` on `laptopX1gen14`.
+- After CRAN acceptance: tag the release (`usethis::use_github_release()`),
+  delete remote branches `cran_submission` and `cran_submission_0.3.0`.
 
 ### 1. **P2** [desktop] sanitizers at scale (after the submission)
 
@@ -84,16 +97,11 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   h on 8 cores; report every sanitizer message with its stack. R-hub's
   m1-san and a local GCC UBSan run (28 Nov) only covered the small test
   data.
-- **P3** [desktop] benchmark `dev_notes/radmix_qn_retry/qn3_ret1.patch`
-  (damped midpoint retry `0.5 * (x_qn + x2)` on rejected QN steps) against
-  `dev` on genotype likelihoods (`gl_tibble` across depths 0.5x–4x,
-  `gl_curvature = "complete"` and `"observed"`, K = 2–8, multiple seeds,
-  checking speed and log-likelihood / mode quality; see
-  `dev_notes/radmix_qn_retry/README.md`).
 - On manica01, `~/project_temp/claude/tidygenclust/stream/`
   holds the builds (`work/`), the 1.5 GB benchmark data (`data/`), the
   article's data (`mid/`, 6 GB; `large/`, 62 GB) and the driver: delete
-  them once the article is final.
+  them once the article is final. (`admixer_bench/` was already deleted on
+  7 Dec 2026.)
 
 ## Backlog
 
@@ -113,8 +121,7 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   decide.
 - Bootstrap standard errors, as ADMIXTURE's `-B`.
 - Speed leads in `radmix_performance.md` ("Leads not pursued yet"):
-  `-march=native` gap, `-O3`, admixer's damped retries, single-precision
-  Hessians for K >= 8.
+  `-march=native` gap (~1–2%), admixer's mini-batch warm-up (benchmark-gated).
 - Genotype likelihoods: an EM-based PCA (PCAngsd's iterations) for the
   SVD start; `loglik()` of
   likelihoods runs in baseline code (only used after a rejected
