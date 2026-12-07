@@ -13,11 +13,12 @@
 // the deviance and genotype likelihoods below are new. The quadratic
 // programs and the projections that they call are still translations of
 // OpenADMIXTURE.jl (radmix_qp_sweep.cpp, radmix_projections.cpp). The
-// zero-clamped observed curvature for genotype likelihoods (slice_coef())
-// and the first-order KKT optimality check (kkt_residual()) are adapted
-// from src/beagle.hpp and src/model.hpp of admixer
-// (https://github.com/aalbrechtsen/admixer; Copyright (c) 2026
-// aalbrechtsen, MIT licence, see inst/COPYRIGHTS).
+// zero-clamped observed curvature for genotype likelihoods (slice_coef()),
+// the first-order KKT optimality check (kkt_residual()), and the
+// single-precision blocked Hessian accumulation for called genotypes with
+// K >= 8 (hess_block_f32()) are adapted from src/beagle.hpp and
+// src/model.hpp of admixer (https://github.com/aalbrechtsen/admixer;
+// Copyright (c) 2026 aalbrechtsen, MIT licence, see inst/COPYRIGHTS).
 //
 // Per-genotype quantities
 // -----------------------
@@ -178,20 +179,22 @@ namespace radmix {
 // TILE_I == LOG_BATCH^2, and the padding of odd ranges of loci on the P side
 // needs TILE_J to be even (see accum_p_block()).
 //
-// TILE_J, MIN_Q_TASKS (below), the OpenMP schedule of the passes and
-// HESS_BLOCK_MIN_K (below) can be changed at compile time, for benchmarks
-// only (e.g. -DRADMIX_TILE_J=32 -DRADMIX_MIN_Q_TASKS=64
-// -DRADMIX_OMP_SCHEDULE=guided -DRADMIX_HESS_BLOCK_MIN_K=5 in the CXXFLAGS
+// TILE_J, MIN_Q_TASKS (below), the OpenMP schedule of the passes,
+// HESS_BLOCK_MIN_K and HESS_F32_MIN_K (below) can be changed at compile
+// time, for benchmarks only (e.g. -DRADMIX_TILE_J=32
+// -DRADMIX_MIN_Q_TASKS=64 -DRADMIX_OMP_SCHEDULE=guided
+// -DRADMIX_HESS_BLOCK_MIN_K=5 -DRADMIX_HESS_F32_MIN_K=8 in the CXXFLAGS
 // of a private Makevars). On the desktop (i9-13900, 8 threads, HGDP K = 5
 // and 10, 15 Nov 2026), MIN_Q_TASKS = 128 made fits 3-6% faster than 32,
 // and 2-3% faster on 1 thread; TILE_J = 32 changed nothing, and a guided
 // schedule was 5-7% slower than the dynamic one. The schedule never
 // changes the results (each block is processed start to finish by one
 // thread). TILE_J changes the partial sums of loglik() and deviance(),
-// MIN_Q_TASKS the segments of the Q side, and HESS_BLOCK_MIN_K the order in
-// which the Hessians are summed, so with other values results differ by
-// rounding (and test_radmix_kernels.R, which checks the segments of the
-// default, fails), but they are still the same for any number of threads.
+// MIN_Q_TASKS the segments of the Q side, and HESS_BLOCK_MIN_K /
+// HESS_F32_MIN_K the order and precision in which the Hessians are summed,
+// so with other values results differ by rounding (and
+// test_radmix_kernels.R, which checks the segments of the default, fails),
+// but they are still the same for any number of threads.
 #ifndef RADMIX_TILE_J
 #define RADMIX_TILE_J 64
 #endif
@@ -203,6 +206,9 @@ namespace radmix {
 #endif
 #ifndef RADMIX_HESS_BLOCK_MIN_K
 #define RADMIX_HESS_BLOCK_MIN_K 7
+#endif
+#ifndef RADMIX_HESS_F32_MIN_K
+#define RADMIX_HESS_F32_MIN_K 8
 #endif
 static const size_t TILE_I = 64;
 static const size_t TILE_J = RADMIX_TILE_J;
@@ -227,17 +233,25 @@ static const size_t TILE_J = RADMIX_TILE_J;
 // 0.86-0.94 of the time per iteration at K = 8-12, and the P side then
 // 0.88-0.93 of the rest, with identical iterations and estimates within
 // 3e-12; K = 7 gained 6%, K = 6 and below nothing, so they keep the plain
-// loops. (In single precision, the blocked sums were no faster per
-// iteration than in double precision, and changed the paths of the fits;
-// blocks of 6 pairs, 12 accumulators, were 1.3-1.4 times slower than blocks
-// of 4; adding the gradients to the Q-side blocks gained nothing.)
+// loops. For called genotypes in Newton updates with K >= HESS_F32_MIN_K
+// (8), inspired by admixer's --hess-float (Anders Albrechtsen, MIT licence),
+// widening the register tile from 6x8 doubles to 6x16 floats (still 12 ymm
+// AVX2 accumulators, 8 floats per FMA, half the L1 buffer size) cuts
+// per-pass time by 6-20% across K = 8-20 while keeping gradients,
+// log-likelihoods, QP solves, EM, genotype-likelihood fits and exact
+// derivative queries (grad_q(), grad_p()) strictly in double precision.
+// (An earlier single-precision test kept HB_V = 8 and did not widen the
+// vector strip; adding the gradients to the Q-side blocks gained nothing.)
 static const int HESS_BLOCK_MIN_K = RADMIX_HESS_BLOCK_MIN_K;
+static const int HESS_F32_MIN_K = RADMIX_HESS_F32_MIN_K;
 // the sizes of the blocks (see above): HB_L buffered loci (Q side; the P
 // side buffers all the individuals of a tile), HB_P pairs (k, k2), and HB_V
-// individuals (Q side; loci on the P side) per group of accumulators
+// (or HB_V_F32 in single precision) individuals (Q side; loci on the P
+// side) per group of accumulators
 static const int HB_L = 16;
 static const int HB_P = 6;
 static const int HB_V = 8;
+static const int HB_V_F32 = 16;
 static inline size_t hess_pairs_pad(size_t n_pair) {
   return n_pair;
 }
@@ -321,7 +335,91 @@ static RADMIX_INLINE void hess_buffer(const double* __restrict d2,
   }
   for (; pr < npair_pad; pr++) c[pr] = 0.0;
 }
+
+// Single-precision (float) blocked Hessians for called genotypes with
+// K >= HESS_F32_MIN_K (inspired by admixer --hess-float): accumulates
+// d2 * p_k * p_k2 (or q_k * q_k2) in 6x16 float register blocks (12 ymm
+// registers, 8 floats per AVX2 FMA = 2x throughput and half the L1 buffer
+// size) and adds into double-precision hT / hp. Gradients, log-likelihoods,
+// QP solves, EM, genotype-likelihood fits and grad_q()/grad_p() stay in
+// double.
+template <int NP>
+static RADMIX_INLINE void hess_strip_f32(const float* __restrict d2b,
+                                         const float* __restrict ppb, int nl,
+                                         size_t pr, size_t npair_pad,
+                                         size_t ni_pad,
+                                         double* __restrict hT) {
+  for (size_t ii0 = 0; ii0 < ni_pad; ii0 += HB_V_F32) {
+    float acc[NP][HB_V_F32];
+#pragma GCC unroll 6
+    for (int q = 0; q < NP; q++)
+#pragma omp simd
+      for (int v = 0; v < HB_V_F32; v++) acc[q][v] = 0.0f;
+    for (int l = 0; l < nl; l++) {
+      const float* __restrict x = d2b + (size_t) l * TILE_I + ii0;
+      const float* __restrict c = ppb + (size_t) l * npair_pad + pr;
+#pragma GCC unroll 6
+      for (int q = 0; q < NP; q++) {
+        const float cq = c[q];
+#pragma omp simd
+        for (int v = 0; v < HB_V_F32; v++) acc[q][v] += x[v] * cq;
+      }
+    }
+#pragma GCC unroll 6
+    for (int q = 0; q < NP; q++) {
+      double* __restrict h = hT + TILE_I * (pr + (size_t) q) + ii0;
+#pragma omp simd
+      for (int v = 0; v < HB_V_F32; v++) h[v] += (double) acc[q][v];
+    }
+  }
+}
+
+static RADMIX_INLINE void hess_block_f32(const float* __restrict d2b,
+                                         const float* __restrict ppb, int nl,
+                                         size_t n_pair, size_t npair_pad,
+                                         size_t ni, double* __restrict hT) {
+  const size_t ni_pad = (ni + HB_V_F32 - 1) / HB_V_F32 * HB_V_F32;
+  size_t pr = 0;
+  for (; pr + HB_P <= n_pair; pr += HB_P)
+    hess_strip_f32<HB_P>(d2b, ppb, nl, pr, npair_pad, ni_pad, hT);
+  if (pr + 4 <= n_pair) {
+    hess_strip_f32<4>(d2b, ppb, nl, pr, npair_pad, ni_pad, hT);
+    pr += 4;
+  }
+  if (pr + 2 <= n_pair) {
+    hess_strip_f32<2>(d2b, ppb, nl, pr, npair_pad, ni_pad, hT);
+    pr += 2;
+  }
+  if (pr < n_pair)
+    hess_strip_f32<1>(d2b, ppb, nl, pr, npair_pad, ni_pad, hT);
+}
+
+static RADMIX_INLINE void hess_buffer_f32(const double* __restrict d2,
+                                          const double* __restrict pj,
+                                          int K, size_t ni, int l,
+                                          float* __restrict d2b,
+                                          float* __restrict ppb,
+                                          size_t npair_pad) {
+  float* __restrict x = d2b + (size_t) l * TILE_I;
+#pragma omp simd
+  for (size_t ii = 0; ii < ni; ii++) x[ii] = (float) d2[ii];
+  for (size_t ii = ni; ii < TILE_I; ii++) x[ii] = 0.0f;
+  float* __restrict c = ppb + (size_t) l * npair_pad;
+  size_t pr = 0;
+  for (int k = 0; k < K; k++) {
+    const float pk = (float) pj[k];
+    const int len = K - k;
+    const double* __restrict pjk = pj + k;
+    float* __restrict ck = c + pr;
+#pragma omp simd
+    for (int d = 0; d < len; d++) ck[d] = pk * (float) pjk[d];
+    pr += (size_t) len;
+  }
+  for (; pr < npair_pad; pr++) c[pr] = 0.0f;
+}
 static_assert(TILE_J % 2 == 0, "TILE_J must be even");
+static_assert(TILE_I % HB_V_F32 == 0, "TILE_I must be a multiple of HB_V_F32");
+static_assert(TILE_J % HB_V_F32 == 0, "TILE_J must be a multiple of HB_V_F32");
 // (the blocked P-side Hessians store the d2 of a block of loci in rows of
 // TILE_I values)
 static_assert(TILE_J <= TILE_I, "TILE_J must not exceed TILE_I");
@@ -1071,15 +1169,16 @@ static RADMIX_INLINE double loglik_slice_q(size_t ni, Slice& s) {
 // accumulator once for two loci (see "Layout of the work" at the top).
 // BLOCK (with NEWTON): the Hessian sums are register-blocked (see
 // HESS_BLOCK_MIN_K), with the buffers in hB (HB_L x (TILE_I + npair_pad)
-// doubles).
-template <bool NEWTON, bool GL, bool LOGLIK, bool BLOCK>
+// doubles) or, when HESS_F32 is true (called genotypes with
+// K >= HESS_F32_MIN_K in Newton updates), in hBf (floats).
+template <bool NEWTON, bool GL, bool LOGLIK, bool BLOCK, bool HESS_F32 = false>
 RADMIX_MULTIVERSION
 static double accum_q_block(const GenoView& geno, const double* qT,
                             const double* p, int K, size_t i0, size_t i1,
                             size_t j0, size_t j1, double* grad,
                             double* hess, Slice* s, double* gT, double* hT,
-                            double* hB, const size_t* free_idx, size_t ldq,
-                            bool init, bool out, double ll0) {
+                            double* hB, float* hBf, const size_t* free_idx,
+                            size_t ldq, bool init, bool out, double ll0) {
   const size_t ni = i1 - i0, KK = (size_t) K * K;
   // the log-likelihood alone (see above): qp and the genotypes of each
   // slice, and its log-likelihood, in the order of the loci as below (EM
@@ -1110,7 +1209,9 @@ static double accum_q_block(const GenoView& geno, const double* qT,
   // groups as in one run over all of them, and the sums are the same)
   const size_t npair_pad = hess_pairs_pad(n_pair);
   double* d2b = hB;
-  double* ppb = BLOCK ? hB + HB_L * TILE_I : nullptr;
+  double* ppb = (BLOCK && !HESS_F32) ? hB + HB_L * TILE_I : nullptr;
+  float* d2bf = hBf;
+  float* ppbf = (BLOCK && HESS_F32) ? hBf + HB_L * TILE_I : nullptr;
   int nl = 0;
   // the coefficients of the two loci of each step (s[0] for locus j, s[1]
   // for locus j + 1); a and b are used by EM, d1 and d2 by Newton
@@ -1167,12 +1268,22 @@ static double accum_q_block(const GenoView& geno, const double* qT,
       if (BLOCK) {
         // buffer the two loci (the padding locus has d2 = 0), and add up
         // the buffered loci every HB_L loci and at the end
-        hess_buffer(d21, pj, K, ni, nl, d2b, ppb, npair_pad);
-        hess_buffer(d22, pj2, K, ni, nl + 1, d2b, ppb, npair_pad);
-        nl += 2;
-        if (nl == HB_L || j + 2 >= j1) {
-          hess_block(d2b, ppb, nl, n_pair, npair_pad, ni, hT);
-          nl = 0;
+        if (HESS_F32) {
+          hess_buffer_f32(d21, pj, K, ni, nl, d2bf, ppbf, npair_pad);
+          hess_buffer_f32(d22, pj2, K, ni, nl + 1, d2bf, ppbf, npair_pad);
+          nl += 2;
+          if (nl == HB_L || j + 2 >= j1) {
+            hess_block_f32(d2bf, ppbf, nl, n_pair, npair_pad, ni, hT);
+            nl = 0;
+          }
+        } else {
+          hess_buffer(d21, pj, K, ni, nl, d2b, ppb, npair_pad);
+          hess_buffer(d22, pj2, K, ni, nl + 1, d2b, ppb, npair_pad);
+          nl += 2;
+          if (nl == HB_L || j + 2 >= j1) {
+            hess_block(d2b, ppb, nl, n_pair, npair_pad, ni, hT);
+            nl = 0;
+          }
         }
       } else {
         // the products of the frequencies do not depend on the
@@ -1312,12 +1423,13 @@ template <bool NEWTON, bool LOGLIK, class Finish>
 static void q_side_stream(const GenoView& geno, const double* qT,
                           const double* p, int K, int n_cores, double* ll,
                           Finish finish, const size_t* free_idx,
-                          size_t n_free);
+                          size_t n_free, bool allow_hess_f32 = false);
 
 template <bool NEWTON, bool LOGLIK, class Finish>
 static void q_side(const GenoView& geno, const double* qT, const double* p,
                    int K, int n_cores, double* ll, Finish finish,
-                   const size_t* free_idx = nullptr, size_t n_free = 0) {
+                   const size_t* free_idx = nullptr, size_t n_free = 0,
+                   bool allow_hess_f32 = false) {
   // streaming, or chunks in memory with one segment (see "Chunks in
   // memory" in radmix_geno_access.h)
   if (geno.stream() ||
@@ -1325,7 +1437,7 @@ static void q_side(const GenoView& geno, const double* qT, const double* p,
        q_segments(free_idx == nullptr ? geno.nrow() : n_free, geno.ncol()) ==
          1)) {
     q_side_stream<NEWTON, LOGLIK>(geno, qT, p, K, n_cores, ll, finish,
-                                  free_idx, n_free);
+                                  free_idx, n_free, allow_hess_f32);
     return;
   }
   // whether the pass computes sums (anything but the log-likelihood alone)
@@ -1344,13 +1456,18 @@ static void q_side(const GenoView& geno, const double* qT, const double* p,
   // (one segment: bl)
   std::vector<double> ll_part(LOGLIK ? n_seg * nbi : 0);
   // the accumulation function for the kind of data (see slice_gl())
-  // (with the blocked Hessians from HESS_BLOCK_MIN_K)
+  // (with the blocked Hessians from HESS_BLOCK_MIN_K, and single-precision
+  // float blocked Hessians from HESS_F32_MIN_K for called genotypes in
+  // Newton updates)
   const bool block = NEWTON && K >= HESS_BLOCK_MIN_K;
+  const bool hess_f32 =
+    allow_hess_f32 && block && !geno.is_gl() && K >= HESS_F32_MIN_K;
   const auto accum = geno.is_gl() ?
-    (block ? accum_q_block<NEWTON, true, LOGLIK, true> :
-     accum_q_block<NEWTON, true, LOGLIK, false>) :
-    (block ? accum_q_block<NEWTON, false, LOGLIK, true> :
-     accum_q_block<NEWTON, false, LOGLIK, false>);
+    (block ? accum_q_block<NEWTON, true, LOGLIK, true, false> :
+     accum_q_block<NEWTON, true, LOGLIK, false, false>) :
+    (hess_f32 ? accum_q_block<NEWTON, false, LOGLIK, true, true> :
+     block ? accum_q_block<NEWTON, false, LOGLIK, true, false> :
+     accum_q_block<NEWTON, false, LOGLIK, false, false>);
 #pragma omp parallel num_threads(n_cores)
 {
   // thread-local buffers: two slices, the accumulators, and the sums of one
@@ -1358,8 +1475,9 @@ static void q_side(const GenoView& geno, const double* qT, const double* p,
   Slice s[2];
   std::vector<double> gT(SUMS ? K * TILE_I : 0);
   std::vector<double> hT(NEWTON ? n_pair * TILE_I : 0);
-  std::vector<double> hB(
-    block ? HB_L * (TILE_I + hess_pairs_pad(n_pair)) : 0);
+  const size_t hb_n = block ? HB_L * (TILE_I + hess_pairs_pad(n_pair)) : 0;
+  std::vector<double> hB((block && !hess_f32) ? hb_n : 0);
+  std::vector<float> hBf(hess_f32 ? hb_n : 0);
   std::vector<double> grad(SUMS ? K * TILE_I : 0);
   std::vector<double> hess(NEWTON ? KK * TILE_I : 0);
   if (n_seg > 1) {
@@ -1376,8 +1494,8 @@ static void q_side(const GenoView& geno, const double* qT, const double* p,
         geno, qT, p, K, i0, i1, j0, j1,
         SUMS ? &grad_part[K * (seg * I + i0)] : NULL,
         NEWTON ? &hess_part[KK * (seg * I + i0)] : NULL, s, gT.data(),
-        NEWTON ? hT.data() : NULL, block ? hB.data() : NULL, free_idx, I,
-        true, true, 0.0);
+        NEWTON ? hT.data() : NULL, (block && !hess_f32) ? hB.data() : NULL,
+        hess_f32 ? hBf.data() : NULL, free_idx, I, true, true, 0.0);
       if (LOGLIK) ll_part[t] = ll_task;
     }
     // (the implicit barrier at the end of the loop above guarantees that
@@ -1392,8 +1510,8 @@ static void q_side(const GenoView& geno, const double* qT, const double* p,
       const double ll_task = accum(
         geno, qT, p, K, i0, i1, 0, J, grad.data(),
         NEWTON ? hess.data() : NULL, s, gT.data(),
-        NEWTON ? hT.data() : NULL, block ? hB.data() : NULL, free_idx, I,
-        true, true, 0.0);
+        NEWTON ? hT.data() : NULL, (block && !hess_f32) ? hB.data() : NULL,
+        hess_f32 ? hBf.data() : NULL, free_idx, I, true, true, 0.0);
       if (LOGLIK) ll_part[bl] = ll_task;
     } else if (SUMS) {
       // add up the partial sums of the segments, always in segment order
@@ -1436,7 +1554,7 @@ template <bool NEWTON, bool LOGLIK, class Finish>
 static void q_side_stream(const GenoView& geno, const double* qT,
                           const double* p, int K, int n_cores, double* ll,
                           Finish finish, const size_t* free_idx,
-                          size_t n_free) {
+                          size_t n_free, bool allow_hess_f32) {
   // the dimensions, blocks and segments of q_side()
   const bool SUMS = NEWTON || !LOGLIK;
   const size_t I = free_idx == nullptr ? geno.nrow() : n_free;
@@ -1447,13 +1565,17 @@ static void q_side_stream(const GenoView& geno, const double* qT,
   // GenoView::direction())
   geno.direction(true);
   // the accumulation function, as in q_side() (with the blocked Hessians
-  // from HESS_BLOCK_MIN_K), and the size of the buffers of the blocks
+  // from HESS_BLOCK_MIN_K, and float Hessians from HESS_F32_MIN_K for
+  // called genotypes in Newton updates), and the size of the buffers
   const bool block = NEWTON && K >= HESS_BLOCK_MIN_K;
+  const bool hess_f32 =
+    allow_hess_f32 && block && !geno.is_gl() && K >= HESS_F32_MIN_K;
   const auto accum = geno.is_gl() ?
-    (block ? accum_q_block<NEWTON, true, LOGLIK, true> :
-     accum_q_block<NEWTON, true, LOGLIK, false>) :
-    (block ? accum_q_block<NEWTON, false, LOGLIK, true> :
-     accum_q_block<NEWTON, false, LOGLIK, false>);
+    (block ? accum_q_block<NEWTON, true, LOGLIK, true, false> :
+     accum_q_block<NEWTON, true, LOGLIK, false, false>) :
+    (hess_f32 ? accum_q_block<NEWTON, false, LOGLIK, true, true> :
+     block ? accum_q_block<NEWTON, false, LOGLIK, true, false> :
+     accum_q_block<NEWTON, false, LOGLIK, false, false>);
   const size_t hb_size = block ? HB_L * (TILE_I + hess_pairs_pad(n_pair)) : 0;
   // the chunks, as ranges of loci, and (several segments) of segments
   std::vector<size_t> cut_j(1, 0), cut_seg(1, 0);
@@ -1515,7 +1637,8 @@ static void q_side_stream(const GenoView& geno, const double* qT,
       Slice s[2];
       std::vector<double> gT(SUMS ? K * TILE_I : 0);
       std::vector<double> hT(NEWTON ? n_pair * TILE_I : 0);
-      std::vector<double> hB(hb_size);
+      std::vector<double> hB((block && !hess_f32) ? hb_size : 0);
+      std::vector<float> hBf(hess_f32 ? hb_size : 0);
       std::vector<double> grad(last && SUMS ? K * TILE_I : 0);
       std::vector<double> hess(last && NEWTON ? KK * TILE_I : 0);
 #pragma omp for schedule(RADMIX_OMP_SCHEDULE)
@@ -1540,7 +1663,8 @@ static void q_side_stream(const GenoView& geno, const double* qT,
           last && SUMS ? grad.data() : NULL,
           last && NEWTON ? hess.data() : NULL, s,
           SUMS ? gT.data() : NULL, NEWTON ? hT.data() : NULL,
-          block ? hB.data() : NULL, free_idx, I, first, last,
+          (block && !hess_f32) ? hB.data() : NULL,
+          hess_f32 ? hBf.data() : NULL, free_idx, I, first, last,
           LOGLIK ? ll_part[bl] : 0.0);
         if (LOGLIK) ll_part[bl] = l;
         if (last && SUMS) finish(i0, i1, grad.data(), hess.data());
@@ -1562,7 +1686,8 @@ static void q_side_stream(const GenoView& geno, const double* qT,
       Slice s[2];
       std::vector<double> gT(SUMS ? K * TILE_I : 0);
       std::vector<double> hT(NEWTON ? n_pair * TILE_I : 0);
-      std::vector<double> hB(hb_size);
+      std::vector<double> hB((block && !hess_f32) ? hb_size : 0);
+      std::vector<float> hBf(hess_f32 ? hb_size : 0);
 #pragma omp for schedule(RADMIX_OMP_SCHEDULE)
       for (ptrdiff_t t = t0; t < t1; t++) {
         const size_t seg = t / nbi, bl = t % nbi;
@@ -1572,8 +1697,9 @@ static void q_side_stream(const GenoView& geno, const double* qT,
           geno, qT, p, K, i0, i1, j0, j1,
           SUMS ? &grad_part[K * (seg * I + i0)] : NULL,
           NEWTON ? &hess_part[KK * (seg * I + i0)] : NULL, s, gT.data(),
-          NEWTON ? hT.data() : NULL, block ? hB.data() : NULL, free_idx, I,
-          true, true, 0.0);
+          NEWTON ? hT.data() : NULL,
+          (block && !hess_f32) ? hB.data() : NULL,
+          hess_f32 ? hBf.data() : NULL, free_idx, I, true, true, 0.0);
         if (LOGLIK) ll_part[t] = l;
       }
 }
@@ -1659,15 +1785,17 @@ static std::vector<size_t> free_individuals(const unsigned char* fixed,
 // q_ki q_k2i of the tile formed once (qq, TILE_I x npair_pad), the d2 of the
 // tile and the loci of the block stored by individual (d2t, TILE_I x TILE_I,
 // one row per individual, one column per locus), and the sums of the block
-// in hp (n_pair x TILE_I, one column per locus), all in pB. The tiles are
-// still added in order, so the results do not depend on the number of
-// threads.
-template <bool NEWTON, bool GL, bool BLOCK>
+// in hp (n_pair x TILE_I, one column per locus), in pB (with HESS_F32, qq
+// and d2t are floats in pBf / qq_all_f and hp stays in double in pB). The
+// tiles are still added in order, so the results do not depend on the number
+// of threads.
+template <bool NEWTON, bool GL, bool BLOCK, bool HESS_F32 = false>
 RADMIX_MULTIVERSION
 static void accum_p_block(const GenoView& geno, const double* qT,
                           const double* p, int K, size_t j0, size_t j1,
                           double* out1, double* out2, Slice* s,
-                          double* pB, const double* qq_all) {
+                          double* pB, float* pBf, const double* qq_all,
+                          const float* qq_all_f) {
   const size_t I = geno.nrow(), nj = j1 - j0, KK = (size_t) K * K;
   // out2 holds a K x K matrix per locus with NEWTON, K values otherwise
   const size_t n2 = NEWTON ? KK : K;
@@ -1694,19 +1822,41 @@ static void accum_p_block(const GenoView& geno, const double* qT,
   // beyond the last locus stay at zero
   const size_t n_pair = (size_t) K * (K + 1) / 2;
   const size_t npair_pad = hess_pairs_pad(n_pair);
-  double* qq_tile = (BLOCK && qq_all == nullptr) ? pB : nullptr;
-  double* d2t = BLOCK ? (qq_all != nullptr ? pB : qq_tile + TILE_I * npair_pad)
-                      : nullptr;
-  double* hp = BLOCK ? d2t + TILE_I * TILE_I : nullptr;
+  double* qq_tile = (BLOCK && !HESS_F32 && qq_all == nullptr) ? pB : nullptr;
+  double* d2t = (BLOCK && !HESS_F32) ?
+    (qq_all != nullptr ? pB : qq_tile + TILE_I * npair_pad) : nullptr;
+  double* hp = BLOCK ? (HESS_F32 ? pB : d2t + TILE_I * TILE_I) : nullptr;
+  float* qq_tile_f =
+    (BLOCK && HESS_F32 && qq_all_f == nullptr) ? pBf : nullptr;
+  float* d2tf = (BLOCK && HESS_F32) ?
+    (qq_all_f != nullptr ? pBf : qq_tile_f + TILE_I * npair_pad) : nullptr;
   if (BLOCK) {
-    std::fill(d2t, d2t + TILE_I * TILE_I, 0.0);
+    if (HESS_F32) std::fill(d2tf, d2tf + TILE_I * TILE_I, 0.0f);
+    else std::fill(d2t, d2t + TILE_I * TILE_I, 0.0);
     std::fill(hp, hp + n_pair * TILE_I, 0.0);
   }
   for (size_t i0 = 0; i0 < I; i0 += TILE_I) {
     const size_t i1 = std::min(I, i0 + TILE_I), ni = i1 - i0;
     const double* qq = nullptr;
+    const float* qqf = nullptr;
     if (BLOCK) {
-      if (qq_all != nullptr) {
+      if (HESS_F32) {
+        if (qq_all_f != nullptr) {
+          qqf = qq_all_f + i0 * npair_pad;
+        } else {
+          for (size_t ii = 0; ii < ni; ii++) {
+            float* c = qq_tile_f + ii * npair_pad;
+            size_t pr = 0;
+            for (int k = 0; k < K; k++) {
+              const float qk = (float) qT[I * k + i0 + ii];
+              for (int k2 = k; k2 < K; k2++)
+                c[pr++] = qk * (float) qT[I * k2 + i0 + ii];
+            }
+            for (; pr < npair_pad; pr++) c[pr] = 0.0f;
+          }
+          qqf = qq_tile_f;
+        }
+      } else if (qq_all != nullptr) {
         qq = qq_all + i0 * npair_pad;
       } else {
         for (size_t ii = 0; ii < ni; ii++) {
@@ -1792,16 +1942,28 @@ static void accum_p_block(const GenoView& geno, const double* qT,
       }
       // (blocked: store the d2 of the two loci, one column each)
       if (NEWTON && BLOCK) {
-        for (size_t ii = 0; ii < ni; ii++) d2t[ii * TILE_I + jj] = d21[ii];
-        if (jj + 1 < nj)
+        if (HESS_F32) {
           for (size_t ii = 0; ii < ni; ii++)
-            d2t[ii * TILE_I + jj + 1] = d22[ii];
+            d2tf[ii * TILE_I + jj] = (float) d21[ii];
+          if (jj + 1 < nj)
+            for (size_t ii = 0; ii < ni; ii++)
+              d2tf[ii * TILE_I + jj + 1] = (float) d22[ii];
+        } else {
+          for (size_t ii = 0; ii < ni; ii++) d2t[ii * TILE_I + jj] = d21[ii];
+          if (jj + 1 < nj)
+            for (size_t ii = 0; ii < ni; ii++)
+              d2t[ii * TILE_I + jj + 1] = d22[ii];
+        }
       }
     }
     // (blocked: the Hessian sums of the tile, over its individuals, for
     // every locus of the block)
-    if (NEWTON && BLOCK) hess_block(d2t, qq, (int) ni, n_pair, npair_pad,
-                                    nj, hp);
+    if (NEWTON && BLOCK) {
+      if (HESS_F32)
+        hess_block_f32(d2tf, qqf, (int) ni, n_pair, npair_pad, nj, hp);
+      else
+        hess_block(d2t, qq, (int) ni, n_pair, npair_pad, nj, hp);
+    }
   }
   // (blocked: the sums into the K x K matrices of the loci)
   if (NEWTON && BLOCK) {
@@ -1829,49 +1991,83 @@ static void accum_p_block(const GenoView& geno, const double* qT,
 // individuals, so no partial sums need combining across threads.
 template <bool NEWTON, class Finish>
 static void p_side(const GenoView& geno, const double* qT, const double* p,
-                   int K, int n_cores, Finish finish) {
+                   int K, int n_cores, Finish finish,
+                   bool allow_hess_f32 = false) {
   const size_t J = geno.ncol(), KK = (size_t) K * K;
   const ptrdiff_t nb = (ptrdiff_t) n_blocks(J, TILE_J);
   // the accumulation function for the kind of data (see slice_gl())
-  // (with the blocked Hessians from HESS_BLOCK_MIN_K)
+  // (with the blocked Hessians from HESS_BLOCK_MIN_K, and float Hessians
+  // from HESS_F32_MIN_K for called genotypes in Newton updates)
   const bool block = NEWTON && K >= HESS_BLOCK_MIN_K;
+  const bool hess_f32 =
+    allow_hess_f32 && block && !geno.is_gl() && K >= HESS_F32_MIN_K;
   const auto accum = geno.is_gl() ?
-    (block ? accum_p_block<NEWTON, true, true> :
-     accum_p_block<NEWTON, true, false>) :
-    (block ? accum_p_block<NEWTON, false, true> :
-     accum_p_block<NEWTON, false, false>);
+    (block ? accum_p_block<NEWTON, true, true, false> :
+     accum_p_block<NEWTON, true, false, false>) :
+    (hess_f32 ? accum_p_block<NEWTON, false, true, true> :
+     block ? accum_p_block<NEWTON, false, true, false> :
+     accum_p_block<NEWTON, false, false, false>);
   // the size of the buffers of the blocked Hessians of accum_p_block() (qq,
   // d2t and hp, see there). Precompute qq once for all individuals when it
-  // fits within 64 MB (8M doubles), avoiding recomputation across all locus
-  // blocks and eliminating strided reads of qT.
+  // fits within 64 MB (8M doubles or 16M floats), avoiding recomputation
+  // across all locus blocks and eliminating strided reads of qT.
   const size_t I = geno.nrow();
   const size_t n_pair = (size_t) K * (K + 1) / 2;
   const size_t npair_pad = hess_pairs_pad(n_pair);
   const bool precompute_qq =
-    block && npair_pad > 0 && (I <= (8u << 20) / npair_pad);
-  std::vector<double> qq_all(precompute_qq ? I * npair_pad : 0);
+    block && npair_pad > 0 &&
+    (I <= ((hess_f32 ? 16u : 8u) << 20) / npair_pad);
+  std::vector<double> qq_all(
+    (precompute_qq && !hess_f32) ? I * npair_pad : 0);
+  std::vector<float> qq_all_f(
+    (precompute_qq && hess_f32) ? I * npair_pad : 0);
   if (precompute_qq) {
-    std::vector<double> qi(K);
-    for (size_t ii = 0; ii < I; ii++) {
-      for (int k = 0; k < K; k++) qi[k] = qT[I * k + ii];
-      double* __restrict c = qq_all.data() + ii * npair_pad;
-      size_t pr = 0;
-      for (int k = 0; k < K; k++) {
-        const double qk = qi[k];
-        const int len = K - k;
-        const double* __restrict qik = qi.data() + k;
-        double* __restrict ck = c + pr;
+    if (hess_f32) {
+      std::vector<float> qi(K);
+      for (size_t ii = 0; ii < I; ii++) {
+        for (int k = 0; k < K; k++) qi[k] = (float) qT[I * k + ii];
+        float* __restrict c = qq_all_f.data() + ii * npair_pad;
+        size_t pr = 0;
+        for (int k = 0; k < K; k++) {
+          const float qk = qi[k];
+          const int len = K - k;
+          const float* __restrict qik = qi.data() + k;
+          float* __restrict ck = c + pr;
 #pragma omp simd
-        for (int d = 0; d < len; d++) ck[d] = qk * qik[d];
-        pr += (size_t) len;
+          for (int d = 0; d < len; d++) ck[d] = qk * qik[d];
+          pr += (size_t) len;
+        }
+        for (; pr < npair_pad; pr++) c[pr] = 0.0f;
       }
-      for (; pr < npair_pad; pr++) c[pr] = 0.0;
+    } else {
+      std::vector<double> qi(K);
+      for (size_t ii = 0; ii < I; ii++) {
+        for (int k = 0; k < K; k++) qi[k] = qT[I * k + ii];
+        double* __restrict c = qq_all.data() + ii * npair_pad;
+        size_t pr = 0;
+        for (int k = 0; k < K; k++) {
+          const double qk = qi[k];
+          const int len = K - k;
+          const double* __restrict qik = qi.data() + k;
+          double* __restrict ck = c + pr;
+#pragma omp simd
+          for (int d = 0; d < len; d++) ck[d] = qk * qik[d];
+          pr += (size_t) len;
+        }
+        for (; pr < npair_pad; pr++) c[pr] = 0.0;
+      }
     }
   }
-  const double* qq_ptr = precompute_qq ? qq_all.data() : nullptr;
+  const double* qq_ptr =
+    (precompute_qq && !hess_f32) ? qq_all.data() : nullptr;
+  const float* qq_ptr_f =
+    (precompute_qq && hess_f32) ? qq_all_f.data() : nullptr;
   const size_t p_scratch = block ?
-    (precompute_qq ? 0 : TILE_I * npair_pad) + TILE_I * TILE_I +
-    n_pair * TILE_I : 0;
+    (hess_f32 ? n_pair * TILE_I :
+     (precompute_qq ? 0 : TILE_I * npair_pad) + TILE_I * TILE_I +
+     n_pair * TILE_I) : 0;
+  const size_t pf_scratch = hess_f32 ?
+    (precompute_qq ? 0 : TILE_I * npair_pad) + TILE_I * TILE_I : 0;
   if (geno.stream()) {
     // streaming (see "Streaming" at the top): the blocks chunk by chunk,
     // with the chunks in order or in reverse order; each block is
@@ -1894,13 +2090,14 @@ static void p_side(const GenoView& geno, const double* qT, const double* p,
       Slice s[2];
       std::vector<double> out1(K * TILE_J), out2((NEWTON ? KK : K) * TILE_J);
       std::vector<double> pB(p_scratch);
+      std::vector<float> pBf(pf_scratch);
 #pragma omp for schedule(RADMIX_OMP_SCHEDULE)
       for (ptrdiff_t x = 0; x < b1 - b0; x++) {
         // (forwards within the chunk, see GenoView::direction())
         const ptrdiff_t bl = b0 + x;
         const size_t j0 = bl * TILE_J, j1 = std::min(J, j0 + TILE_J);
         accum(geno, qT, p, K, j0, j1, out1.data(), out2.data(), s,
-              pB.data(), qq_ptr);
+              pB.data(), pBf.data(), qq_ptr, qq_ptr_f);
         finish(j0, j1, out1.data(), out2.data());
       }
 }
@@ -1914,10 +2111,12 @@ static void p_side(const GenoView& geno, const double* qT, const double* p,
   Slice s[2];
   std::vector<double> out1(K * TILE_J), out2((NEWTON ? KK : K) * TILE_J);
   std::vector<double> pB(p_scratch);
+  std::vector<float> pBf(pf_scratch);
 #pragma omp for schedule(RADMIX_OMP_SCHEDULE)
   for (ptrdiff_t bl = 0; bl < nb; bl++) {
     const size_t j0 = bl * TILE_J, j1 = std::min(J, j0 + TILE_J);
-    accum(geno, qT, p, K, j0, j1, out1.data(), out2.data(), s, pB.data(), qq_ptr);
+    accum(geno, qT, p, K, j0, j1, out1.data(), out2.data(), s, pB.data(),
+          pBf.data(), qq_ptr, qq_ptr_f);
     finish(j0, j1, out1.data(), out2.data());
   }
 }
@@ -2263,12 +2462,14 @@ void grad_q(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores) {
   const size_t KK = (size_t) K * K;
   std::vector<double> qT = transpose(q, K, geno.nrow());
+  // keep exact double-precision Hessians (allow_hess_f32 = false) for tests
+  // and derivative verification
   q_side<true, false>(geno, qT.data(), p, K, n_cores, NULL,
                       [&](size_t i0, size_t i1, const double* g,
                           const double* H) {
     std::copy(g, g + K * (i1 - i0), grad + K * i0);
     std::copy(H, H + KK * (i1 - i0), hess + KK * i0);
-  });
+  }, nullptr, 0, false);
 }
 
 // The same for the columns of p: the sums of p_side(), copied into grad
@@ -2278,11 +2479,13 @@ void grad_p(const GenoView& geno, const double* q, const double* p, int K,
             double* grad, double* hess, int n_cores) {
   const size_t KK = (size_t) K * K;
   std::vector<double> qT = transpose(q, K, geno.nrow());
+  // keep exact double-precision Hessians (allow_hess_f32 = false) for tests
+  // and derivative verification
   p_side<true>(geno, qT.data(), p, K, n_cores,
                [&](size_t j0, size_t j1, const double* g, const double* H) {
     std::copy(g, g + K * (j1 - j0), grad + K * j0);
     std::copy(H, H + KK * (j1 - j0), hess + KK * j0);
-  });
+  }, false);
 }
 
 // The constrained Newton update of one column x (K values) of q (simplex =
@@ -2367,7 +2570,7 @@ static void update_q_impl(const GenoView& geno, const double* q,
       for (size_t i = i0; i < i1; i++)
         newton_column(H + KK * (i - i0), g + K * (i - i0), q + K * i, K,
                       true, q_new + K * i, work);
-    });
+    }, nullptr, 0, true);
     return;
   }
   // with fixed individuals: copy their columns, and update the free ones
@@ -2389,7 +2592,7 @@ static void update_q_impl(const GenoView& geno, const double* q,
         newton_column(H + KK * (f - i0), g + K * (f - i0), q + K * i, K,
                       true, q_new + K * i, work);
       }
-    }, free_idx.data(), free_idx.size());
+    }, free_idx.data(), free_idx.size(), true);
   }
   if (!LOGLIK) return;
   // the log-likelihood of the genotypes of the fixed individuals, from the
@@ -2437,7 +2640,7 @@ void update_p(const GenoView& geno, const double* q, const double* p, int K,
     for (size_t j = j0; j < j1; j++)
       newton_column(H + KK * (j - j0), g + K * (j - j0), p + K * j, K, false,
                     p_new + K * j, work);
-  });
+  }, true);
 }
 
 // First derivative d1 = l'(qp) of a slice, without second derivatives or

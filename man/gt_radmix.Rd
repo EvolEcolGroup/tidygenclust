@@ -189,8 +189,9 @@ projections, its quasi-Newton step and the structure of its fitting
 loop are derived; the alternating least squares of the SVD starts are
 adapted from \href{https://github.com/AI-sandbox/ADAMIXTURE}{ADAMIXTURE};
 the damped quasi-Newton retries, zero-clamped observed curvature for
-genotype likelihoods and first-order KKT optimality check are adapted
-from \href{https://github.com/aalbrechtsen/admixer}{admixer}
+genotype likelihoods, first-order KKT optimality check and
+single-precision Hessian accumulation at \code{k >= 8} are adapted from
+\href{https://github.com/aalbrechtsen/admixer}{admixer}
 (see \code{system.file("COPYRIGHTS", package = "tidygenclust")}).
 \subsection{Algorithm}{
 
@@ -205,8 +206,12 @@ made by the block updates of the last \code{n_qn} iterations give a
 quasi-Newton step (Zhou, Alexander and Lange 2011), which is kept only
 if it improves the log-likelihood of the previous iteration; if
 rejected, the extrapolation step is retried up to twice with the step
-halved before falling back to the plain block updates. All estimates are
-kept within [1e-5, 1 - 1e-5], as in ADMIXTURE.
+halved before falling back to the plain block updates. For called
+genotypes with \code{k >= 8}, the Newton steps accumulate the blocked
+Hessians in single precision before adding into double-precision
+accumulators, while gradients, log-likelihoods, quadratic programs, EM
+priming and all genotype-likelihood fits stay in double precision. All
+estimates are kept within [1e-5, 1 - 1e-5], as in ADMIXTURE.
 
 Iterations stop when the relative change in log-likelihood falls below
 \code{rtol} (a decrease never counts as convergence) and, if \code{step_tol} is
