@@ -37,6 +37,10 @@ radmix_svd_lsq_cpp <- function(data, f, a, n_cores) {
     .Call(`_tidygenclust_radmix_svd_lsq_cpp`, data, f, a, n_cores)
 }
 
+radmix_q_distance_cpp <- function(a, b) {
+    .Call(`_tidygenclust_radmix_q_distance_cpp`, a, b)
+}
+
 radmix_loglik_cpp <- function(data, q, p, n_cores) {
     .Call(`_tidygenclust_radmix_loglik_cpp`, data, q, p, n_cores)
 }

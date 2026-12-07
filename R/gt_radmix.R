@@ -30,8 +30,9 @@
 #'   loop are derived; the alternating least squares of the SVD starts are
 #'   adapted from [ADAMIXTURE](https://github.com/AI-sandbox/ADAMIXTURE);
 #'   the damped quasi-Newton retries, zero-clamped observed curvature for
-#'   genotype likelihoods, first-order KKT optimality check and
-#'   single-precision Hessian accumulation at `k >= 8` are adapted from
+#'   genotype likelihoods, first-order KKT optimality check,
+#'   single-precision Hessian accumulation at `k >= 8`, multi-start
+#'   convergence test (`n_conv`) and Q-matrix distances are adapted from
 #'   [admixer](https://github.com/aalbrechtsen/admixer)
 #'   (see `system.file("COPYRIGHTS", package = "tidygenclust")`).
 #'
@@ -212,6 +213,29 @@
 #'   with [gt_clumppling()]), use random starts (the default), and do not
 #'   mix runs started in the two ways.
 #'
+#'   ## Multi-start convergence testing
+#'
+#'   The ADMIXTURE likelihood is multimodal, so a single run can stop at a
+#'   local optimum. Setting `n_conv` (an integer of at least 2, following
+#'   `admixer`'s `--conv` option) turns on early-stopping multi-start
+#'   convergence testing for each value of `k`: `gt_radmix()` runs up to
+#'   `n_runs` independent starts and, after each run, aligns all completed
+#'   `Q` matrices of that `k` to the run with the highest log-likelihood via
+#'   the Hungarian algorithm (see [gt_admix_conv()]). As soon as at least
+#'   `n_conv` runs (including the best run itself) agree with the best run
+#'   within `max |dQ| < conv_tol`, further starts for that `k` are skipped.
+#'
+#'   When `init` is `"svd"` or `"svd_block"` and `n_conv` is set, only run 1
+#'   of each `k` uses the SVD start, and runs 2..`n_runs` use random starts,
+#'   so that near-deterministic SVD starts do not cause false convergence.
+#'   When `crossval = TRUE` and `n_conv` is set, cross-validation is computed
+#'   only for the highest-log-likelihood run of each `k` (with `NA` for the
+#'   other runs of that `k`), avoiding redundant fold refits. All completed
+#'   runs are kept in the returned `gt_admix` object (so [gt_clumppling()]
+#'   can still be used on it), together with `conv` (the convergence table
+#'   from [gt_admix_conv()]) and `conv_reached` (a named logical vector, one
+#'   entry per unique `k`).
+#'
 #'   ## Cross-validation
 #'
 #'   With `crossval = TRUE`, the cross-validation error of ADMIXTURE
@@ -366,15 +390,22 @@
 #'   randomness: probabilistic algorithms for constructing approximate
 #'   matrix decompositions. SIAM Review, 53(2), 217-288.
 #'
+#'   Albrechtsen A (2026) admixer: fast ancestry estimation with multi-start
+#'   convergence testing. <https://github.com/aalbrechtsen/admixer>
+#'
 #' @param x a [`tidypopgen::gen_tibble`] (possibly grouped), or genotype
 #'   likelihoods from another package (see "Genotype likelihoods" in the
 #'   details)
 #' @param k an integer vector giving the number(s) of ancestral populations
-#' @param n_runs the number of runs for each value of `k` (defaults to 1)
+#' @param n_runs the number of runs for each value of `k` (defaults to 1).
+#'   When `n_conv` is set, `n_runs` sets the maximum number of runs per `k`
+#'   and must be at least `n_conv`
 #' @param seed the seeds of the runs: a vector of length `n_runs` (the same
-#'   seeds are used for each `k`) or of length `n_runs * length(k)`; the
-#'   state of the global random number generator is then restored on exit.
-#'   Defaults to `NULL`, to draw from (and advance) the global generator
+#'   seeds are used for each `k`) or of length `n_runs * length(k)`; when
+#'   `n_conv` is set, a single number is also accepted and expanded to
+#'   `seed + seq_len(n_runs) - 1` for each `k`. The state of the global
+#'   random number generator is restored on exit. Defaults to `NULL`, to
+#'   draw from (and advance) the global generator
 #' @param max_iter the maximum number of iterations (defaults to 1000; 0
 #'   returns the starting values, after any EM priming)
 #' @param rtol the convergence threshold on the relative change in
@@ -439,6 +470,16 @@
 #'   (default to `max_iter`, and to 1e-7, or `rtol` if it is larger).
 #'   Smaller `cv_max_iter` or larger `cv_rtol` make cross-validation faster,
 #'   but bias its errors downwards
+#' @param n_conv optional integer of at least 2 enabling early-stopping
+#'   multi-start convergence testing: for each `k`, up to `n_runs` runs are
+#'   performed and fitting stops as soon as `n_conv` runs agree with the
+#'   highest-log-likelihood run within `conv_tol` (see "Multi-start
+#'   convergence testing" in the details). Defaults to `NULL` (run all
+#'   `n_runs` starts without early stopping); cannot be combined with
+#'   `fix_q`, `fix_p`, or both `init_q` and `init_p`
+#' @param conv_tol positive numeric scalar; threshold on `max |dQ|` (after
+#'   optimal cluster matching) used with `n_conv` to decide whether a run
+#'   agrees with the best run (defaults to `0.01`)
 #' @param n_cores the number of threads (defaults to 1); the results do not
 #'   depend on it
 #' @param verbose boolean; should progress be printed (defaults to `FALSE`)?
@@ -455,7 +496,13 @@
 #' - `loglik` the log-likelihood of each run
 #' - `converged` whether each run converged
 #' - `cv` the cross-validation error of each run (only if `crossval` is
-#'   `TRUE`)
+#'   `TRUE`; when `n_conv` is set, computed only for the best run of each
+#'   `k`, with `NA` for the other runs)
+#' - `conv_table` a tibble summarising multi-start agreement (as returned by
+#'   [gt_admix_conv()]; only when `n_conv` is set)
+#' - `conv_reached` a named logical vector with one entry per unique `k`,
+#'   `TRUE` if at least `n_conv` runs agreed with the best run (only when
+#'   `n_conv` is set)
 #' - `id` the id column of `x`
 #' - `group` the group column of `x` (only if `x` is grouped)
 #' - `ref_pops` the reference population of each column of Q and P (only
@@ -463,6 +510,8 @@
 #' - `algorithm` `"radmix"`
 #'
 #' The runs are ordered by `k`, then by run.
+#' @seealso [gt_admix_conv()] to inspect multi-start convergence on any
+#'   `gt_admix` object
 #' @export
 #' @examples
 #' bed_file <-
@@ -495,6 +544,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
                       fix_p = FALSE, supervised = NULL,
                       use_imputed = FALSE, crossval = FALSE, n_folds = 5,
                       cv_max_iter = max_iter, cv_rtol = max(rtol, 1e-7),
+                      n_conv = NULL, conv_tol = 0.01,
                       n_cores = 1,
                       verbose = FALSE) {
   # This function is a thin wrapper: it checks the arguments, prepares the
@@ -552,23 +602,64 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   k <- as.integer(k)
   n_runs <- as.integer(n_runs)
   n_folds <- as.integer(n_folds)
-  n_seeds_ok <- length(seed) %in% c(n_runs, n_runs * length(k))
-  if (!is.null(seed) && !n_seeds_ok) {
-    stop(
-      "'seed' should be a vector of length 'n_runs' OR 'n_runs' * ",
-      "'length(k)'",
-      call. = FALSE
+  radmix_check_conv_tol(conv_tol)
+  if (!is.null(n_conv)) {
+    check_count(n_conv, "n_conv", min = 2,
+      message = "'n_conv' should be NULL or an integer of at least 2"
     )
+    n_conv <- as.integer(n_conv)
+    if (n_runs < n_conv) {
+      stop(
+        "'n_runs' (", n_runs, ") must be at least 'n_conv' (", n_conv,
+        "): 'n_runs' sets the maximum number of runs per 'k'",
+        call. = FALSE
+      )
+    }
+    if (fix_q || fix_p) {
+      stop("'n_conv' cannot be used with 'fix_q' or 'fix_p'", call. = FALSE)
+    }
+    if (!is.null(init_q) && !is.null(init_p)) {
+      stop(
+        "'n_conv' cannot be used when both 'init_q' and 'init_p' are given",
+        call. = FALSE
+      )
+    }
   }
   # seeds are given to set.seed() for each run: check them now, rather than
   # after the first fits
   if (!is.null(seed) && (!is.numeric(seed) || any(!is.finite(seed)))) {
     stop("'seed' should only contain numbers", call. = FALSE)
   }
-  # as in gt_admixture(), seeds can be given per run (and reused for each k)
-  # or per combination of k and run
-  if (!is.null(seed) && length(seed) == n_runs) {
-    seed <- rep(seed, length(k))
+  if (is.null(n_conv)) {
+    n_seeds_ok <- length(seed) %in% c(n_runs, n_runs * length(k))
+    if (!is.null(seed) && !n_seeds_ok) {
+      stop(
+        "'seed' should be a vector of length 'n_runs' OR 'n_runs' * ",
+        "'length(k)'",
+        call. = FALSE
+      )
+    }
+    # as in gt_admixture(), seeds can be given per run (and reused for each
+    # k) or per combination of k and run
+    if (!is.null(seed) && length(seed) == n_runs) {
+      seed <- rep(seed, length(k))
+    }
+  } else if (!is.null(seed)) {
+    n_seeds_ok <- length(seed) %in% c(1L, n_runs, n_runs * length(k))
+    if (!n_seeds_ok) {
+      stop(
+        "'seed' should be a single number or a vector of length 'n_runs' ",
+        "OR 'n_runs' * 'length(k)'",
+        call. = FALSE
+      )
+    }
+    # a scalar seed with n_conv expands to consecutive seeds per k, matching
+    # admixer
+    if (length(seed) == 1L) {
+      seed <- rep(seed + seq_len(n_runs) - 1L, length(k))
+    } else if (length(seed) == n_runs) {
+      seed <- rep(seed, length(k))
+    }
   }
   # the starts from an SVD (the method of the SVD differs, see
   # R/radmix_svd.R)
@@ -777,19 +868,39 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
 
   # Run the fits, one per combination of k and run, filling in the elements
   # of the gt_admix object in the same order as gt_admixture() (by k, then by
-  # run)
+  # run). When n_conv is set, runs for each k stop early once n_conv starts
+  # agree with the best run so far within conv_tol.
+  if (!is.null(n_conv) && svd_start && verbose) {
+    message(
+      "Convergence testing with ", init_arg,
+      ": using the SVD start for run 1 of each k and random starts for ",
+      "subsequent runs"
+    )
+  }
   adm_list <- list(
     k = integer(0), Q = list(), P = list(), log = list(),
     loglik = numeric(0), converged = logical(0)
   )
   if (crossval) adm_list$cv <- numeric(0)
-  # position of the current combination of k and run, both in the output
-  # and in `seed` (which was expanded above to one seed per combination)
-  index <- 1
-  for (this_k in k) {
+  # position of the current run in the output (with n_conv, early stopping
+  # can make each k use fewer than n_runs slots, so `seed` is indexed by
+  # `(k_idx - 1L) * n_runs + this_rep` rather than `index`)
+  index <- 1L
+  for (k_idx in seq_along(k)) {
+    this_k <- k[k_idx]
+    if (!is.null(n_conv)) {
+      k_q_mats <- list()
+      k_loglik <- numeric(0)
+      k_indices <- integer(0)
+      k_converged <- FALSE
+      best_rep <- 1L
+      n_agree <- 0L
+    }
     for (this_rep in seq_len(n_runs)) {
       # each run starts from its own seed, if given
-      if (!is.null(seed)) set.seed(seed[index])
+      if (!is.null(seed)) {
+        set.seed(seed[(k_idx - 1L) * n_runs + this_rep])
+      }
       if (verbose) {
         message("Running k = ", this_k, ", run ", this_rep)
       }
@@ -797,10 +908,13 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       # init_q and init_p are given, that start is overwritten and EM
       # priming is skipped, so all the runs give the same result. An SVD
       # start gives both, from ALS solutions that each run draws from its
-      # own random allele frequencies.
+      # own random allele frequencies. With n_conv, only run 1 of each k
+      # uses the SVD start so near-deterministic starts cannot cause false
+      # convergence.
       run_q <- init_q
       run_p <- init_p
-      if (svd_start) {
+      use_svd <- svd_start && (is.null(n_conv) || this_rep == 1L)
+      if (use_svd) {
         start <- radmix_svd_start(data,
           factors = svd_factors, k = this_k, n_cores = n_cores,
           verbose = verbose
@@ -817,7 +931,7 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
         verbose = verbose
       )
       # the log of a run starts with that of its SVD start
-      if (svd_start) fit$log <- c(start$log, fit$log)
+      if (use_svd) fit$log <- c(start$log, fit$log)
       # P has one row per locus, in the order of show_loci(x), and gives the
       # frequency of the alternate allele in each ancestral population (of
       # allele2, for genotype likelihoods)
@@ -831,32 +945,90 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
       adm_list$log[[index]] <- fit$log
       adm_list$loglik[index] <- fit$loglik
       adm_list$converged[index] <- fit$converged
+      if (is.null(n_conv)) {
+        if (crossval) {
+          # The folds of each run get their own seed, drawn from R's random
+          # number generator after the main fit (so that the main fit, and
+          # hence Q and P, are the same with or without cross-validation),
+          # and therefore reproducible with `seed`. The seed is an integer in
+          # [0, 2^31), stored exactly as a double, as radmix_set_cv()
+          # expects. Cross-validation also draws random numbers in the fits
+          # of the folds, so the state of the generator is restored
+          # afterwards: otherwise, without `seed`, it would shift the random
+          # starts of the following runs, and change their estimates.
+          rng_state <- get(".Random.seed", envir = globalenv())
+          cv_seed <- floor(stats::runif(1) * 2^31)
+          cv_res <- radmix_cv(data,
+            fit = fit, k = this_k, n_folds = n_folds, cv_seed = cv_seed,
+            sup_q = sup$q, max_iter = cv_max_iter, rtol = cv_rtol,
+            n_qn = n_qn,
+            n_cores = n_cores
+          )
+          assign(".Random.seed", rng_state, envir = globalenv()) # nolint
+          adm_list$cv[index] <- cv_res$cv
+          # the log of the fit is followed by one line per fold and by the
+          # "CV error (K=...)" line, in the format of ADMIXTURE's output
+          adm_list$log[[index]] <- c(fit$log, cv_res$log)
+          if (verbose) message(utils::tail(cv_res$log, 1))
+        }
+        index <- index + 1L
+      } else {
+        if (crossval) adm_list$cv[index] <- NA_real_
+        k_q_mats[[this_rep]] <- fit$q
+        k_loglik[this_rep] <- fit$loglik
+        k_indices[this_rep] <- index
+        conv_res <- radmix_conv_check(k_q_mats, k_loglik, conv_tol)
+        best_rep <- conv_res$best
+        n_agree <- conv_res$n_agree
+        if (verbose) {
+          message(
+            "k = ", this_k, ", run ", this_rep, ": loglik = ",
+            formatC(fit$loglik, format = "f", digits = 4),
+            ", max |dQ| to best = ",
+            sprintf("%.4g", conv_res$max_abs[this_rep]),
+            ", ", n_agree, " of ", this_rep, " runs agree"
+          )
+        }
+        index <- index + 1L
+        if (n_agree >= n_conv) {
+          k_converged <- TRUE
+          break
+        }
+      }
+    }
+    if (!is.null(n_conv)) {
+      if (verbose) {
+        status <- if (k_converged) "Converged" else "Not converged"
+        message(
+          status, " for k = ", this_k, ": ", n_agree, " of ",
+          length(k_q_mats), " runs agree with best run (run ", best_rep,
+          ", max |dQ| < ", conv_tol, ")"
+        )
+      }
       if (crossval) {
-        # The folds of each run get their own seed, drawn from R's random
-        # number generator after the main fit (so that the main fit, and
-        # hence Q and P, are the same with or without cross-validation), and
-        # therefore reproducible with `seed`. The seed is an integer in
-        # [0, 2^31), stored exactly as a double, as radmix_set_cv()
-        # expects. Cross-validation also draws random numbers in the fits of
-        # the folds, so the state of the generator is restored afterwards:
-        # otherwise, without `seed`, it would shift the random starts of the
-        # following runs, and change their estimates.
+        # With n_conv, run cross-validation only on the highest-loglik run
+        # of this k, preserving the RNG state so CV never perturbs later k.
+        best_index <- k_indices[best_rep]
+        if (!exists(".Random.seed", envir = globalenv())) {
+          stats::runif(1)
+        }
         rng_state <- get(".Random.seed", envir = globalenv())
         cv_seed <- floor(stats::runif(1) * 2^31)
+        best_fit <- list(
+          q = unname(unclass(adm_list$Q[[best_index]])),
+          p = unname(adm_list$P[[best_index]])
+        )
         cv_res <- radmix_cv(data,
-          fit = fit, k = this_k, n_folds = n_folds, cv_seed = cv_seed,
+          fit = best_fit, k = this_k, n_folds = n_folds, cv_seed = cv_seed,
           sup_q = sup$q, max_iter = cv_max_iter, rtol = cv_rtol,
           n_qn = n_qn,
           n_cores = n_cores
         )
         assign(".Random.seed", rng_state, envir = globalenv()) # nolint
-        adm_list$cv[index] <- cv_res$cv
-        # the log of the fit is followed by one line per fold and by the
-        # "CV error (K=...)" line, in the format of ADMIXTURE's output
-        adm_list$log[[index]] <- c(fit$log, cv_res$log)
+        adm_list$cv[best_index] <- cv_res$cv
+        adm_list$log[[best_index]] <- c(adm_list$log[[best_index]], cv_res$log)
         if (verbose) message(utils::tail(cv_res$log, 1))
       }
-      index <- index + 1
     }
   }
 
@@ -875,6 +1047,16 @@ gt_radmix <- function(x, k, n_runs = 1, seed = NULL, max_iter = 1000,
   }
   adm_list$algorithm <- "radmix"
   class(adm_list) <- c("gt_admix", "list")
+  if (!is.null(n_conv)) {
+    conv_tbl <- gt_admix_conv(adm_list, conv_tol = conv_tol)
+    adm_list$conv_table <- conv_tbl
+    unique_k <- unique(adm_list$k)
+    conv_reached <- vapply(unique_k, function(kv) {
+      sum(conv_tbl$agrees[conv_tbl$k == kv]) >= n_conv
+    }, logical(1))
+    names(conv_reached) <- as.character(unique_k)
+    adm_list$conv_reached <- conv_reached
+  }
   adm_list
 }
 

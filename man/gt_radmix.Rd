@@ -28,6 +28,8 @@ gt_radmix(
   n_folds = 5,
   cv_max_iter = max_iter,
   cv_rtol = max(rtol, 1e-07),
+  n_conv = NULL,
+  conv_tol = 0.01,
   n_cores = 1,
   verbose = FALSE
 )
@@ -39,12 +41,16 @@ details)}
 
 \item{k}{an integer vector giving the number(s) of ancestral populations}
 
-\item{n_runs}{the number of runs for each value of \code{k} (defaults to 1)}
+\item{n_runs}{the number of runs for each value of \code{k} (defaults to 1).
+When \code{n_conv} is set, \code{n_runs} sets the maximum number of runs per \code{k}
+and must be at least \code{n_conv}}
 
 \item{seed}{the seeds of the runs: a vector of length \code{n_runs} (the same
-seeds are used for each \code{k}) or of length \code{n_runs * length(k)}; the
-state of the global random number generator is then restored on exit.
-Defaults to \code{NULL}, to draw from (and advance) the global generator}
+seeds are used for each \code{k}) or of length \code{n_runs * length(k)}; when
+\code{n_conv} is set, a single number is also accepted and expanded to
+\code{seed + seq_len(n_runs) - 1} for each \code{k}. The state of the global
+random number generator is restored on exit. Defaults to \code{NULL}, to
+draw from (and advance) the global generator}
 
 \item{max_iter}{the maximum number of iterations (defaults to 1000; 0
 returns the starting values, after any EM priming)}
@@ -127,6 +133,18 @@ convergence threshold of the refit of each fold in cross-validation
 Smaller \code{cv_max_iter} or larger \code{cv_rtol} make cross-validation faster,
 but bias its errors downwards}
 
+\item{n_conv}{optional integer of at least 2 enabling early-stopping
+multi-start convergence testing: for each \code{k}, up to \code{n_runs} runs are
+performed and fitting stops as soon as \code{n_conv} runs agree with the
+highest-log-likelihood run within \code{conv_tol} (see "Multi-start
+convergence testing" in the details). Defaults to \code{NULL} (run all
+\code{n_runs} starts without early stopping); cannot be combined with
+\code{fix_q}, \code{fix_p}, or both \code{init_q} and \code{init_p}}
+
+\item{conv_tol}{positive numeric scalar; threshold on \verb{max |dQ|} (after
+optimal cluster matching) used with \code{n_conv} to decide whether a run
+agrees with the best run (defaults to \code{0.01})}
+
 \item{n_cores}{the number of threads (defaults to 1); the results do not
 depend on it}
 
@@ -147,7 +165,13 @@ genotype likelihoods)
 \item \code{loglik} the log-likelihood of each run
 \item \code{converged} whether each run converged
 \item \code{cv} the cross-validation error of each run (only if \code{crossval} is
-\code{TRUE})
+\code{TRUE}; when \code{n_conv} is set, computed only for the best run of each
+\code{k}, with \code{NA} for the other runs)
+\item \code{conv_table} a tibble summarising multi-start agreement (as returned by
+\code{\link[=gt_admix_conv]{gt_admix_conv()}}; only when \code{n_conv} is set)
+\item \code{conv_reached} a named logical vector with one entry per unique \code{k},
+\code{TRUE} if at least \code{n_conv} runs agreed with the best run (only when
+\code{n_conv} is set)
 \item \code{id} the id column of \code{x}
 \item \code{group} the group column of \code{x} (only if \code{x} is grouped)
 \item \code{ref_pops} the reference population of each column of Q and P (only
@@ -189,8 +213,9 @@ projections, its quasi-Newton step and the structure of its fitting
 loop are derived; the alternating least squares of the SVD starts are
 adapted from \href{https://github.com/AI-sandbox/ADAMIXTURE}{ADAMIXTURE};
 the damped quasi-Newton retries, zero-clamped observed curvature for
-genotype likelihoods, first-order KKT optimality check and
-single-precision Hessian accumulation at \code{k >= 8} are adapted from
+genotype likelihoods, first-order KKT optimality check,
+single-precision Hessian accumulation at \code{k >= 8}, multi-start
+convergence test (\code{n_conv}) and Q-matrix distances are adapted from
 \href{https://github.com/aalbrechtsen/admixer}{admixer}
 (see \code{system.file("COPYRIGHTS", package = "tidygenclust")}).
 \subsection{Algorithm}{
@@ -373,6 +398,30 @@ starts of different runs vary little, and favour some solutions over
 others: to explore the modes of the likelihood with several runs (e.g.
 with \code{\link[=gt_clumppling]{gt_clumppling()}}), use random starts (the default), and do not
 mix runs started in the two ways.
+}
+
+\subsection{Multi-start convergence testing}{
+
+The ADMIXTURE likelihood is multimodal, so a single run can stop at a
+local optimum. Setting \code{n_conv} (an integer of at least 2, following
+\code{admixer}'s \code{--conv} option) turns on early-stopping multi-start
+convergence testing for each value of \code{k}: \code{gt_radmix()} runs up to
+\code{n_runs} independent starts and, after each run, aligns all completed
+\code{Q} matrices of that \code{k} to the run with the highest log-likelihood via
+the Hungarian algorithm (see \code{\link[=gt_admix_conv]{gt_admix_conv()}}). As soon as at least
+\code{n_conv} runs (including the best run itself) agree with the best run
+within \verb{max |dQ| < conv_tol}, further starts for that \code{k} are skipped.
+
+When \code{init} is \code{"svd"} or \code{"svd_block"} and \code{n_conv} is set, only run 1
+of each \code{k} uses the SVD start, and runs 2..\code{n_runs} use random starts,
+so that near-deterministic SVD starts do not cause false convergence.
+When \code{crossval = TRUE} and \code{n_conv} is set, cross-validation is computed
+only for the highest-log-likelihood run of each \code{k} (with \code{NA} for the
+other runs of that \code{k}), avoiding redundant fold refits. All completed
+runs are kept in the returned \code{gt_admix} object (so \code{\link[=gt_clumppling]{gt_clumppling()}}
+can still be used on it), together with \code{conv} (the convergence table
+from \code{\link[=gt_admix_conv]{gt_admix_conv()}}) and \code{conv_reached} (a named logical vector, one
+entry per unique \code{k}).
 }
 
 \subsection{Cross-validation}{
@@ -558,4 +607,11 @@ admixture proportions in low-depth NGS data. Genetics, 210(2),
 Halko N, Martinsson PG, Tropp JA (2011) Finding structure with
 randomness: probabilistic algorithms for constructing approximate
 matrix decompositions. SIAM Review, 53(2), 217-288.
+
+Albrechtsen A (2026) admixer: fast ancestry estimation with multi-start
+convergence testing. \url{https://github.com/aalbrechtsen/admixer}
+}
+\seealso{
+\code{\link[=gt_admix_conv]{gt_admix_conv()}} to inspect multi-start convergence on any
+\code{gt_admix} object
 }

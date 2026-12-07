@@ -1,5 +1,9 @@
 # tidygenclust (development version)
 
+* new `gt_admix_conv()` compares replicate runs of any `gt_admix` object
+  against the best run of each `k` after Hungarian cluster matching
+* `gt_radmix()` gains `n_conv` and `conv_tol` for early-stopping
+  multi-start convergence testing
 * `gt_radmix()` is 6–20% faster per pass on called genotypes at `k >= 8`
   using single-precision blocked Hessian accumulation (with gradients,
   log-likelihoods, QP solves and genotype-likelihood fits kept in double
