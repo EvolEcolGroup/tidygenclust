@@ -1,5 +1,8 @@
 # tidygenclust (development version)
 
+* new `gt_evaladmix()` computes the evalAdmix pairwise correlation of
+  residuals for diploid, pseudohaploid and genotype-likelihood fits, with
+  `print()`, `summary()`, `tidy()` and `autoplot()` methods
 * new `gt_admix_conv()` compares replicate runs of any `gt_admix` object
   against the best run of each `k` after Hungarian cluster matching
 * `gt_radmix()` gains `n_conv` and `conv_tol` for early-stopping

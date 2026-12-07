@@ -1,13 +1,13 @@
 tidygenclust is distributed under the GPL (>= 3). It includes code derived
 from the following software: OpenADMIXTURE.jl (MIT licence), ADAMIXTURE
-(BSD 3-clause licence) and admixer (MIT licence), in gt_radmix() and
-gt_admix_conv(); fastmixture (GPL-3), in gt_fastmixture(); clumppling
-(MIT licence), python-louvain (BSD 3-clause licence), markov_clustering
-(MIT licence) and the Hungarian algorithm of cp-algorithms (CC BY-SA 4.0),
-in gt_clumppling(), gt_radmix() and gt_admix_conv(); and ggpubr
-(GPL (>= 2)), in its plots. Each source file that holds such code says so
-at its top. The sections below give, for each source, the files concerned
-and its licence.
+(BSD 3-clause licence) and admixer (MIT licence), in gt_radmix(),
+gt_admix_conv() and gt_evaladmix(); fastmixture (GPL-3), in
+gt_fastmixture(); clumppling (MIT licence), python-louvain (BSD 3-clause
+licence), markov_clustering (MIT licence) and the Hungarian algorithm of
+cp-algorithms (CC BY-SA 4.0), in gt_clumppling(), gt_radmix() and
+gt_admix_conv(); and ggpubr (GPL (>= 2)), in its plots. Each source file
+that holds such code says so at its top. The sections below give, for
+each source, the files concerned and its licence.
 
 OpenADMIXTURE.jl
 ----------------
@@ -102,8 +102,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 admixer
 -------
 
-Five enhancements to gt_radmix() and gt_admix_conv() are adapted from
-admixer, version 0.2.13 (https://github.com/aalbrechtsen/admixer, commit
+Six enhancements to gt_radmix(), gt_admix_conv() and gt_evaladmix() are
+adapted from admixer, version 0.2.13
+(https://github.com/aalbrechtsen/admixer, commit
 603dbef8a1ea8848cec8296c75b4fb8aa6bfce27), whose author is Anders
 Albrechtsen:
 
@@ -121,7 +122,10 @@ Albrechtsen:
   R/gt_radmix.R: permutation-invariant Q-matrix distances and multi-start
   convergence testing (adapted from q_distance() in src/multistart.hpp and
   the --conv option in src/admixer.cpp, using the shared Hungarian solver in
-  src/radmix_lsap.h).
+  src/radmix_lsap.h);
+- src/radmix_evaladmix.cpp: the corrected evalAdmix residual correlation
+  estimator (Garcia-Erill and Albrechtsen 2020; van Waaij et al. 2023),
+  adapted from src/evaladmix.hpp.
 
 admixer is distributed under the MIT licence:
 
