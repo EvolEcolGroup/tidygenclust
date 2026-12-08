@@ -157,6 +157,13 @@ Where the gain comes from (per fit, all genotype cases):
   reject few steps, so the damping has little to save, and a damped
   retry that fails costs its extra passes (B/A per iteration 1.03-1.13
   with `complete`). The repeat noise of these short fits reaches 9%.
+- Where A did get stuck, B gained as on genotypes: `gl_d0.5` `complete`
+  seed 1 (A rejected 34 of 51 steps; B 13 of 36, 0.84 of the time) and
+  `gl_d1` `complete` seed 1 (A 17 of 32; B 4 of 25, 0.81). The other 28
+  fits took 13-25 iterations with at most 10 rejected steps, and B/A
+  scattered between 0.89 and 1.19: one iteration more or less is 5-7% of
+  these 3-6 s fits. The float Hessians do not apply to likelihoods, so
+  the damping is the only source of gain there.
 - `gl_curvature = "observed"` is faster than `"complete"` in both builds
   (A: 0.59-0.86 of the time, except at depth 4), with the same optima.
 - Q is equally accurate in A and B (RMSE to the true Q: 0.030 at depth
