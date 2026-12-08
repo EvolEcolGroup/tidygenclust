@@ -95,18 +95,35 @@
 #'   [tidy.gt_evaladmix()], [gt_radmix()]
 #' @export
 #' @examples
-#' bed_file <-
-#'   system.file("extdata", "pop_a.bed", package = "tidypopgen")
-#' pop_a <- tidypopgen::gen_tibble(
-#'   bed_file,
-#'   backingfile = tempfile("pop_a"),
+#' # the anolis lizards of Prates et al. (2018), from tidypopgen, grouped by
+#' # genetic cluster: Eastern Amazonia (Eam), Western Amazonia (Wam) and
+#' # Atlantic Forest (AF)
+#' vcf_path <- system.file("extdata", "anolis",
+#'   "punctatus_t70_s10_n46_filtered.recode.vcf.gz",
+#'   package = "tidypopgen"
+#' )
+#' anole_gt <- tidypopgen::gen_tibble(vcf_path,
+#'   backingfile = tempfile("anolis_"),
 #'   quiet = TRUE
 #' )
-#' adm <- gt_radmix(pop_a, k = 2, seed = 1)
-#' ev <- gt_evaladmix(pop_a, adm)
-#' ev
-#' summary(ev)
-#' autoplot(ev)
+#' meta_path <- system.file("extdata", "anolis", "punctatus_n46_meta.csv",
+#'   package = "tidypopgen"
+#' )
+#' anole_gt <- dplyr::left_join(anole_gt, utils::read.csv(meta_path),
+#'   by = "id"
+#' )
+#' anole_gt <- dplyr::group_by(anole_gt, pop)
+#' anole_adm <- gt_radmix(anole_gt, k = 2:3, seed = 1)
+#' # at K = 2, Eam and AF share one cluster: the residuals are positively
+#' # correlated within each of these groups, and negatively between them
+#' ev_k2 <- gt_evaladmix(anole_gt, anole_adm, k = 2)
+#' ev_k2
+#' summary(ev_k2)
+#' # at K = 3, the residual correlations are close to 0 in all three groups
+#' ev_k3 <- gt_evaladmix(anole_gt, anole_adm, k = 3)
+#' ev_k3
+#' summary(ev_k3)
+#' autoplot(ev_k3, with_barplot = TRUE)
 gt_evaladmix <- function(x, admix, k = NULL, run = NULL,
                          use_imputed = FALSE, n_cores = 1, force = FALSE) {
   # Validate arguments before doing any data preparation or C++ work
@@ -400,16 +417,29 @@ print.gt_evaladmix <- function(x, ...) {
 #'   `sd_corres`, `max_abs_corres`, and `q95_abs_corres`
 #' @export
 #' @examples
-#' bed_file <-
-#'   system.file("extdata", "pop_a.bed", package = "tidypopgen")
-#' pop_a <- tidypopgen::gen_tibble(
-#'   bed_file,
-#'   backingfile = tempfile("pop_a"),
+#' # the anolis lizards of Prates et al. (2018), from tidypopgen, grouped by
+#' # genetic cluster: Eastern Amazonia (Eam), Western Amazonia (Wam) and
+#' # Atlantic Forest (AF)
+#' vcf_path <- system.file("extdata", "anolis",
+#'   "punctatus_t70_s10_n46_filtered.recode.vcf.gz",
+#'   package = "tidypopgen"
+#' )
+#' anole_gt <- tidypopgen::gen_tibble(vcf_path,
+#'   backingfile = tempfile("anolis_"),
 #'   quiet = TRUE
 #' )
-#' adm <- gt_radmix(pop_a, k = 2, seed = 1)
-#' ev <- gt_evaladmix(pop_a, adm)
-#' summary(ev)
+#' meta_path <- system.file("extdata", "anolis", "punctatus_n46_meta.csv",
+#'   package = "tidypopgen"
+#' )
+#' anole_gt <- dplyr::left_join(anole_gt, utils::read.csv(meta_path),
+#'   by = "id"
+#' )
+#' anole_gt <- dplyr::group_by(anole_gt, pop)
+#' anole_adm <- gt_radmix(anole_gt, k = 2:3, seed = 1)
+#' # mean residual correlations within groups, too high for Eam and AF at
+#' # K = 2, and close to 0 for all three groups at K = 3
+#' summary(gt_evaladmix(anole_gt, anole_adm, k = 2))
+#' summary(gt_evaladmix(anole_gt, anole_adm, k = 3))
 summary.gt_evaladmix <- function(object, ...) {
   rlang::check_dots_empty()
   corres <- object$corres
@@ -524,16 +554,30 @@ summary.gt_evaladmix <- function(object, ...) {
 #' @rdname tidy_gt_evaladmix
 #' @export
 #' @examples
-#' bed_file <-
-#'   system.file("extdata", "pop_a.bed", package = "tidypopgen")
-#' pop_a <- tidypopgen::gen_tibble(
-#'   bed_file,
-#'   backingfile = tempfile("pop_a"),
+#' # the anolis lizards of Prates et al. (2018), from tidypopgen, grouped by
+#' # genetic cluster: Eastern Amazonia (Eam), Western Amazonia (Wam) and
+#' # Atlantic Forest (AF)
+#' vcf_path <- system.file("extdata", "anolis",
+#'   "punctatus_t70_s10_n46_filtered.recode.vcf.gz",
+#'   package = "tidypopgen"
+#' )
+#' anole_gt <- tidypopgen::gen_tibble(vcf_path,
+#'   backingfile = tempfile("anolis_"),
 #'   quiet = TRUE
 #' )
-#' adm <- gt_radmix(pop_a, k = 2, seed = 1)
-#' ev <- gt_evaladmix(pop_a, adm)
-#' tidy(ev, type = "individuals")
+#' meta_path <- system.file("extdata", "anolis", "punctatus_n46_meta.csv",
+#'   package = "tidypopgen"
+#' )
+#' anole_gt <- dplyr::left_join(anole_gt, utils::read.csv(meta_path),
+#'   by = "id"
+#' )
+#' anole_gt <- dplyr::group_by(anole_gt, pop)
+#' anole_adm <- gt_radmix(anole_gt, k = 2:3, seed = 1)
+#' ev_k2 <- gt_evaladmix(anole_gt, anole_adm, k = 2)
+#' # mean residual correlations within and between groups
+#' tidy(ev_k2)
+#' # residual correlations of all the pairs of individuals
+#' tidy(ev_k2, type = "individuals")
 tidy.gt_evaladmix <- function(x, type = c("groups", "individuals"), ...) {
   rlang::check_dots_empty()
   type <- match.arg(type)

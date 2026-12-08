@@ -40,17 +40,30 @@
 #' @rdname autoplot_gt_evaladmix
 #' @export
 #' @examples
-#' bed_file <-
-#'   system.file("extdata", "pop_a.bed", package = "tidypopgen")
-#' pop_a <- tidypopgen::gen_tibble(
-#'   bed_file,
-#'   backingfile = tempfile("pop_a"),
+#' # the anolis lizards of Prates et al. (2018), from tidypopgen, grouped by
+#' # genetic cluster: Eastern Amazonia (Eam), Western Amazonia (Wam) and
+#' # Atlantic Forest (AF)
+#' vcf_path <- system.file("extdata", "anolis",
+#'   "punctatus_t70_s10_n46_filtered.recode.vcf.gz",
+#'   package = "tidypopgen"
+#' )
+#' anole_gt <- tidypopgen::gen_tibble(vcf_path,
+#'   backingfile = tempfile("anolis_"),
 #'   quiet = TRUE
 #' )
-#' adm <- gt_radmix(pop_a, k = 2, seed = 1)
-#' ev <- gt_evaladmix(pop_a, adm)
-#' autoplot(ev)
-#' autoplot(ev, with_barplot = TRUE)
+#' meta_path <- system.file("extdata", "anolis", "punctatus_n46_meta.csv",
+#'   package = "tidypopgen"
+#' )
+#' anole_gt <- dplyr::left_join(anole_gt, utils::read.csv(meta_path),
+#'   by = "id"
+#' )
+#' anole_gt <- dplyr::group_by(anole_gt, pop)
+#' anole_adm <- gt_radmix(anole_gt, k = 2:3, seed = 1)
+#' # at K = 2, Eam and AF share one cluster, and their residuals are
+#' # correlated
+#' autoplot(gt_evaladmix(anole_gt, anole_adm, k = 2), with_barplot = TRUE)
+#' # at K = 3, the residual correlations are close to 0
+#' autoplot(gt_evaladmix(anole_gt, anole_adm, k = 3))
 autoplot.gt_evaladmix <- function(
   object,
   max_z = NULL,
