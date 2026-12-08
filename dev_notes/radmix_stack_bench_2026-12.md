@@ -204,6 +204,38 @@ Where the gain comes from (per fit, all genotype cases):
 - Peak memory (VmHWM) is the same in A, B and C (307-487 MB on HGDP,
   2.3 GB on AADR full, 560 MB on likelihoods).
 
+### Against fastmixture2 (laptop, indicative)
+
+A quick run on laptopX1gen14 (Intel Core Ultra 7 355, 8 Dec 2026, 04:37
+to 04:50; laptop timings are indicative only): HGDP K = 10 on the 4
+P-cores (cores 0-3, 4 threads), A and B (rebuilt there with GCC 15.2,
+`-O2`) against fastmixture2 2.3.0 (PyPI wheel), 5 seeds from random
+starts and 3 from SVD starts (fastmixture2's default), builds alternated,
+seed 1 repeated (repeats within 2%). Whole-process wall times (R or
+Python start, reading the data, the fit), median (min-max):
+
+| start | A (0.3.0) | B (stack) | fastmixture2 | seeds at the best optimum, A / B / F | expected time to the best, A / B / F |
+|---|---|---|---|---|---|
+| random | 29.1 s (20.1-32.8) | 20.3 s (17.5-28.8) | 19.9 s (16.7-25.9) | 3/5, 3/5, 5/5 | 44.5, 36.5, 20.6 s |
+| SVD | 18.1 s (17.5-18.5) | 17.2 s (16.6-19.8) | 12.6 s (12.2-12.8) | 3/3, 3/3, 3/3 | 18.0, 17.9, 12.5 s |
+
+- All three reach the same best optimum (fastmixture2 stops 0.05-0.3
+  units higher, by its tighter criterion). From random starts, seeds 2
+  and 3 take A and B (same starts) to optima 67,604 and 117,773 units
+  lower, as on manica01 (3/5 at K = 10); fastmixture2's 5 random starts
+  all reach the best.
+- B/A paired by seed: 0.87 (random), 0.95 (SVD), as on manica01.
+- From an SVD start, `gt_radmix()` spends about 9 s on its start
+  (`gt_pca()` and three ALS solutions; 10.0-10.6 s with one iteration)
+  and about 7 s on 9 iterations; fastmixture2 spends 4.0 s on its start
+  (SVD and ALS on a subset of 50,000 loci, then 16 iterations on that
+  subset) and 7.8 s on 13 iterations. The iterations take the same time;
+  the start is twice as slow.
+- Peak memory: fastmixture2 196-208 MB (2-bit genotypes); `gt_radmix()`
+  383 MB (random) and 581 MB (SVD).
+
+Scripts and results: `radmix_stack_bench_2026-12/laptop_fm2/`.
+
 ## Reproduce
 
 On manica01, `~/project_temp/claude/tidygenclust/bench_stack/` holds the

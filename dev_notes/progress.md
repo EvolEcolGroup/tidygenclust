@@ -5,6 +5,12 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-08 (laptopX1gen14): the stack against fastmixture2, HGDP K = 10
+
+- **Done:** quick timed comparison on the laptop's 4 P-cores (Andrea asked; laptop timings indicative): 0.3.0, the stack (0.3.0.9004) and fastmixture2 2.3.0, 5 random and 3 SVD starts, alternated, seed 1 repeated.
+- **Result:** random starts, median wall 29.1 / 20.3 / 19.9 s, but fastmixture2 reached the best optimum from 5 of 5 starts against 3 of 5 for both builds, so its expected time to the best is 20.6 s against 44.5 (0.3.0) and 36.5 (stack); SVD starts 18.1 / 17.2 / 12.6 s, all at the best: `gt_radmix()`'s SVD start takes about 9 s against fastmixture2's 4 s, the iterations take the same time.
+- **Docs:** `radmix_stack_bench_2026-12.md` ("Against fastmixture2"), scripts and results in `radmix_stack_bench_2026-12/laptop_fm2/`. Local commit on `radmix_evaladmix`.
+
 ## 2026-12-08 (laptopX1gen14 + manica01): benchmark of the admixer stack against 0.3.0
 
 - **Done:** 309 whole `gt_radmix()` fits, unattended on manica01 (7 Dec 22:18 to 8 Dec 00:44, none failed): A = `dev` 0.3.0, B = `radmix_evaladmix` 0.3.0.9004, C = `radmix_qn_damp` 0.3.0.9001; HGDP K = 3-20, EUR K = 3-16, the AADR set of the Southern Arc article (5,242 x 379,851) and a 1,000 x 100,000 subset, five simulated likelihood sets (K = 5, depths 0.5-4), CV, `svd_block`, 1 core, 8 P-cores, 8 E-cores, 24 cores.

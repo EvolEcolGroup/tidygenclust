@@ -161,6 +161,12 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
 - P as a matrix (`gt_radmix()`) or a data.frame (`gt_admixture()`):
   decide.
 - Bootstrap standard errors, as ADMIXTURE's `-B`.
+- From fastmixture2 (laptop comparison of 8 Dec, `radmix_stack_bench_2026-12.md`):
+  its SVD start takes 4 s against about 9 s for `init = "svd"` on the HGDP
+  at K = 10 (4 cores): it runs the SVD and ALS on 50,000 loci and refines
+  on that subset before the full fit; and its random starts reached the
+  best optimum 5 times in 5, against 3 in 5 for `gt_radmix()` (its
+  "EM/QN rescue"?). Worth reading its code before the next speed work.
 - Speed leads in `radmix_performance.md` ("Leads not pursued yet"):
   `-march=native` gap (~1–2%), admixer's mini-batch warm-up (benchmark-gated).
 - Genotype likelihoods: an EM-based PCA (PCAngsd's iterations) for the

@@ -17,3 +17,7 @@ The report, with the design, the numbers and how to reproduce them, is
 - `results/fits.csv`: one row per fit (309 fits); `results/cases.csv` and
   `results/summary.md`: per case and build; `results/status.md`: the log of
   the night's run. The RDS files of Q (13 MB) were not kept.
+- `laptop_fm2/`: the quick comparison with fastmixture2 on laptopX1gen14
+  (HGDP K = 10, 4 P-cores): `bench_k10.sh`, `summarise_k10.R`, and in
+  `results/` the runs, the `gt_radmix()` rows, fastmixture2's logs and
+  `all_runs.csv`.
