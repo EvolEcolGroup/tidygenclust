@@ -5,6 +5,14 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-08 (laptopX1gen14 + manica01): benchmark of the admixer stack against 0.3.0
+
+- **Done:** 309 whole `gt_radmix()` fits, unattended on manica01 (7 Dec 22:18 to 8 Dec 00:44, none failed): A = `dev` 0.3.0, B = `radmix_evaladmix` 0.3.0.9004, C = `radmix_qn_damp` 0.3.0.9001; HGDP K = 3-20, EUR K = 3-16, the AADR set of the Southern Arc article (5,242 x 379,851) and a 1,000 x 100,000 subset, five simulated likelihood sets (K = 5, depths 0.5-4), CV, `svd_block`, 1 core, 8 P-cores, 8 E-cores, 24 cores.
+- **Result:** B/A 0.71-0.91 at K = 8-20 on 8 P-cores (median of 5 seeds), 0.46-0.53 on fits where 0.3.0 stalls; 1-2% slower at K <= 5 with nothing rejected (the KKT pass); neutral on the simulated likelihoods (geometric mean 1.01), so the 0.49-0.56 of 7 Dec (harder simulations, not kept) is not reproduced; same optima within seed noise, thread-invariant, same memory.
+- **Decisions (Andrea):** our usual cases only, not admixer's benchmark set; keep build C; run overnight.
+- **Also:** manica01's disk: trash emptied; `~/git/christiana_bam` and `~/git/adna-notebooks` moved to `data1` (760 GB free on `/`).
+- **Docs:** new `radmix_stack_bench_2026-12.md` (scripts and results in `radmix_stack_bench_2026-12/`); `radmix_performance.md`. Commit on the local branch `radmix_evaladmix` (not pushed).
+
 ## 2026-12-07 (laptopX1gen14 + manica01): Targeted `admixer` speed & diagnostics integration (4 stacked PRs off `dev`)
 
 - **Done:** following explicit author permission from Anders Albrechtsen

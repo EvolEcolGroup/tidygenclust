@@ -33,6 +33,11 @@ Notes for developers and Claude sessions. Start with `summary.md` and
   timings, cross-validation of likelihoods choosing K, SVD starts of
   likelihoods, and the timings of tidypopgl's sources with the inlined
   likelihood helpers.
+- `radmix_stack_bench_2026-12.md`: the benchmark of the four stacked
+  admixer branches (0.3.0.9004) against 0.3.0 on manica01 (8 Dec 2026):
+  0.71-0.91 of the time at K = 8-20, 1-2% slower at K <= 5, neutral on
+  simulated likelihoods; scripts and results in
+  `radmix_stack_bench_2026-12/`.
 - `radmix_qn_retry/`: prototype patch `qn3_ret1.patch` (damped midpoint retry
   for rejected quasi-Newton steps, to benchmark on genotype likelihoods) and
   the December 2026 Anderson Acceleration / ZAL screening results.

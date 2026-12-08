@@ -1,6 +1,6 @@
 # tidygenclust: handover
 
-Updated 2026-12-07. `0.3.0` is prepared and merged to `dev` and `main`
+Updated 2026-12-08. `0.3.0` is prepared and merged to `dev` and `main`
 after passing local `--as-cran`, R-hub (`linux`, `m1-san`, `macos-arm64`,
 `windows`), mac-builder (R 4.6.1 Patched) and win-builder (R-devel) checks
 (`dev_notes/cran_checks_2026-12-06.md`). Ready for Andrea to run
@@ -9,8 +9,11 @@ branches integrating `admixer`'s speed-ups and diagnostics (`radmix_qn_damp`
 → `radmix_hess_f32` → `radmix_nconv` → `radmix_evaladmix`, `0.3.0.9001`–
 `0.3.0.9004`) are implemented, benchmarked on `manica01`, stacked cleanly
 off `dev`, and verified (4,190 PASS / 0 FAIL / 0 WARN, `R CMD check` clean,
-and end-to-end `tidypopgl::gl_tbl` verified on `manica01`). `summary.md`
-first. History is in `progress.md`; designs are in the topic documents
+and end-to-end `tidypopgl::gl_tbl` verified on `manica01`). The overnight
+benchmark of the whole stack against `0.3.0` (8 Dec,
+`radmix_stack_bench_2026-12.md`) gives 0.71-0.91 of the time at K = 8-20
+on called genotypes, 1-2% slower at K <= 5, and no change on simulated
+likelihoods at K = 5. `summary.md` first. History is in `progress.md`; designs are in the topic documents
 listed in `README.md`.
 
 ## Branches
@@ -20,7 +23,7 @@ listed in `README.md`.
 | `radmix_qn_damp` | PR 1 (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (391ec8a) | no (ready) | no |
 | `radmix_hess_f32` | PR 2 (`0.3.0.9002`): `6x16` float Hessians for called genotypes (`K >= 8`) | `radmix_qn_damp` | no (ready) | no |
 | `radmix_nconv` | PR 3 (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h` | `radmix_hess_f32` | no (ready) | no |
-| `radmix_evaladmix` | PR 4 (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot` | `radmix_nconv` | no (ready) | no |
+| `radmix_evaladmix` | PR 4 (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot`; also the stack benchmark notes (`dev_notes/` only) | `radmix_nconv` | no (ready) | no |
 | `cran_submission_0.3.0` | `0.3.0` commit (`a46d833`) for R-hub run `47696402849` | `dev` (27e5fdb) | yes | delete after CRAN acceptance |
 | `cran_submission` | earlier `0.2.0` R-hub run (`3a3b88c`) | `main` | yes | delete after CRAN acceptance |
 | `benchmark-fastmixture2` | updated HGDP benchmark numbers on `manica01` (`0.2.0.9006`) + `fastmixture2` `2.3.0` | `dev` (27e5fdb) | yes | yes (#64): delete |
@@ -36,7 +39,7 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
 
 ## Next tasks
 
-### 0. **P1** [andrea] submit `0.3.0` to CRAN from `main`, and push/merge the 4 stacked `admixer` PRs to `dev`
+### 0. **P1** [andrea] submit `0.3.0` to CRAN from `main`; [review] the 4 stacked `admixer` PRs to `dev`
 
 - From a clean checkout of `main` (`Version: 0.3.0`, `NEWS.md` heading
   `# tidygenclust 0.3.0`, `cran-comments.md` updated), run
@@ -45,7 +48,9 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
 - Push and open/merge the 4 stacked post-`0.3.0` branches into `dev` in
   order (`radmix_qn_damp` → `radmix_hess_f32` → `radmix_nconv` →
   `radmix_evaladmix`, versions `0.3.0.9001`–`0.3.0.9004`), either right
-  away (since `main` is independent) or after CRAN acceptance. Once merged,
+  away (since `main` is independent) or after CRAN acceptance. A session
+  pushes them and opens the PRs on Andrea's OK (each PR based on the one
+  before; cite `radmix_stack_bench_2026-12.md` in PR 1 and PR 2). Once merged,
   remove local worktrees `~/project_temp/claude/tidygenclust/wt_*` and
   `admixer_ref` on `laptopX1gen14`.
 - After CRAN acceptance: tag the release (`usethis::use_github_release()`),
@@ -55,7 +60,23 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
 
 - See the Desktop queue below.
 
-### 2. **P3** [claude] move `gt_admixture()` into tidygenclust (Phase 2)
+### 2. **P2** [desktop] follow-up of the stack benchmark: more seeds, harder likelihoods
+
+- See the Desktop queue below. Done when the hit rates of A and B on the
+  multimodal cases are known (20 seeds), and the gain of the damping on
+  likelihoods is confirmed or ruled out on fits that stall; then update
+  `radmix_stack_bench_2026-12.md` ("Open questions").
+
+### 3. **P3** [decide] the end-of-fit KKT check: always on, or only with `verbose = TRUE`?
+
+- It is one extra pass at the end of a full-data fit (`kkt_residual()`,
+  `src/radmix_fit.cpp`), 1-2% at K <= 5 when nothing is rejected (0.07 s
+  of a 4.6 s fit), and its values (in the log with `verbose = TRUE`, and
+  `kkt` of the internal fit) have no threshold yet. Recommendation: keep it always on (cheap, and it makes stalled
+  fits visible); give it a scale in the docs once the follow-up shows
+  what values stalled fits give.
+
+### 4. **P3** [claude] move `gt_admixture()` into tidygenclust (Phase 2)
 
 - Read `admixture_move.md`. First, in tidypopgen, export a helper for the
   autosome filter (`.gt_autosomes_only()`), and rewrite `.group_of_rows()`
@@ -68,7 +89,7 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
 - Settle on the way: autosomes only in `gt_radmix()` too, and one behaviour
   for several grouping variables.
 
-### 3. **P3** [decide] the open findings of the clean-up
+### 5. **P3** [decide] the open findings of the clean-up
 
 - `cleanup_2026-12.md`, section 6, "Decision needed": the `chunk` default
   of `gt_fastmixture()` (8192, fastmixture's is 4096); the order of EM
@@ -76,11 +97,14 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   clumppling; the growth of `inst/env_snapshots/`; `Inf` and tiny values
   of `tidygenclust.radmix_chunk_mb`.
 
-### 4. **P3** [cleanup] the article's data on manica01
+### 6. **P3** [cleanup] the article's data and the stack benchmark on manica01
 
 - `~/project_temp/claude/tidygenclust/stream/` (about 75 GB: builds,
   benchmark data, the article's `mid/` and `large/`): delete when Andrea
   no longer needs them.
+- `~/project_temp/claude/tidygenclust/bench_stack/` (4.8 GB: `data/` 4.0
+  GB, `libs/` 334 MB, `src/` 410 MB, `results/` 13 MB): keep for the
+  follow-up (task 2), then delete.
 
 ## Desktop queue
 
@@ -97,6 +121,20 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   h on 8 cores; report every sanitizer message with its stack. R-hub's
   m1-san and a local GCC UBSan run (28 Nov) only covered the small test
   data.
+- **P2** follow-up of the stack benchmark (about 2 h on 8 P-cores; work
+  folder `~/project_temp/claude/tidygenclust/bench_stack/`, which still
+  has the builds A, B, C, the data and the scripts; source of the scripts
+  in `dev_notes/radmix_stack_bench_2026-12/` on `radmix_evaladmix`):
+  - add a phase `seeds20` to `bench.sh`: A and B, seeds 6-25 (`case_runs
+    ... 0`, no repeat), 8P: HGDP K = 20, AADR sub K = 5 and 8, EUR K = 12
+    and 16 (about 70 min);
+  - add Fst and K arguments to `make_data_gl.R`, simulate 2-3 harder
+    likelihood sets (Fst 0.02-0.05 and K = 8, or fit K = 8 to the K = 5
+    sets, depths 1 and 2) and add a phase `glhard`: A and B, `complete`
+    and `observed`, 3 seeds + repeat (about 40 min);
+  - run with `run_desktop.sh` (`PHASES="seeds20 glhard"`, a new
+    `NO_START_AFTER`), then `summarise.R`, copy `results/` into the
+    notes folder and update the report.
 - On manica01, `~/project_temp/claude/tidygenclust/stream/`
   holds the builds (`work/`), the 1.5 GB benchmark data (`data/`), the
   article's data (`mid/`, 6 GB; `large/`, 62 GB) and the driver: delete

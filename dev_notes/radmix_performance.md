@@ -54,6 +54,21 @@ ported onto `dev` after #35 (genotype likelihoods), which made the kind of
 data a template parameter of the kernels; the timings below are those of
 the branches, before the port.
 
+### The admixer stack against 0.3.0 (8 December 2026)
+
+The four stacked branches together (0.3.0.9004) against `dev` (0.3.0),
+whole fits on manica01 (309 fits, night of 7-8 Dec;
+`radmix_stack_bench_2026-12.md`). Called genotypes, 8 P-cores, median of
+5 seeds: 0.913 at K = 8 (no step rejected: the float Hessians alone),
+0.872 at K = 10, 0.820 at K = 15, 0.714 at K = 20; 0.46-0.53 on fits
+where 0.3.0 stalls (HGDP K = 20 seed 1 on 8 E-cores or 24 cores, EUR
+K = 16); AADR (5,242 x 379,851) K = 8 0.908. At K <= 5 with nothing
+rejected it costs 1-2% (the end-of-fit KKT pass). On simulated
+likelihoods at K = 5 (depths 0.5-4) it is neutral (geometric mean
+1.01): those fits reject few steps (2-9 per fit), unlike the harder
+simulations behind the 0.49-0.56 of 7 Dec, which were not kept. Optima,
+thread invariance and memory as before.
+
 ### The changes of 13 November 2026 (branch `newspeed`)
 
 Laptop first (1 core, the other three busy with other jobs, load 4-11, so
