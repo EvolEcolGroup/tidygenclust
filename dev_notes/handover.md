@@ -128,10 +128,13 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   - add a phase `seeds20` to `bench.sh`: A and B, seeds 6-25 (`case_runs
     ... 0`, no repeat), 8P: HGDP K = 20, AADR sub K = 5 and 8, EUR K = 12
     and 16 (about 70 min);
-  - add Fst and K arguments to `make_data_gl.R`, simulate 2-3 harder
-    likelihood sets (Fst 0.02-0.05 and K = 8, or fit K = 8 to the K = 5
-    sets, depths 1 and 2) and add a phase `glhard`: A and B, `complete`
-    and `observed`, 3 seeds + repeat (about 40 min);
+  - rebuild the hard likelihood suite of 7 Dec with the script in
+    `radmix_gl_simulations.md` (true K = 3, 400 x 50,000, depths 0.5, 1,
+    2, 4 and mixed; it needs `tests/testthat/helper-radmix-data.R`) and
+    add a phase `glhard`: A and B, K = 5, `complete` and `observed`,
+    seeds 1-10 (about 200 fits of about 5-10 s, about 30 min); compare
+    hits and expected time to the best, since these fits end in
+    different optima;
   - run with `run_desktop.sh` (`PHASES="seeds20 glhard"`, a new
     `NO_START_AFTER`), then `summarise.R`, copy `results/` into the
     notes folder and update the report.

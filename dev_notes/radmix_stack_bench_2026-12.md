@@ -223,9 +223,14 @@ unit) for all of them unattended; then `Rscript summarise.R <results dir>
   8, EUR K = 12 and 16): about 20 seeds each, A and B, to tell whether
   the stack changes how often fits reach the best optimum. About 1 h on 8
   P-cores.
-- **A harder likelihood test**: lower Fst (0.02-0.05), K = 8-10, or K
-  above the true one, where 0.3.0's steps stall; the 7 Dec gains on
-  likelihoods were measured on such fits but not reproduced here.
+- **The hard likelihood suite with the final builds**: the 7 Dec suite
+  (`radmix_gl_simulations.md`: true K = 3 fitted at K = 5, 400 x 50,000)
+  ran prototype builds (`scale2`, `scale2_gl0`) with 2 seeds. At K = 5
+  those fits land in different optima: the log-likelihood difference to
+  0.3.0 per depth ranges from -888 to +1,021 units, so the times compare
+  fits that end in different places, and the mean of +195 is not
+  evidence of better optima. Rerun it with A and B, about 10 seeds, and
+  compare hits and expected time to the best, as for the genotypes.
 - **The KKT check**: it costs 1-2% at small K with nothing rejected. Keep
   it always on, run it only with `verbose = TRUE`, or make it an option?
   Its values also need a scale (what counts as not converged).
