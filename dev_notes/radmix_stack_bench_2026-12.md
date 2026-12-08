@@ -171,10 +171,13 @@ Where the gain comes from (per fit, all genotype cases):
 - On 7 Dec, the damping gave 0.56 (`complete`) and 0.49 (`observed`) on
   other simulations of K = 5 at the same depths, where the baseline's
   `complete` fits rejected 1,658 steps in all (here A's 15 `complete`
-  fits reject 110). Those simulations were not recorded, and their files
-  went with `admixer_bench/` (deleted on 7 Dec), but they were clearly
-  much harder. The gain is real only where fits stall; a harder
-  likelihood test (below) would show how common that is.
+  fits reject 110). Those 7 Dec simulations are now documented in full in
+  `radmix_gl_simulations.md`: they simulated **true `K = 3`**
+  (`radmix_simulate_admixed(400, 50000, k = 3)`) and fitted **overspecified
+  `K = 5`** (whereas here true `K = 5` was fitted at well-specified `K = 5`;
+  at well-specified `K = 3`, the 7 Dec suite was also neutral at 0.95–1.06×).
+  Both suites agree: the gain is real whenever fits stall (overspecified `K`
+  or hard seeds, just as on `EUR K = 12, 16` above).
 
 ### Quality of the optima
 

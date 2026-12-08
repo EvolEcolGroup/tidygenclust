@@ -38,9 +38,13 @@ Notes for developers and Claude sessions. Start with `summary.md` and
   0.71-0.91 of the time at K = 8-20, 1-2% slower at K <= 5, neutral on
   simulated likelihoods; scripts and results in
   `radmix_stack_bench_2026-12/`.
-- `radmix_qn_retry/`: prototype patch `qn3_ret1.patch` (damped midpoint retry
-  for rejected quasi-Newton steps, to benchmark on genotype likelihoods) and
-  the December 2026 Anderson Acceleration / ZAL screening results.
+- `radmix_gl_simulations.md`: hard genotype-likelihood simulation suite
+  (`400 × 50,000`, `0.5×–4×` + mixed depth, overspecified `K = 5` on true
+  `K = 3` via `tidypopgl::gl_tibble`), reproducible script, and per-depth
+  results for damped QN retries and `GL_CURV_FLOOR = 0.0`.
+- `radmix_qn_retry/`: prototype patch `qn3_ret1.patch` (superseded by
+  `radmix_qn_damp`, `0.3.0.9001`) and the December 2026 Anderson Acceleration
+  / ZAL screening results.
 - `../data-raw/radmix/README.md`: the test fixtures (ADMIXTURE,
   OpenADMIXTURE.jl, NGSadmix) and how to regenerate them.
 - `../data-raw/radmix/gl/REPORT.md`: the validation and benchmarks of
