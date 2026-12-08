@@ -323,6 +323,67 @@ anole_gt_admix %>% autoplot(
 )
 ```
 
+## Checking the fit with `gt_evaladmix()`
+
+Cross-validation tells us which value of K best predicts genotypes left out of
+the fit, but not whether the admixture model describes our individuals well.
+`gt_evaladmix()` checks the fit of a run with the method of evalAdmix
+(Garcia-Erill & Albrechtsen 2020; van Waaij et al. 2023): it computes the
+correlation, between each pair of individuals, of their residuals (the
+genotypes minus those expected from the estimated ancestry proportions and
+allele frequencies). When the model fits, the residuals are uncorrelated.
+Individuals that share ancestry which the model does not capture, or that are
+related, have positively correlated residuals.
+
+We evaluate the runs at K = 2 and K = 3, with the individuals grouped by the
+three genetic groups of Prates et al 2018 (in the column `pop`). Since we ran
+each K three times, `gt_evaladmix()` picks the run with the highest
+log-likelihood:
+
+```{r}
+anole_gt_pop <- anole_gt %>% group_by(pop)
+anole_eval_k2 <- anole_gt_pop %>% gt_evaladmix(anole_res, k = 2)
+anole_eval_k3 <- anole_gt_pop %>% gt_evaladmix(anole_res, k = 3)
+```
+
+The plot shows the residual correlation of each pair of individuals above the
+diagonal, and the mean of each pair of groups below it, with the ancestry
+proportions of the run on top:
+
+```{r, fig.height = 6}
+anole_eval_k2 %>% autoplot(with_barplot = TRUE)
+```
+
+At K = 2, the lizards from Eastern Amazonia (Eam) and from the Atlantic Forest
+(AF) are assigned to the same cluster. Their residuals are positively
+correlated within each of these groups, and negatively between them: the
+model does not capture that they are two distinct populations. At K = 3, each
+group gets its own cluster, and the residual correlations are close to 0:
+
+```{r, fig.height = 6}
+anole_eval_k3 %>% autoplot(with_barplot = TRUE)
+```
+
+`summary()` gives the mean residual correlation within each group, and the
+largest mean correlation with another group:
+
+```{r}
+anole_eval_k2 %>% summary()
+anole_eval_k3 %>% summary()
+```
+
+A few pairs of lizards, mostly from Western Amazonia (Wam), keep high residual
+correlations at both values of K. Pairs like these can be close relatives, or
+share ancestry from a finer structure than the model describes; telling the
+two apart needs other analyses. `tidy(anole_eval_k3, type = "individuals")`
+lists the correlation of every pair of individuals.
+
+`gt_evaladmix()` works on any `gt_admix` object, whichever program produced it.
+For a larger example, on the Human Genome Diversity Project, see the article
+"Checking the fit of admixture models with `gt_evaladmix()`" (in the Articles
+section of the website of the package). When using `gt_evaladmix()`, cite
+Garcia-Erill & Albrechtsen (2020) and van Waaij et al. (2023).
+
 ## Visualisations with `gt_clumppling`
 
 Whilst this gives us a useful, quick visual to check one particular Q matrix,
@@ -547,6 +608,10 @@ in unrelated individuals. Genome Research, 19(9), 1655-1664.
 Alexander DH, Lange K (2011) Enhancements to the ADMIXTURE algorithm for
 individual ancestry estimation. BMC Bioinformatics, 12, 246.
 
+Garcia-Erill G, Albrechtsen A (2020) Evaluation of model fit of inferred
+admixture proportions. Molecular Ecology Resources, 20(4), 936-949.
+https://doi.org/10.1111/1755-0998.13171
+
 Liu X, Kopelman NM, Rosenberg NA (2024) Clumppling: cluster matching and
 permutation program with integer linear programming. Bioinformatics, 40(1),
 btad751.
@@ -562,3 +627,8 @@ first-order optimization for biobank-scale genetic clustering. Bioinformatics,
 Santander CG, Refoyo Martinez A, Meisner J (2024) Faster model-based estimation
 of ancestry proportions. Peer
 Community Journal, 4: e115. https://doi.org/10.24072/pcjournal.503
+
+van Waaij J, Song S, Garcia-Erill G, Albrechtsen A, Wiuf C (2023) Evaluation
+of population structure inferred by principal component analysis or the
+admixture model. Genetics, 225(1), iyad157.
+https://doi.org/10.1093/genetics/iyad157
