@@ -222,8 +222,10 @@ Python start, reading the data, the fit), median (min-max):
 - All three reach the same best optimum (fastmixture2 stops 0.05-0.3
   units higher, by its tighter criterion). From random starts, seeds 2
   and 3 take A and B (same starts) to optima 67,604 and 117,773 units
-  lower, as on manica01 (3/5 at K = 10); fastmixture2's 5 random starts
-  all reach the best.
+  lower; fastmixture2's 5 random starts all reach the best. (manica01's
+  3/5 at K = 10 is the same five starts: the start depends only on the
+  seed, and the fits are thread-invariant.) The next section shows that
+  this difference is the luck of the starts.
 - B/A paired by seed: 0.87 (random), 0.95 (SVD), as on manica01.
 - From an SVD start, `gt_radmix()` spends about 9 s on its start
   (`gt_pca()` and three ALS solutions; 10.0-10.6 s with one iteration)
@@ -235,6 +237,46 @@ Python start, reading the data, the fit), median (min-max):
   383 MB (random) and 581 MB (SVD).
 
 Scripts and results: `radmix_stack_bench_2026-12/laptop_fm2/`.
+
+### Why fastmixture2 looked faster from random starts: the starts
+
+Both programs fitted from the same starting values (laptopX1gen14, 8 Dec
+2026, 06:11-06:33, same settings as above; Andrea asked why fastmixture2
+was faster from random starts):
+
+- **E1:** fastmixture2's own random starts, seeds 1-10 (recreated in
+  Python: `default_rng(seed)`, P then Q uniform, clipped, Q normalised;
+  `gt_radmix()` gives the same starting log-likelihood to the last
+  digit, so both count the same allele), fitted by fastmixture2 and by B
+  through `init_q`/`init_p` (no EM priming in either).
+- **E2:** `gt_radmix()`'s own starts after its 5 EM steps, seeds 1-5
+  (`max_iter = 0`; 1,910 of 1.3 million frequencies clipped to [1e-5,
+  1 - 1e-5] as fastmixture2 requires), fitted by B and by fastmixture2
+  through `--resume` with a checkpoint.
+
+| | starts | same optimum in both | starts reaching the best, B / F | B/F wall time, median (min-max) |
+|---|---|---|---|---|
+| E1 | fastmixture2's, raw | 10 of 10 | 8/10, 8/10 | 0.98 (0.85-1.35) |
+| E2 | `gt_radmix()`'s, after EM | 5 of 5 | 3/5, 3/5 | 1.02 (0.95-1.06), 4 starts |
+
+- The start decides the optimum: in all 15 starts both programs end at
+  the same one (within 0.4 units), including the four that lead to worse
+  optima (fastmixture2's seeds 9 and 10, `gt_radmix()`'s seeds 2 and 3).
+  fastmixture2's 5/5 in the benchmark was luck: its seeds 9 and 10 fail
+  too. 2 failures in 5 against 2 in 10 says nothing about the two ways
+  of drawing starts.
+- From the same start they take the same time. fastmixture2 needs more
+  iterations (median 34.5 against 25.5 in E1) at about 0.55 s each,
+  against about 0.7 s (float32 statistics while far from the optimum,
+  2-bit genotypes).
+- The laptop suspended during fastmixture2's E2 fit of seed 2 (wall 470 s
+  at 18% CPU; its own optimiser time is 23.8 s): its result is kept, its
+  time is not.
+- Not tested: whether `gt_radmix()`'s 5 EM steps change which optimum a
+  start reaches (a paired test: the same seeds with `n_em_iter = 0` and
+  5, about 20 seeds).
+
+Scripts and results: `radmix_stack_bench_2026-12/laptop_fm2/starts/`.
 
 ## Reproduce
 

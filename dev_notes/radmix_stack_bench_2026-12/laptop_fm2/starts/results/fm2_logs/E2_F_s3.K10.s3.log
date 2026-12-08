@@ -1,0 +1,47 @@
+fastmixture2 v2.3.0
+Time: 08/12/2026 06:31:12
+Directory: /home/andrea-manica/git/tidygenclust
+
+Options:
+	--bfile /home/andrea-manica/project_temp/claude/tidygenclust/bench_laptop/data/hgdp_bench
+	--K 10
+	--threads 4
+	--seed 3
+	--random-init
+	--restarts 0
+	--out /home/andrea-manica/project_temp/claude/tidygenclust/bench_laptop/starts/results/E2_F_s3
+	--iter 1000
+	--tole 1e-10
+	--resume /home/andrea-manica/project_temp/claude/tidygenclust/bench_laptop/starts/radc_s3.npz
+
+Method:
+	Input: Called genotypes
+	Mode: Unsupervised
+	Device: CPU
+	Initialization: Checkpoint
+
+Data:
+	Source: /home/andrea-manica/project_temp/claude/tidygenclust/bench_laptop/data/hgdp_bench.bed
+	Matrix: 130943 SNPs x 1043 samples
+	Storage: Packed 2-bit
+
+Runtime:
+	Checkpoint: Resumed at iteration 0
+	Optimizer: Bounded SQP/ZAL | Q and P | EM/QN rescue
+	Initial log-likelihood: -111756625.55177489
+	Precision: Adaptive float32 SQP statistics with float64 refinement | float64 EM/QN and likelihood checks
+	Iteration 28: Switching to float64 SQP statistics
+	Optimizer elapsed: 16.9 s
+
+Results:
+	Final log-likelihood: -100282360.79874179
+	Status: Converged
+	Iterations: 30
+	Elapsed: 0m17s
+
+Output:
+	Q matrix: /home/andrea-manica/project_temp/claude/tidygenclust/bench_laptop/starts/results/E2_F_s3.K10.s3.Q
+	Q values: 1043 samples x 10 components = 10430
+	P matrix: /home/andrea-manica/project_temp/claude/tidygenclust/bench_laptop/starts/results/E2_F_s3.K10.s3.P
+	P values: 130943 variants x 10 components = 1309430
+	Numeric format: 10 decimal places

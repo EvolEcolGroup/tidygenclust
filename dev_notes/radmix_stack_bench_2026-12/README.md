@@ -20,4 +20,5 @@ The report, with the design, the numbers and how to reproduce them, is
 - `laptop_fm2/`: the quick comparison with fastmixture2 on laptopX1gen14
   (HGDP K = 10, 4 P-cores): `bench_k10.sh`, `summarise_k10.R`, and in
   `results/` the runs, the `gt_radmix()` rows, fastmixture2's logs and
-  `all_runs.csv`.
+  `all_runs.csv`; in `starts/`, the fits of both programs from the same
+  starting values (`starts.py`, `fit_start.R`, `expt.sh`, `expt2.sh`).

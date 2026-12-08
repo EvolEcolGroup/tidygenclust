@@ -10,6 +10,7 @@ likelihoods), and in `radmix_performance.md`.
 - **Done:** quick timed comparison on the laptop's 4 P-cores (Andrea asked; laptop timings indicative): 0.3.0, the stack (0.3.0.9004) and fastmixture2 2.3.0, 5 random and 3 SVD starts, alternated, seed 1 repeated.
 - **Result:** random starts, median wall 29.1 / 20.3 / 19.9 s, but fastmixture2 reached the best optimum from 5 of 5 starts against 3 of 5 for both builds, so its expected time to the best is 20.6 s against 44.5 (0.3.0) and 36.5 (stack); SVD starts 18.1 / 17.2 / 12.6 s, all at the best: `gt_radmix()`'s SVD start takes about 9 s against fastmixture2's 4 s, the iterations take the same time.
 - **Docs:** `radmix_stack_bench_2026-12.md` ("Against fastmixture2"), scripts and results in `radmix_stack_bench_2026-12/laptop_fm2/`. Local commit on `radmix_evaladmix`.
+- **Then (Andrea asked why):** both programs fitted from the same 15 starts (fastmixture2's 10 raw random starts, `gt_radmix()`'s 5 after EM priming) end at the same optimum every time, in the same time (B/F 0.98 and 1.02): the 5/5 against 3/5 was the luck of the starts. Section "Why fastmixture2 looked faster", scripts in `laptop_fm2/starts/`.
 
 ## 2026-12-08 (laptopX1gen14 + manica01): benchmark of the admixer stack against 0.3.0
 
