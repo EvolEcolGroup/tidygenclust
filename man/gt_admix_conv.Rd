@@ -69,14 +69,19 @@ A run agrees with the best run when \code{max_abs_dQ < conv_tol} (the
 reference run itself always agrees).
 }
 \examples{
-bed_file <-
-  system.file("extdata", "pop_a.bed", package = "tidypopgen")
-pop_a <- tidypopgen::gen_tibble(bed_file,
-  backingfile = tempfile("pop_a"),
+# the anolis lizards of Prates et al. (2018), from tidypopgen
+vcf_path <- system.file("extdata", "anolis",
+  "punctatus_t70_s10_n46_filtered.recode.vcf.gz",
+  package = "tidypopgen"
+)
+anole_gt <- tidypopgen::gen_tibble(vcf_path,
+  backingfile = tempfile("anolis_"),
   quiet = TRUE
 )
-adm <- gt_radmix(pop_a, k = 2, n_runs = 3, seed = 1:3)
-gt_admix_conv(adm)
+# three runs at K = 3, from different random starts
+anole_adm <- gt_radmix(anole_gt, k = 3, n_runs = 3, seed = 1:3)
+# all three runs agree with the best one
+gt_admix_conv(anole_adm)
 }
 \references{
 Albrechtsen A (2026) admixer: fast ancestry estimation with
