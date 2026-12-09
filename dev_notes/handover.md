@@ -1,6 +1,6 @@
 # tidygenclust: handover
 
-Updated 2026-12-08. `0.3.0` is prepared and merged to `dev` and `main`
+Updated 2026-12-09. `0.3.0` is prepared and merged to `dev` and `main`
 after passing local `--as-cran`, R-hub (`linux`, `m1-san`, `macos-arm64`,
 `windows`), mac-builder (R 4.6.1 Patched) and win-builder (R-devel) checks
 (`dev_notes/cran_checks_2026-12-06.md`). Ready for Andrea to run
@@ -22,8 +22,8 @@ listed in `README.md`.
 |---|---|---|---|---|
 | `radmix_qn_damp` | PR 1 (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (391ec8a) | no (ready) | no |
 | `radmix_hess_f32` | PR 2 (`0.3.0.9002`): `6x16` float Hessians for called genotypes (`K >= 8`) | `radmix_qn_damp` | no (ready) | no |
-| `radmix_nconv` | PR 3 (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h` | `radmix_hess_f32` | no (ready) | no |
-| `radmix_evaladmix` | PR 4 (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot`; also the stack benchmark notes (`dev_notes/` only) | `radmix_nconv` | no (ready) | no |
+| `radmix_nconv` | PR 3 (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h`; also `gt_admix_conv()` in `_pkgdown.yml` and its example on the anolis data (9 Dec) | `radmix_hess_f32` | no (ready) | no |
+| `radmix_evaladmix` | PR 4 (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot`; examples on the anolis data, `_pkgdown.yml`, a vignette section, the article `vignettes/articles/evaladmix.Rmd` (HGDP), a fix of the bar plot of `autoplot()` (9 Dec); `radmix_nconv` merged in (`0d52e0f`, not rebased); also the stack benchmark notes (`dev_notes/` only) | `radmix_nconv` | no (ready) | no |
 | `cran_submission_0.3.0` | `0.3.0` commit (`a46d833`) for R-hub run `47696402849` | `dev` (27e5fdb) | yes | delete after CRAN acceptance |
 | `cran_submission` | earlier `0.2.0` R-hub run (`3a3b88c`) | `main` | yes | delete after CRAN acceptance |
 | `benchmark-fastmixture2` | updated HGDP benchmark numbers on `manica01` (`0.2.0.9006`) + `fastmixture2` `2.3.0` | `dev` (27e5fdb) | yes | yes (#64): delete |
@@ -53,6 +53,15 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   before; cite `radmix_stack_bench_2026-12.md` in PR 1 and PR 2). Once merged,
   remove local worktrees `~/project_temp/claude/tidygenclust/wt_*` and
   `admixer_ref` on `laptopX1gen14`.
+- PR 4 also adds the article `vignettes/articles/evaladmix.Rmd` (9 Dec).
+  Its first part runs live from `data/evaladmix/hgdp_subset.bed` (about
+  40 s); its second part reads the stored results in `data/evaladmix/`
+  (`hgdp_*.csv`, `hgdp_eval_k5.rds`, `hgdp_eval_k10.rds`). To regenerate
+  them, write `data/hgdp/hgdp_bench.bed` with
+  `code/admixture_benchmark_data.R`, then run `Rscript
+  code/evaladmix_hgdp.R` from `vignettes/articles` (8 min on 8 P-cores of
+  manica01; `EVALADMIX_CORES` sets the cores). Check the article in the
+  pkgdown build of the PR.
 - After CRAN acceptance: tag the release (`usethis::use_github_release()`),
   delete remote branches `cran_submission` and `cran_submission_0.3.0`.
 

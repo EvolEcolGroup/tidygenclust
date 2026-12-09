@@ -1,6 +1,6 @@
 # tidygenclust: summary
 
-Updated 2026-12-08 (laptopX1gen14). One section: the package's issue in
+Updated 2026-12-09 (laptopX1gen14). One section: the package's issue in
 dramanica/claude_jobs, with the single list of its tasks. Its first
 paragraph, status and next steps are copied into the issue
 (`scripts/sync_issue.py` of the dev-notes skill).
@@ -9,7 +9,7 @@ paragraph, status and next steps are copied into the issue
 
 tidygenclust: `gt_radmix()`, the native implementation of ADMIXTURE's method (port, speed-ups, consolidation), and its extension to genotype likelihoods. Earlier log of the likelihoods: dramanica/claude_jobs#12.
 
-**Status (2026-12-08).** `0.3.0` is on `main`, all CRAN checks clean, ready for Andrea to submit. The four stacked `admixer` branches (`radmix_qn_damp` → `radmix_hess_f32` → `radmix_nconv` → `radmix_evaladmix`, `0.3.0.9001`–`0.3.0.9004`) are verified and, benchmarked overnight on manica01 against `0.3.0`, take 0.71–0.91 of the time at K = 8–20 on called genotypes (1–2% more at K ≤ 5, no change on simulated likelihoods); they are local, ready to push as 4 PRs to `dev`. Handover: `dev_notes/handover.md`.
+**Status (2026-12-09).** `0.3.0` is on `main`, all CRAN checks clean, ready for Andrea to submit. The four stacked `admixer` branches (`radmix_qn_damp` → `radmix_hess_f32` → `radmix_nconv` → `radmix_evaladmix`, `0.3.0.9001`–`0.3.0.9004`) are verified and, benchmarked overnight on manica01 against `0.3.0`, take 0.71–0.91 of the time at K = 8–20 on called genotypes (1–2% more at K ≤ 5, no change on simulated likelihoods); they are local, ready to push as 4 PRs to `dev`; PR 4 now has worked examples of `gt_evaladmix()` (anolis examples, a vignette section, and an HGDP article). Handover: `dev_notes/handover.md`.
 
 `main` has 0.3.0: `gt_radmix()` (native ADMIXTURE with streaming, cross-validation, supervised fits, genotype likelihoods, `init = "svd_block"`, `svd_scores`, and the December 2026 C++ speed-ups), native `gt_clumppling()`, and wrappers of ADAMIXTURE and fastmixture (ADMIXTURE re-exported from tidypopgen). Designs and numbers: `admixture_implementation.md`, `radmix_performance.md`, `radmix_streaming.md`, `clumppling_implementation.md`.
 
@@ -28,5 +28,6 @@ The `admixer` stack adds damped quasi-Newton retries, float Hessians for called 
 Backlog (P3, in `handover.md`): `-fprofile-update=single` under covr, the vignette's P comparison as code, P as a matrix or a data.frame (decide), bootstrap standard errors, the remaining speed leads, an EM-based PCA for the SVD start of likelihoods.
 
 **Done**
+- Worked examples of `gt_evaladmix()` on `radmix_evaladmix`: anolis examples, a vignette section, and the HGDP article `vignettes/articles/evaladmix.Rmd` (`a681fbb`), 9 Dec 2026.
 - Benchmark of the `admixer` stack (`0.3.0.9004`) against `0.3.0` on manica01, 309 fits overnight: 0.71–0.91 of the time at K = 8–20 on called genotypes, neutral on simulated likelihoods (`radmix_stack_bench_2026-12.md`), 8 Dec 2026.
 - manica01's disk: trash emptied, `christiana_bam` and `adna-notebooks` moved from `~/git` to `data1` (760 GB free), 7 Dec 2026.

@@ -5,6 +5,13 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-09 (laptopX1gen14 + manica01): worked examples of `gt_evaladmix()`
+
+- **Done (Andrea asked for an example on a bigger dataset):** on `radmix_nconv`, `gt_admix_conv()` added to `_pkgdown.yml` (pkgdown on CI would have failed) and its example moved from `pop_a` to the anolis data; `radmix_nconv` merged into `radmix_evaladmix` (`0d52e0f`, a merge rather than a rebase, so as not to rewrite another session's commits); there, `gt_evaladmix()` and its methods added to `_pkgdown.yml`, all their examples on the anolis data grouped by `pop` (about 1 s each), a vignette section, and a NEWS mention.
+- **New article** `vignettes/articles/evaladmix.Rmd`, built like Garcia-Erill & Albrechtsen (2020): six HGDP populations (162 x 10,000 loci, stored as a 0.7 MB bed) run live at K = 3-5 (Maya misfit at K = 3, Mozabite at K = 4, relatives at about 0.5 at every K; CV picks K = 4); the whole HGDP at K = 2-10 with 3 runs (8 min on 8 P-cores of manica01) from stored results: CV still falling at K = 10, poorer optima at K = 6, 8, 9, 10, heatmaps at K = 5 and 10, misfit by region, PCA within America and Oceania. Scripts `code/evaladmix_data.R` and `code/evaladmix_hgdp.R`; a second run of the HGDP script (after the switch to `gt_pca()`) gave identical fits and summaries. Stored data 2.3 MB; the article renders in 46 s without `data/hgdp` (`a681fbb`). `R CMD check --as-cran`: 0 errors, 0 warnings, 3 NOTEs (dev version, local compiler flag, no HTML tidy).
+- **Fix:** `autoplot(with_barplot = TRUE)` dropped a bar whose proportions summed to just over 1 (limits now set in `coord_cartesian()`), with a test (`7fc2e96`).
+- **Decisions (Andrea):** a new article, not part of the benchmark article; HGDP, small subset plus the whole panel; no KING on the HGDP (relatedness across 54 populations is not informative, and the paper used relateAdmix only on its subset); replace the `pop_a` examples.
+
 ## 2026-12-08 (laptopX1gen14): the stack against fastmixture2, HGDP K = 10
 
 - **Done:** quick timed comparison on the laptop's 4 P-cores (Andrea asked; laptop timings indicative): 0.3.0, the stack (0.3.0.9004) and fastmixture2 2.3.0, 5 random and 3 SVD starts, alternated, seed 1 repeated.
