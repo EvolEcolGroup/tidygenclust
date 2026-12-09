@@ -422,6 +422,13 @@ test_that("print, summary, tidy and autoplot work for grouped and ungrouped", {
   expect_s3_class(p_bar, "patchwork")
   expect_no_error(ggplot2::ggplot_build(p_bar))
 
+  # A bar whose proportions sum to slightly more than 1 (from rounding) is
+  # drawn, not dropped as outside the limits of the scale
+  ev_round <- ev_grp
+  ev_round$Q[1, ] <- ev_round$Q[1, ] / sum(ev_round$Q[1, ]) * (1 + 1e-9)
+  p_round <- autoplot(ev_round, with_barplot = TRUE)
+  expect_no_warning(ggplot2::ggplotGrob(p_round[[1]]))
+
   # Ungrouped object
   gt_ungrp <- dplyr::ungroup(sim$gt)
   ev_ungrp <- gt_evaladmix(gt_ungrp, adm)

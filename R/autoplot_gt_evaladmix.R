@@ -258,14 +258,14 @@ autoplot.gt_evaladmix <- function(
       position = ggplot2::position_stack(reverse = TRUE)
     ) +
     tidypopgen::scale_fill_distruct() +
-    ggplot2::scale_x_continuous(
-      limits = c(0.5, n + 0.5),
-      expand = c(0, 0)
-    ) +
-    ggplot2::scale_y_continuous(
-      limits = c(0, 1),
-      breaks = c(0, 0.5, 1),
-      expand = c(0, 0)
+    ggplot2::scale_y_continuous(breaks = c(0, 0.5, 1)) +
+    # set the limits in the coordinates, which zoom, rather than in the
+    # scales, which would drop a bar whose proportions sum to slightly more
+    # than 1 (from rounding)
+    ggplot2::coord_cartesian(
+      xlim = c(0.5, n + 0.5),
+      ylim = c(0, 1),
+      expand = FALSE
     ) +
     ggplot2::labs(x = NULL, y = "Ancestry") +
     ggplot2::theme_minimal() +
