@@ -5,6 +5,13 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-10 (laptopX1gen14 + manica01): evalAdmix attribution and good practice
+
+- **Attribution (Andrea asked):** the C++ engine is from admixer (MIT, credited in the source, `inst/COPYRIGHTS` and `DESCRIPTION`); nothing comes from the evalAdmix repository (`autoplot()` follows the design of `plotCorRes()`, credited in its help). The citation of van Waaij et al. (2023) was wrong ("Song S", issue 1; Crossref: Li S, 225(2)) in the help, the vignette and the article: fixed, and the help now asks users to cite both papers (`0ab5b05`).
+- **Good practice (Andrea asked; sources: Garcia-Erill & Albrechtsen 2020 via Wiley full text, and the popgenDK `TUTORIAL_GUIDE.md` and ADMIXTURE/evalAdmix tutorials, July 2026; the evalAdmix wiki on popgen.dk was unreachable):** K is not chosen by cross-validation; several seeds per K with a convergence check; residuals as a lower bound to K, CV an upper one; no threshold; means can hide misfit; relatives removed first (H952); ~35 individuals per population; narrower `max_z`; Lawson et al. (2018).
+- **Done (Andrea decided):** the vignette treats CV as a diagnostic and checks convergence (at K = 4 the run at a poorer optimum has a *lower* CV than the better runs), and uses `gt_pca()` (`20b079d`); the article uses `n_conv = 3` in both parts and the advice above, links the popgenDK tutorials, and mentions ancestry-aware LD pruning only as an option (Andrea: not strongly) (`636c14f`). HGDP rerun on manica01 with `n_conv = 3`, up to 20 runs: 7 min, same best optima as with 3 runs, but K = 6, 8, 9, 10 needed 5, 4, 6, 7 runs.
+- **Found:** tidypopgen's `autoplot(type = "cv")` warns on the `NA` CV values of `n_conv` fits (backlog).
+
 ## 2026-12-09 (laptopX1gen14 + manica01): worked examples of `gt_evaladmix()`
 
 - **Done (Andrea asked for an example on a bigger dataset):** on `radmix_nconv`, `gt_admix_conv()` added to `_pkgdown.yml` (pkgdown on CI would have failed) and its example moved from `pop_a` to the anolis data; `radmix_nconv` merged into `radmix_evaladmix` (`0d52e0f`, a merge rather than a rebase, so as not to rewrite another session's commits); there, `gt_evaladmix()` and its methods added to `_pkgdown.yml`, all their examples on the anolis data grouped by `pop` (about 1 s each), a vignette section, and a NEWS mention.

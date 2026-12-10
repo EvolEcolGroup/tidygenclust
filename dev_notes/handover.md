@@ -1,6 +1,6 @@
 # tidygenclust: handover
 
-Updated 2026-12-09. `0.3.0` is prepared and merged to `dev` and `main`
+Updated 2026-12-10. `0.3.0` is prepared and merged to `dev` and `main`
 after passing local `--as-cran`, R-hub (`linux`, `m1-san`, `macos-arm64`,
 `windows`), mac-builder (R 4.6.1 Patched) and win-builder (R-devel) checks
 (`dev_notes/cran_checks_2026-12-06.md`). Ready for Andrea to run
@@ -59,9 +59,9 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   (`hgdp_*.csv`, `hgdp_eval_k5.rds`, `hgdp_eval_k10.rds`). To regenerate
   them, write `data/hgdp/hgdp_bench.bed` with
   `code/admixture_benchmark_data.R`, then run `Rscript
-  code/evaladmix_hgdp.R` from `vignettes/articles` (8 min on 8 P-cores of
-  manica01; `EVALADMIX_CORES` sets the cores). Check the article in the
-  pkgdown build of the PR.
+  code/evaladmix_hgdp.R` from `vignettes/articles` (7 min on 8 P-cores of
+  manica01; `EVALADMIX_CORES` sets the cores). The fits use `n_conv = 3`
+  (up to 20 runs per K). Check the article in the pkgdown build of the PR.
 - After CRAN acceptance: tag the release (`usethis::use_github_release()`),
   delete remote branches `cran_submission` and `cran_submission_0.3.0`.
 
@@ -177,6 +177,15 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   to gain: from the same start both programs reach the same optimum in
   the same time (15 starts). Open: do the 5 EM steps of a random start
   change which optimum it reaches (`n_em_iter = 0` against 5, same seeds)?
+- tidypopgen's `autoplot.gt_admix(type = "cv")` plots every run, so a
+  `gt_radmix()` fit with `n_conv` and `crossval = TRUE` (cross-validation
+  only for the best run, `NA` for the others) gives "Removed rows"
+  warnings; the evalAdmix article draws the plot itself. Fix in tidypopgen
+  (drop `NA`s), or decide that the method should show the best run only.
+- Ancestry-aware LD pruning (as PCAone's, which the popgenDK tutorials
+  use for structured data) in tidypopgen: the articles' HGDP data were
+  clumped at r2 0.1 without it. The evalAdmix article only mentions it as
+  an option to explore (Andrea, 10 Dec: not to be stated strongly).
 - Speed leads in `radmix_performance.md` ("Leads not pursued yet"):
   `-march=native` gap (~1–2%), admixer's mini-batch warm-up (benchmark-gated).
 - Genotype likelihoods: an EM-based PCA (PCAngsd's iterations) for the
