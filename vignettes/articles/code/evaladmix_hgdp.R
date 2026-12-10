@@ -1,7 +1,7 @@
 # The analyses of the whole HGDP shown in the second part of the article
 # evaladmix.Rmd (in the parent directory of this script): gt_radmix() for
 # K = 2 to 10, the convergence of the runs, gt_evaladmix() at each K, and a
-# PCA within each region (about 8 minutes on 8 cores of a desktop). The
+# PCA within each region (about 7 minutes on 8 cores of a desktop). The
 # results are written to data/evaladmix, from which the article reads them;
 # the article also shows the code of the chunks of this script (the sections
 # that start with a "## ---- label" line, read with knitr::read_chunk()).
@@ -62,15 +62,17 @@ hgdp <- hgdp |>
   group_by(population)
 
 ## ---- hgdp-fit ----
-# three runs from random starts at each K, with 5-fold cross-validation
+# runs from random starts at each K (seeds 1, 2, ...), until three runs reach
+# the same solution as the best run (or 20 runs), and the 5-fold
+# cross-validation error of the best run at each K
 timings$fit <- system.time(
   hgdp_adm <- gt_radmix(
     hgdp,
-    k = 2:10, n_runs = 3, seed = 1:3, crossval = TRUE,
+    k = 2:10, n_runs = 20, n_conv = 3, seed = 1, crossval = TRUE,
     n_cores = n_cores
   )
 )[["elapsed"]]
-# do the runs at each K reach the same solution?
+# how each run compares with the best run at its K
 hgdp_conv <- gt_admix_conv(hgdp_adm)
 
 ## ---- hgdp-evaladmix ----

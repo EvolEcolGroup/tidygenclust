@@ -34,8 +34,10 @@ populations, all of which are represented in the data, and that nothing
 happened to the admixed populations after their admixture. Real populations
 often depart from these assumptions, and the model then still returns
 ancestry proportions, which can look convincing in a bar plot even when they
-describe the data poorly. Cross-validation helps to choose K, but it does not
-tell whether the model, at that K, describes the individuals well.
+describe the data poorly (Lawson et al. 2018 give a tutorial on how not to
+over-interpret them). Cross-validation, often used to choose K, measures how
+well the model predicts genotypes left out of the fit: it does not tell
+whether the model, at that K, describes the individuals well.
 
 `gt_evaladmix()` evaluates the fit of a run with the method of evalAdmix
 (Garcia-Erill & Albrechtsen 2020), with the correction of van Waaij et al.
@@ -56,7 +58,19 @@ of individuals:
 In this article, we first follow the example of Garcia-Erill & Albrechtsen
 (2020), who used five populations of the 1000 Genomes Project, with six
 populations of the Human Genome Diversity Project (HGDP). We then look at
-the whole HGDP, as they did with the whole 1000 Genomes Project.
+the whole HGDP, as they did with the whole 1000 Genomes Project. Throughout,
+we follow the workflow recommended by the authors of evalAdmix, in their
+paper and in the tutorials of their group (see
+[Related tutorials](#related-tutorials)):
+
+- fit each K from several random starts, and check that the runs reach the
+  same solution;
+- compare the best runs at several values of K, with their bar plots and the
+  correlations of their residuals;
+- read the residual correlations together with other analyses, such as a
+  PCA;
+- choose the value of K that is useful for the question, rather than look
+  for a "true" K, or choose it by cross-validation alone.
 
 ```{r packages, message = FALSE}
 library(tidygenclust)
@@ -102,30 +116,48 @@ hgdp_subset
 
 ## Fitting the admixture model
 
-We estimate the ancestry proportions at K = 3, 4 and 5, with two runs from
-different random starts at each K, and the cross-validation error of each
-run (this takes less than a minute on 4 cores):
+The likelihood of the admixture model can have several optima, and a run
+can stop at a poor one, more often at larger K. We therefore fit each K from
+several random starts: with `n_conv = 3`, `gt_radmix()` starts new runs (with
+seeds 1, 2, ...) until three of them reach the same solution as the best
+run, or until it has done `n_runs = 10`. With `crossval = TRUE`, it also
+computes the cross-validation error of the best run at each K (this takes a
+few seconds on 4 cores):
 
 ```{r six-fit}
 subset_adm <- gt_radmix(
   hgdp_subset,
-  k = 3:5, n_runs = 2, seed = 1:2, crossval = TRUE, n_cores = 4
+  k = 3:5, n_runs = 10, n_conv = 3, seed = 1, crossval = TRUE,
+  n_cores = 4
 )
 ```
 
-The two runs at each K reach the same solution: their ancestry proportions
-differ by much less than 0.01 (`gt_admix_conv()` compares each run with the
-best one at its K):
+`gt_admix_conv()` compares the ancestry proportions of each run with those of
+the best run at its K, after matching their clusters; runs whose proportions
+differ by less than `conv_tol` (0.01) agree with it:
 
 ```{r six-conv}
 gt_admix_conv(subset_adm)
 ```
 
-so any misfit that we find below is a property of the model at that K, not
-of a run stuck at a poor local optimum. Cross-validation favours K = 4:
+At each K, the first three runs reach the same solution, so `gt_radmix()`
+stops after three runs, and any misfit that we find below is a property of
+the model at that K, not of a run stuck at a poor optimum (with the whole
+HGDP, below, more starts are needed). The cross-validation error is lowest at
+K = 4; we show it as a diagnostic, but do not use it to choose K (see
+[Which K?](#which-k)):
 
 ```{r six-cv, fig.width = 5, fig.height = 3.5}
-autoplot(subset_adm, type = "cv")
+# with n_conv, the cross-validation error is computed only for the best run
+# at each K (it is NA for the other runs)
+tibble(k = subset_adm$k, cv = subset_adm$cv) |>
+  filter(!is.na(cv)) |>
+  ggplot(aes(x = k, y = cv)) +
+  geom_point() +
+  geom_line() +
+  scale_x_continuous(breaks = 3:5) +
+  labs(x = "K", y = "Cross-validation error") +
+  theme_minimal()
 ```
 
 ## The residual correlations at K = 3
@@ -194,14 +226,42 @@ subset_summary |>
   )
 ```
 
-Cross-validation chose K = 4, where the model still misses the ancestry of
-the Mozabite: the two criteria answer different questions. Cross-validation
-measures how well the model predicts genotypes left out of the fit; here,
-the better description of 30 individuals at K = 5 does not make up for the
-allele frequencies of a fifth cluster, estimated at every locus. The
-residual correlations show which individuals the model describes poorly.
-The Uygur keep a small positive mean correlation even at K = 5: their
-ancestry is not exactly a mixture of French and Han ancestry.
+## Which K? {#which-k}
+
+Cross-validation is lowest at K = 4, where the model still misses the
+ancestry of the Mozabite. As Garcia-Erill & Albrechtsen (2020) explain,
+cross-validation guards against overfitting, and so gives an upper bound to
+the K worth fitting, whereas the residual correlations give a lower bound:
+the smallest K at which the model describes the individuals well enough.
+Here, they show that K = 5 is needed to describe the Mozabite; whether K = 4
+is good enough depends on the question.
+
+There is no general threshold above which a correlation means a poor fit:
+real data never fit the model perfectly. The Uygur keep a small positive
+mean correlation even at K = 5, since their ancestry is not exactly a
+mixture of French and Han ancestry; Garcia-Erill & Albrechtsen (2020) found
+a similar weak signal in the African Americans of the 1000 Genomes Project at
+K = 4, which they judged negligible for most purposes. Such small
+correlations are easier to see on a narrower colour scale, set with `max_z`:
+
+```{r six-plot-k5-zoom, fig.width = 7, fig.height = 6}
+autoplot(subset_eval_k5, max_z = 0.03)
+```
+
+At this scale, the mean correlation within the Uygur stands out, but the
+correlations of single pairs of individuals are dominated by noise, as in
+the example of Garcia-Erill & Albrechtsen (2020).
+
+The means within populations can also hide a poor fit: when the individuals
+of a population lie along a cline, some pairs are positively and others
+negatively correlated, and the mean can be close to 0 although none of the
+individuals fit (Garcia-Erill & Albrechtsen 2020). It is worth looking at
+the correlations of the individuals, above the diagonal of the plot, as well
+as at the means. Finally, a good fit does not prove that the ancestry
+proportions reflect a history of admixture between discrete populations: the
+interpretation should also draw on other analyses, such as a PCA, and on
+what is known of the populations (Garcia-Erill & Albrechtsen 2020; Lawson et
+al. 2018).
 
 ## Close relatives
 
@@ -222,7 +282,14 @@ and the HGDP panel includes pairs of close relatives (Rosenberg 2006).
 Telling relatives apart from shared unmodelled ancestry needs methods that
 estimate relatedness while accounting for population structure, such as
 relateAdmix (Moltke & Albrechtsen 2014), which Garcia-Erill & Albrechtsen
-(2020) used for their example.
+(2020) used for their example; close relatives can also stand out on some
+axes of a PCA.
+
+Close relatives also affect the fit itself, since they can bias the ancestry
+proportions (Garcia-Erill & Albrechtsen 2020). In an analysis of the HGDP,
+one would usually remove one individual of each pair of close relatives
+before fitting the model, for example by using the subset H952 of Rosenberg
+(2006); we keep them here to show how they appear.
 
 # The whole HGDP
 
@@ -236,9 +303,9 @@ populations ordered by region:
 ```{r hgdp-read, eval = FALSE}
 ```
 
-fits the admixture model at K = 2 to 10, with three runs from random starts
-at each K and the cross-validation error of each run, and compares the runs
-at each K:
+fits the admixture model at K = 2 to 10 from random starts, adding runs at
+each K until three of them reach the same solution as the best one (at most
+20), with the cross-validation error of the best run at each K:
 
 ```{r hgdp-fit, eval = FALSE}
 ```
@@ -248,7 +315,7 @@ and evaluates the best run at each K:
 ```{r hgdp-evaladmix, eval = FALSE}
 ```
 
-These analyses take about 8 minutes on 8 cores of a desktop, so we read
+These analyses take about 7 minutes on 8 cores of a desktop, so we read
 their results, stored with the article (see
 [How the data were prepared](#how-the-data-were-prepared)):
 
@@ -271,43 +338,54 @@ population_regions <- pca_region |>
   mutate(region = factor(region, levels = regions))
 ```
 
-## Cross-validation and convergence
+## Convergence and cross-validation
 
-The cross-validation error keeps decreasing up to K = 10, more and more
-slowly: on these data, it does not single out a value of K in this range.
-
-```{r hgdp-cv-plot, fig.width = 5, fig.height = 3.5}
-ggplot(hgdp_fits, aes(x = k, y = cv)) +
-  geom_point() +
-  stat_summary(fun = min, geom = "line") +
-  scale_x_continuous(breaks = 2:10) +
-  labs(x = "K", y = "Cross-validation error") +
-  theme_minimal()
-```
-
-`gt_admix_conv()` shows whether the three runs at each K reached the same
-solution, and how much lower the log-likelihood of the worst run is:
+`gt_admix_conv()` compares each run with the best run at its K. For each K,
+we count the runs, the runs that agree with the best one, and how much lower
+the log-likelihood of the worst run is:
 
 ```{r hgdp-conv-table}
 hgdp_conv |>
   group_by(k) |>
   summarise(
+    runs = n(),
     runs_agreeing = sum(agrees),
     largest_loglik_gap = -min(loglik_diff)
   )
 ```
 
-Up to K = 5, and at K = 7, the three runs reach the same solution. At K = 6,
-two of the three runs end at a different solution, with a log-likelihood
-about 8,500 units lower, and at K = 8, 9 and 10 one run does. Since
-`gt_evaladmix()` evaluates the run with the highest log-likelihood, it is
-worth running each K several times: with a single run at K = 6, we would
-probably have evaluated the poorer solution.
+At K = 2 to 5, and at K = 7, the first three runs reach the same solution.
+At larger K, more runs stop at poorer optima: at K = 6, the first two runs
+end at a solution whose log-likelihood is about 8,500 units lower than the
+best, and `gt_radmix()` needed five runs to find three that agree; at K = 8,
+9 and 10, it needed 4, 6 and 7 runs, and the poorer runs have
+log-likelihoods up to 144,000 units lower. Since `gt_evaladmix()` evaluates
+the run with the highest log-likelihood, checking convergence matters: with
+a single run (seed 1) at K = 6, we would have evaluated a poorer solution.
+
+The cross-validation error of the best run at each K keeps decreasing up to
+K = 10, more and more slowly: on these data, it does not single out a value
+of K in this range. As in the first part, we show it only as a diagnostic:
+
+```{r hgdp-cv-plot, fig.width = 5, fig.height = 3.5}
+# the cross-validation error is computed only for the best run at each K
+hgdp_fits |>
+  filter(!is.na(cv)) |>
+  ggplot(aes(x = k, y = cv)) +
+  geom_point() +
+  geom_line() +
+  scale_x_continuous(breaks = 2:10) +
+  labs(x = "K", y = "Cross-validation error") +
+  theme_minimal()
+```
 
 ## The residual correlations at K = 5 and K = 10
 
-The objects returned by `gt_evaladmix()` at K = 5 and K = 10 are stored with
-the article. We plot them with smaller labels for the 54 populations
+Which K is useful depends on the question. We look at K = 5, which gives one
+cluster per continent, and at K = 10, the largest K that we fitted, which
+also describes some of the structure within continents. The objects
+returned by `gt_evaladmix()` at K = 5 and K = 10 are stored with the
+article. We plot them with smaller labels for the 54 populations
 (`autoplot()` returns a `patchwork` object, whose second element is the
 heatmap):
 
@@ -370,7 +448,9 @@ K = 5 have disappeared, but not all:
 
 The mean residual correlation within each population, for all values of K,
 shows when the model starts describing it: the mean drops when a new cluster
-describes the population, and stays nearly constant otherwise.
+describes the population, and stays nearly constant otherwise. These means
+summarise whole populations: as noted in the first part, they can hide
+individuals that do not fit, which the heatmaps above show.
 
 ```{r hgdp-misfit-plot, fig.width = 8, fig.height = 6}
 eval_summary |>
@@ -402,8 +482,11 @@ eval_summary |>
 ```
 
 The means of small samples, such as the 6 San and the 13 Colombians, are
-noisy, and the means of populations that include close relatives are raised
-by them (see below).
+noisy: Garcia-Erill & Albrechtsen (2020) detected misfit with samples of
+about 35 individuals per population, but not with only two, and many
+populations of the HGDP have fewer than 20 individuals. The means of
+populations that include close relatives are also raised by them (see
+below).
 
 ## A PCA within regions
 
@@ -471,7 +554,9 @@ As in the six populations above, these are probably close relatives
 four of the ten pairs are Colombians, the second most misfit population at
 K = 10. At K = 5, the top pairs are mostly within the Native American
 populations, where relatedness adds to the large misfit of the populations
-themselves.
+themselves. As noted in the first part, in an analysis of the HGDP one would
+usually remove one individual of each pair of close relatives before fitting
+the model.
 
 # Practical notes
 
@@ -488,7 +573,9 @@ themselves.
   `gt_radmix()`, unless `use_imputed = TRUE`.
 - **Which run.** When there are several runs at a K, `gt_evaladmix()`
   evaluates the one with the highest log-likelihood (with a message); `run`
-  selects another one.
+  selects another one. Check first that several runs reach that solution
+  (`gt_admix_conv()`, or `n_conv` in `gt_radmix()`): the best of a few runs
+  that all stopped at poor optima can look like a poor fit of the model.
 - **Other programs.** `gt_evaladmix()` works on any `gt_admix` object: from
   `gt_radmix()`, `tidypopgen::gt_admixture()` (whose allele frequencies refer
   to the other allele, which `gt_evaladmix()` takes into account),
@@ -504,7 +591,9 @@ themselves.
 
 Both analyses start from the HGDP data of the article "Benchmarking
 gt_radmix()": the 1,043 individuals of the HGDP typed at 130,943 loci, after
-filtering and LD pruning as recommended in the manual of ADMIXTURE. They are
+filtering and LD pruning as recommended in the manual of ADMIXTURE (one
+might also want to explore ancestry-aware LD pruning, which accounts for
+population structure, as in the ADMIXTURE tutorial of popgenDK). They are
 written to `data/hgdp/hgdp_bench.bed` by the script
 `code/admixture_benchmark_data.R`, as described in that article (they are
 not part of the repository).
@@ -552,11 +641,23 @@ read.csv(file.path(results_dir, "hgdp_session.csv")) |>
   knitr::kable()
 ```
 
+# Related tutorials {#related-tutorials}
+
+- [evalAdmix](https://github.com/GenisGE/evalAdmix), the original program,
+  with its plotting functions for R.
+- The [tutorials of popgenDK](https://github.com/popgenDK/tutorials-and-visualization)
+  on ADMIXTURE, NGSadmix and evalAdmix, by the group of the authors of
+  evalAdmix.
+
 # References
 
 Garcia-Erill G, Albrechtsen A (2020) Evaluation of model fit of inferred
 admixture proportions. Molecular Ecology Resources, 20(4), 936-949.
 https://doi.org/10.1111/1755-0998.13171
+
+Lawson DJ, van Dorp L, Falush D (2018) A tutorial on how not to
+over-interpret STRUCTURE and ADMIXTURE bar plots. Nature Communications, 9,
+3258. https://doi.org/10.1038/s41467-018-05257-7
 
 Moltke I, Albrechtsen A (2014) RelateAdmix: a software tool for estimating
 relatedness between admixed individuals. Bioinformatics, 30(7), 1027-1028.
