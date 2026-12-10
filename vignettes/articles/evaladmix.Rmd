@@ -567,7 +567,7 @@ Diversity Cell Line Panel, accounting for atypical and duplicated samples
 and pairs of close relatives. Annals of Human Genetics, 70(6), 841-847.
 https://doi.org/10.1111/j.1469-1809.2006.00285.x
 
-van Waaij J, Song S, Garcia-Erill G, Albrechtsen A, Wiuf C (2023) Evaluation
+van Waaij J, Li S, Garcia-Erill G, Albrechtsen A, Wiuf C (2023) Evaluation
 of population structure inferred by principal component analysis or the
-admixture model. Genetics, 225(1), iyad157.
+admixture model. Genetics, 225(2), iyad157.
 https://doi.org/10.1093/genetics/iyad157

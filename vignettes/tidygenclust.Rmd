@@ -628,7 +628,7 @@ Santander CG, Refoyo Martinez A, Meisner J (2024) Faster model-based estimation
 of ancestry proportions. Peer
 Community Journal, 4: e115. https://doi.org/10.24072/pcjournal.503
 
-van Waaij J, Song S, Garcia-Erill G, Albrechtsen A, Wiuf C (2023) Evaluation
+van Waaij J, Li S, Garcia-Erill G, Albrechtsen A, Wiuf C (2023) Evaluation
 of population structure inferred by principal component analysis or the
-admixture model. Genetics, 225(1), iyad157.
+admixture model. Genetics, 225(2), iyad157.
 https://doi.org/10.1093/genetics/iyad157

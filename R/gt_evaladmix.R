@@ -53,13 +53,17 @@
 #'   `system.file("COPYRIGHTS", package = "tidygenclust")`), and produces
 #'   bit-identical results for any `n_cores` and with or without streaming.
 #'
+#'   When using `gt_evaladmix()`, please cite Garcia-Erill and Albrechtsen
+#'   (2020), who proposed the correlation of residuals, and van Waaij et al.
+#'   (2023), who derived the corrected estimator computed here.
+#'
 #' @references Garcia-Erill G, Albrechtsen A (2020) Evaluation of model fit
 #'   of inferred admixture proportions. Molecular Ecology Resources, 20(4),
 #'   936-949. doi: https://doi.org/10.1111/1755-0998.13171
 #'
-#'   van Waaij J, Song S, Garcia-Erill G, Albrechtsen A, Wiuf C (2023)
+#'   van Waaij J, Li S, Garcia-Erill G, Albrechtsen A, Wiuf C (2023)
 #'   Evaluation of population structure inferred by principal component
-#'   analysis or the admixture model. Genetics, 225(1), iyad157. doi:
+#'   analysis or the admixture model. Genetics, 225(2), iyad157. doi:
 #'   https://doi.org/10.1093/genetics/iyad157
 #'
 #' @param x a [`tidypopgen::gen_tibble`] (possibly grouped), or an object
