@@ -159,7 +159,7 @@ We can quickly and easily impute and perform a PCA on our `gen_tibble` with
 ```{r}
 anole_gt <- anole_gt %>% gt_impute_simple(method = "mode")
 
-anole_pca <- anole_gt %>% gt_pca_partialSVD(k = 2)
+anole_pca <- anole_gt %>% gt_pca(k = 2)
 
 library(ggplot2)
 anole_pca %>% autoplot(type = "scores") +
@@ -193,9 +193,9 @@ repeats of each K to assess the stability of the clustering.
 `gt_radmix()` allows you to specify a vector of K values you wish to run
 and the number of repeats per K value.
 
-Since we are trying multiple values for K, we can also choose to compute the
-cross-validation error, as in ADMIXTURE, to help identify the most appropriate
-value of K for our dataset.
+Since we are trying multiple values for K, we can also compute the
+cross-validation error, as in ADMIXTURE, as a diagnostic (we explain below why
+it should not be the main criterion for choosing K).
 
 For our multiple repeat runs it is also important that for each repeat we
 specify a different seed number to ensure consistent and robust results.
@@ -227,6 +227,24 @@ anole_res %>% summary()
 From the summary we can see our `gt_admix` object contains Q and P matrices for
 3 repeat runs of K values 2, 3 and 4 as expected.
 
+Before interpreting the runs, we check whether the repeats of each K reached
+the same solution: the likelihood of the admixture model can have several
+optima, and a run can stop at a poor one. `gt_admix_conv()` compares the
+ancestry proportions of each run with those of the run with the highest
+log-likelihood at its K, after matching their clusters:
+
+```{r}
+anole_res %>% gt_admix_conv()
+```
+
+At K = 2 and K = 3, the three runs agree. At K = 4, one run stopped at a
+poorer optimum, with a log-likelihood about 1,900 units lower than that of
+the other two, and very different ancestry proportions. When this happens,
+it is worth adding runs until several of them reach the best solution:
+`gt_radmix()` can do this itself, with the argument `n_conv` (for example,
+`n_runs = 20, n_conv = 3` adds runs until three of them agree with the best
+one, up to 20 runs).
+
 We may want to inspect a specific Q or P matrix in our `gt_admix` object and
 this can be done using the `get_q_matrix` or `get_p_matrix` functions, we simply
 need to specify the K value and the repeat run number we are interested in.
@@ -249,15 +267,25 @@ anole_res %>%
 ```
 
 We can now compare the cross-validation errors for our range of K values 2-4,
-stored in the `cv` element of our `gt_admix` object, to help identify the most
-appropriate value of K for our dataset:
+stored in the `cv` element of our `gt_admix` object:
 
 ```{r}
 anole_res %>% autoplot(type = "cv")
 ```
 
-We are looking for the 'elbow' point in the plot where the cross-validation
-error is at its lowest, here it looks like `k = 3` would be a sensible choice.
+The cross-validation error measures how well the model predicts genotypes left
+out of the fit, and is lowest here at K = 3. It is a useful diagnostic, but not
+a good criterion for choosing K on its own. It guards against overfitting, so
+it gives an upper bound to the number of clusters worth fitting, rather than
+the K that describes the data (Garcia-Erill & Albrechtsen 2020). It can also
+be misleading when runs stop at poor optima: at K = 4, the run at the poorer
+optimum has a lower cross-validation error than the two better runs. The
+group of the authors of evalAdmix recommends instead, in its
+[tutorials](https://github.com/popgenDK/tutorials-and-visualization), to fit
+each K several times and check that the runs converge, to compare the best
+runs at several values of K, to check the fit of the model with the
+correlation of its residuals (`gt_evaladmix()`, below), and to choose the K
+that is useful for the question, rather than look for a "true" K.
 
 For a comparison of `gt_radmix()` with the original ADMIXTURE program, with
 fastmixture, with ADAMIXTURE and with OpenADMIXTURE.jl, see the article
@@ -377,6 +405,11 @@ correlations at both values of K. Pairs like these can be close relatives, or
 share ancestry from a finer structure than the model describes; telling the
 two apart needs other analyses. `tidy(anole_eval_k3, type = "individuals")`
 lists the correlation of every pair of individuals.
+
+K = 3 thus describes the three groups of lizards, which K = 2 does not; the
+runs at K = 3 converge, and the residual correlations show no group left
+undescribed. Larger values of K would be worth exploring only for a question
+about finer structure, such as the pairs of Wam lizards above.
 
 `gt_evaladmix()` works on any `gt_admix` object, whichever program produced it.
 For a larger example, on the Human Genome Diversity Project, see the article
