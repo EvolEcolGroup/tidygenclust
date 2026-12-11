@@ -1,5 +1,9 @@
 # tidygenclust (development version)
 
+* `gt_radmix()` is 6–20% faster per pass on called genotypes at `k >= 8`
+  using single-precision blocked Hessian accumulation (with gradients,
+  log-likelihoods, QP solves and genotype-likelihood fits kept in double
+  precision)
 * `gt_radmix()` now retries rejected quasi-Newton extrapolations up to twice
   with the step halved, speeding up harder and genotype-likelihood fits
   while keeping zero-rejection fits unchanged

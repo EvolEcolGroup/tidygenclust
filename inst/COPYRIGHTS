@@ -101,7 +101,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 admixer
 -------
 
-Three enhancements to gt_radmix() are adapted from admixer, version 0.2.13
+Four enhancements to gt_radmix() are adapted from admixer, version 0.2.13
 (https://github.com/aalbrechtsen/admixer, commit
 603dbef8a1ea8848cec8296c75b4fb8aa6bfce27), whose author is Anders
 Albrechtsen:
@@ -112,7 +112,10 @@ Albrechtsen:
   optimality check at the end of a fit (adapted from Model::kkt() in
   src/model.hpp);
 - src/radmix_kernels.cpp: zero-clamped exact observed curvature for genotype
-  likelihoods (adapted from src/beagle.hpp).
+  likelihoods (adapted from src/beagle.hpp);
+- src/radmix_kernels.cpp: single-precision blocked Hessian accumulation for
+  called genotypes with K >= 8 (hess_block_f32(), inspired by --hess-float
+  in src/model.hpp).
 
 admixer is distributed under the MIT licence:
 

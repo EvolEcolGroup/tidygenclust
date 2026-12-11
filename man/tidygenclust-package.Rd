@@ -43,7 +43,7 @@ Other contributors:
   \item Seyoon Ko (Copyright holder of OpenADMIXTURE.jl, from which parts of the C++ code of gt_radmix() are ported (see inst/COPYRIGHTS)) [copyright holder]
   \item Kenneth Lange (Copyright holder of OpenADMIXTURE.jl, from which parts of the C++ code of gt_radmix() are ported (see inst/COPYRIGHTS)) [copyright holder]
   \item Ioannidis Lab (Copyright holder of ADAMIXTURE, from which the alternating least squares of gt_radmix() are adapted (see inst/COPYRIGHTS)) [copyright holder]
-  \item Anders Albrechtsen (Copyright holder of admixer, from which the damped quasi-Newton retries, zero-clamped observed curvature and KKT optimality check of gt_radmix() are adapted (see inst/COPYRIGHTS)) [copyright holder]
+  \item Anders Albrechtsen (Copyright holder of admixer, from which the damped quasi-Newton retries, zero-clamped observed curvature, KKT optimality check and single-precision Hessian design of gt_radmix() are adapted (see inst/COPYRIGHTS)) [copyright holder]
   \item Jonas Meisner (Author of fastmixture, from which the python code of gt_fastmixture() is derived (see inst/COPYRIGHTS)) [copyright holder]
   \item Xiran Liu (Author of clumppling, from which the code of gt_clumppling() is ported (see inst/COPYRIGHTS)) [copyright holder]
   \item Thomas Aynaud (Copyright holder of python-louvain, from which the Louvain method of gt_clumppling() is ported (see inst/COPYRIGHTS)) [copyright holder]
