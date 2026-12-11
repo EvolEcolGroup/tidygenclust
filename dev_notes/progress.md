@@ -5,6 +5,11 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-11 (laptopX1gen14): stack pushed; review fixes on tidypopgen #284
+
+- **Pushed (Andrea asked):** `dev` (`0.3.0.9000`) merged into `radmix_qn_damp` (`9d91990`; conflicts only on `Version` and the NEWS heading, each branch keeps its version), then each branch into the next (`4a22659`, `263fc32`, `c17dcbe`, `c631ebf`); all five branches pushed with upstream tracking. No PRs opened.
+- **tidypopgen #284 (Andrea asked to fix the review's findings directly):** 8 commits on `admix_prune` (`41aeded1`..`b93e0c71`, plus dev_notes `a655ceff`): `int64_t` centring, pseudo-inverse fallback with iterative refinement, unestimable loci remove themselves with `"remove"`, pseudohaploid small-chromosome test, memory claims, where the PCs come from. Verified by a separate agent; HGDP kept loci identical to the PR head; PR description updated. Details in tidypopgen's `dev_notes/progress.md` and claude_jobs#5.
+
 ## 2026-12-11 (laptopX1gen14 + manica01): review of tidypopgen #284, adjusted LD pruning in the article and vignette
 
 - **Review of tidypopgen #284 (Andrea asked; ancestry-adjusted r^2 in `loci_ld_prune()`/`loci_ld_clump()`, `pca`, `n_pca`):** sound. On the HGDP (1,043 x 642,794), the kernel matches `lm.fit` + `cor` to 1e-15 (complete pairs) and 4e-9 (with missing genotypes); r^2 > 0.05 between loci > 5 Mb apart drops from 2.1% to 0; identical on 1 and 16 cores; full test suite passes (10 `gt_admixture` errors are manica01's set-up). To fix in the PR (all confirmed): `insufficient = "remove"` makes an unestimable locus remove its neighbours; no QR fallback (rank-deficient subsets, e.g. near-hard Q with a locus missing in one population, are unestimable); `__int128` gives a `-pedantic` WARNING on CRAN; an untested fix of the `pca = NULL` pseudohaploid clumping on small chromosomes; memory claims. Not posted on the PR yet (Andrea to decide).
