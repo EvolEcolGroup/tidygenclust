@@ -63,6 +63,9 @@ we follow the workflow recommended by the authors of evalAdmix, in their
 paper and in the tutorials of their group (see
 [Related tutorials](#related-tutorials)):
 
+- prune the loci for linkage disequilibrium with r^2 adjusted for
+  population structure (see
+  [How the data were prepared](#how-the-data-were-prepared));
 - fit each K from several random starts, and check that the runs reach the
   same solution;
 - compare the best runs at several values of K, with their bar plots and the
@@ -95,9 +98,9 @@ We analyse 162 individuals from six populations of the HGDP:
 - the Maya, Native Americans with some European ancestry, as the Mexicans
   from Los Angeles (MXL) in the example of Garcia-Erill & Albrechtsen (2020).
 
-They are typed at 10,000 loci, sampled at random from the HGDP data of the
-article "Benchmarking gt_radmix()" (filtered and LD pruned), and stored with
-the article as a PLINK bed file (see
+They are typed at 10,000 loci, sampled at random from the HGDP data after
+filtering and LD pruning, and stored with the article as a PLINK bed file
+(see
 [How the data were prepared](#how-the-data-were-prepared)). The population
 of each individual is in the bed file, and we keep the populations in the
 order in which they are stored:
@@ -184,7 +187,8 @@ At K = 3, the three clusters correspond to the Yoruba, the French and the
 Han. The Maya are modelled as a mixture of Han and French ancestry, and their
 residuals are strongly correlated: the model misses their Native American
 ancestry. The Han, whose cluster is shared with the Maya, are also slightly
-misfit, and so are the Maya and the Han with each other.
+misfit, and the residuals of the Maya and the Han are negatively correlated
+with each other.
 
 ## Adding clusters
 
@@ -296,7 +300,7 @@ before fitting the model, for example by using the subset H952 of Rosenberg
 ## The data and the fits
 
 We now analyse all 1,043 individuals of the HGDP, from 54 populations in
-seven regions, typed at 130,943 loci. The script `code/evaladmix_hgdp.R`
+seven regions, typed at 144,729 loci. The script `code/evaladmix_hgdp.R`
 reads the data, with the population and region of each individual, and the
 populations ordered by region:
 
@@ -355,13 +359,14 @@ hgdp_conv |>
 ```
 
 At K = 2 to 5, and at K = 7, the first three runs reach the same solution.
-At larger K, more runs stop at poorer optima: at K = 6, the first two runs
-end at a solution whose log-likelihood is about 8,500 units lower than the
-best, and `gt_radmix()` needed five runs to find three that agree; at K = 8,
-9 and 10, it needed 4, 6 and 7 runs, and the poorer runs have
-log-likelihoods up to 144,000 units lower. Since `gt_evaladmix()` evaluates
-the run with the highest log-likelihood, checking convergence matters: with
-a single run (seed 1) at K = 6, we would have evaluated a poorer solution.
+At the other values of K, some runs stop at poorer optima, with
+log-likelihoods from about 5,000 (at K = 6) to 160,000 units (at K = 10)
+lower than the best, and `gt_radmix()` needed 4, 6, 4 and 7 runs at K = 6,
+8, 9 and 10 to find three that agree. The first run (seed 1) happens to
+reach the best solution at every K, but at K = 8 and 10 half or more of the
+runs do not, so a single run could as easily have stopped at a poorer
+optimum. Since `gt_evaladmix()` evaluates the run with the highest
+log-likelihood, checking that several runs reach it matters.
 
 The cross-validation error of the best run at each K keeps decreasing up to
 K = 10, more and more slowly: on these data, it does not single out a value
@@ -468,7 +473,9 @@ K = 3 or 4 on. The Papuans and the Melanesians are misfit until K = 5, when
 Oceania gets its own cluster. The Native American populations improve at
 K = 4, when America gets a cluster, and again when the Surui (K = 6), then
 the Karitiana and the Pima (K = 8), get their own; the Kalash improve at
-K = 7, and the African populations at K = 3 and K = 9.
+K = 7, the African populations at K = 9, when Africa is split between
+hunter-gatherers and farmers, and the populations of Europe and the Middle
+East improve slightly again at K = 10.
 
 At K = 10, the populations with the highest mean correlations are:
 
@@ -589,28 +596,88 @@ the model.
 
 # How the data were prepared {#how-the-data-were-prepared}
 
-Both analyses start from the HGDP data of the article "Benchmarking
-gt_radmix()": the 1,043 individuals of the HGDP typed at 130,943 loci, after
-filtering and LD pruning as recommended in the manual of ADMIXTURE (one
-might also want to explore ancestry-aware LD pruning, which accounts for
-population structure, as in the ADMIXTURE tutorial of popgenDK). They are
-written to `data/hgdp/hgdp_bench.bed` by the script
-`code/admixture_benchmark_data.R`, as described in that article (they are
-not part of the repository).
+Both analyses start from the HGDP data used in the article "Benchmarking
+gt_radmix()": the 1,043 individuals of the HGDP, typed at about 650,000
+loci. The script `code/evaladmix_data.R`, run once from the directory
+`vignettes/articles`, downloads them (unless the script of that article
+already has), and keeps the loci with less than 5% of missing genotypes, as
+recommended in the manual of ADMIXTURE, and polymorphic (642,794
+loci):
 
-The six populations analysed in the first part are extracted by the script
-`code/evaladmix_data.R`, run once from the directory `vignettes/articles`. It
-reads the data, with the population and region of each individual:
-
-```{r subset-read, eval = FALSE}
+```{r data-filter, eval = FALSE}
 ```
 
-keeps the six populations and 10,000 loci:
+Before fitting admixture models, loci in linkage disequilibrium (LD) are
+usually pruned, so that each locus brings independent information.
+Population structure gets in the way: loci whose allele frequencies differ
+between populations are correlated even when they are far apart, so
+standard LD pruning removes more of them than it should, and these are the
+loci that carry most of the information on structure (Bercovich et al.
+2025). We therefore prune on r^2 adjusted for population structure, as the
+ADMIXTURE tutorial of popgenDK does with PCAone (see
+[Related tutorials](#related-tutorials)). We first compute a PCA of all the
+filtered loci:
+
+```{r data-pca, eval = FALSE}
+```
+
+Its first 10 components all describe population structure: the continents
+(PC1 to PC4), the structure within Africa (PC5 and PC10), single isolated
+populations (the Surui, Karitiana and Pima of the Americas, and the Kalash,
+on PC6 to PC8), and the cline from Europe to the Middle East (PC9):
+
+```{r data-pca-plot, fig.width = 9, fig.height = 6}
+pca_all <- read.csv(file.path(results_dir, "hgdp_pca_all.csv")) |>
+  mutate(region = factor(region, levels = regions))
+pc_pairs <- bind_rows(lapply(seq(1, 9, by = 2), function(i) {
+  tibble(
+    region = pca_all$region,
+    x = pca_all[[paste0(".fittedPC", i)]],
+    y = pca_all[[paste0(".fittedPC", i + 1)]],
+    pcs = paste0("PC", i, " and PC", i + 1)
+  )
+}))
+ggplot(pc_pairs, aes(x = x, y = y, colour = region)) +
+  geom_point(size = 0.7) +
+  facet_wrap(~ factor(pcs, levels = unique(pcs)), scales = "free") +
+  labs(x = "First component of the pair", y = "Second component",
+       colour = "Region") +
+  theme_minimal()
+```
+
+We then prune with the thresholds of the manual of ADMIXTURE, with
+`loci_ld_clump()`, but with r^2 adjusted for these 10 components: each locus
+is regressed on the components, and r^2 is computed between the residuals
+(Bercovich et al. 2025):
+
+```{r data-prune, eval = FALSE}
+```
+
+This keeps 144,729 loci, against 130,700 without the adjustment, and it
+keeps them more evenly across the loci. We split the loci into ten groups
+of equal size by their F~ST~ among the seven regions. Without the
+adjustment, the share of loci kept falls steadily with F~ST~, from 29% to
+13%. With it, the share stays between 21% and 26%:
+
+```{r data-compare-table}
+read.csv(file.path(results_dir, "hgdp_loci_kept.csv")) |>
+  filter(fst_decile > 0) |>
+  transmute(
+    `Tenth of F_ST` = fst_decile,
+    `F_ST up to` = round(fst_max, 3),
+    `Kept, unadjusted (%)` = round(100 * kept_unadjusted / loci, 1),
+    `Kept, adjusted (%)` = round(100 * kept_adjusted / loci, 1)
+  ) |>
+  knitr::kable()
+```
+
+The six populations analysed in the first part are then extracted from the
+pruned data:
 
 ```{r subset-select, eval = FALSE}
 ```
 
-and writes them to the bed file read above:
+and written to the bed file read above:
 
 ```{r subset-write, eval = FALSE}
 ```
@@ -650,6 +717,11 @@ read.csv(file.path(results_dir, "hgdp_session.csv")) |>
   evalAdmix.
 
 # References
+
+Bercovich U, Rasmussen MS, Li Z, Wiuf C, Albrechtsen A (2025) Measuring
+linkage disequilibrium and improvement of pruning and clumping in structured
+populations. Genetics, 229(3), iyaf009.
+https://doi.org/10.1093/genetics/iyaf009
 
 Garcia-Erill G, Albrechtsen A (2020) Evaluation of model fit of inferred
 admixture proportions. Molecular Ecology Resources, 20(4), 936-949.
