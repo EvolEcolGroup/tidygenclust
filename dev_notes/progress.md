@@ -5,6 +5,12 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-11 (laptopX1gen14 + manica01): review of tidypopgen #284, adjusted LD pruning in the article and vignette
+
+- **Review of tidypopgen #284 (Andrea asked; ancestry-adjusted r^2 in `loci_ld_prune()`/`loci_ld_clump()`, `pca`, `n_pca`):** sound. On the HGDP (1,043 x 642,794), the kernel matches `lm.fit` + `cor` to 1e-15 (complete pairs) and 4e-9 (with missing genotypes); r^2 > 0.05 between loci > 5 Mb apart drops from 2.1% to 0; identical on 1 and 16 cores; full test suite passes (10 `gt_admixture` errors are manica01's set-up). To fix in the PR (all confirmed): `insufficient = "remove"` makes an unestimable locus remove its neighbours; no QR fallback (rank-deficient subsets, e.g. near-hard Q with a locus missing in one population, are unestimable); `__int128` gives a `-pedantic` WARNING on CRAN; an untested fix of the `pca = NULL` pseudohaploid clumping on small chromosomes; memory claims. Not posted on the PR yet (Andrea to decide).
+- **Article (PR 5, `evaladmix_adjusted_ld`, `ade1d71`):** `code/evaladmix_data.R` now prepares the whole HGDP: PCA of all filtered loci (10 PCs, all population structure), clumping r^2 0.1 / 50 loci on adjusted r^2: 144,729 loci (130,700 unadjusted), kept evenly across F_ST. All results rerun on manica01 (fits 6.1 min); interpretation holds, numbers updated.
+- **Vignette (`f7910d5`):** a paragraph and a chunk not run (anolis: 2,584 of 3,249 SNPs kept); live pruning waits for tidypopgen on CRAN. Bump `0.3.0.9005` (`cf283a3`).
+
 ## 2026-12-11 (laptopX1gen14): `dev` brought up to date with `main`, `0.3.0.9000`
 
 - **Done (Andrea asked):** PR #68 merges `main` into `dev` (the release merges and the conda snapshot `ctidygenclust_linux_20261201.yml`, the only file that differed) and bumps to `0.3.0.9000` with a development-version NEWS heading. CI green (9 checks); merged with a merge commit (`f212f22`), so `main` is an ancestor of `dev`. Branch `merge_main_0.3.0` deleted.
