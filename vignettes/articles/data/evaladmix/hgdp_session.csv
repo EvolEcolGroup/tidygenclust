@@ -1,0 +1,2 @@
+"cpu","n_cores","r_version","tidygenclust","tidypopgen","date","fit_s","evaladmix_s","pca_s"
+"13th Gen Intel(R) Core(TM) i9-13900",8,"R version 4.5.2 (2025-10-31)","0.3.0.9004","1.1.0.9025","2026-12-10",333.615,58.348,0.562999999999988

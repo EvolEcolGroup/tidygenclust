@@ -5,6 +5,98 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-11 (laptopX1gen14): `dev` brought up to date with `main`, `0.3.0.9000`
+
+- **Done (Andrea asked):** PR #68 merges `main` into `dev` (the release merges and the conda snapshot `ctidygenclust_linux_20261201.yml`, the only file that differed) and bumps to `0.3.0.9000` with a development-version NEWS heading. CI green (9 checks); merged with a merge commit (`f212f22`), so `main` is an ancestor of `dev`. Branch `merge_main_0.3.0` deleted.
+- The four stacked `admixer` branches still start from `391ec8a`: merge `dev` into `radmix_qn_damp` before pushing.
+- Watching tidypopgen for Andrea's admixture-aware pruning PR (review it, then switch the vignettes and articles to it, except the benchmark article, which keeps its data for now: Andrea, 10 Dec).
+
+## 2026-12-10 (laptopX1gen14 + manica01): evalAdmix attribution and good practice
+
+- **Attribution (Andrea asked):** the C++ engine is from admixer (MIT, credited in the source, `inst/COPYRIGHTS` and `DESCRIPTION`); nothing comes from the evalAdmix repository (`autoplot()` follows the design of `plotCorRes()`, credited in its help). The citation of van Waaij et al. (2023) was wrong ("Song S", issue 1; Crossref: Li S, 225(2)) in the help, the vignette and the article: fixed, and the help now asks users to cite both papers (`0ab5b05`).
+- **Good practice (Andrea asked; sources: Garcia-Erill & Albrechtsen 2020 via Wiley full text, and the popgenDK `TUTORIAL_GUIDE.md` and ADMIXTURE/evalAdmix tutorials, July 2026; the evalAdmix wiki on popgen.dk was unreachable):** K is not chosen by cross-validation; several seeds per K with a convergence check; residuals as a lower bound to K, CV an upper one; no threshold; means can hide misfit; relatives removed first (H952); ~35 individuals per population; narrower `max_z`; Lawson et al. (2018).
+- **Done (Andrea decided):** the vignette treats CV as a diagnostic and checks convergence (at K = 4 the run at a poorer optimum has a *lower* CV than the better runs), and uses `gt_pca()` (`20b079d`); the article uses `n_conv = 3` in both parts and the advice above, links the popgenDK tutorials, and mentions ancestry-aware LD pruning only as an option (Andrea: not strongly) (`636c14f`). HGDP rerun on manica01 with `n_conv = 3`, up to 20 runs: 7 min, same best optima as with 3 runs, but K = 6, 8, 9, 10 needed 5, 4, 6, 7 runs.
+- **Found:** tidypopgen's `autoplot(type = "cv")` warns on the `NA` CV values of `n_conv` fits (backlog).
+
+## 2026-12-09 (laptopX1gen14 + manica01): worked examples of `gt_evaladmix()`
+
+- **Done (Andrea asked for an example on a bigger dataset):** on `radmix_nconv`, `gt_admix_conv()` added to `_pkgdown.yml` (pkgdown on CI would have failed) and its example moved from `pop_a` to the anolis data; `radmix_nconv` merged into `radmix_evaladmix` (`0d52e0f`, a merge rather than a rebase, so as not to rewrite another session's commits); there, `gt_evaladmix()` and its methods added to `_pkgdown.yml`, all their examples on the anolis data grouped by `pop` (about 1 s each), a vignette section, and a NEWS mention.
+- **New article** `vignettes/articles/evaladmix.Rmd`, built like Garcia-Erill & Albrechtsen (2020): six HGDP populations (162 x 10,000 loci, stored as a 0.7 MB bed) run live at K = 3-5 (Maya misfit at K = 3, Mozabite at K = 4, relatives at about 0.5 at every K; CV picks K = 4); the whole HGDP at K = 2-10 with 3 runs (8 min on 8 P-cores of manica01) from stored results: CV still falling at K = 10, poorer optima at K = 6, 8, 9, 10, heatmaps at K = 5 and 10, misfit by region, PCA within America and Oceania. Scripts `code/evaladmix_data.R` and `code/evaladmix_hgdp.R`; a second run of the HGDP script (after the switch to `gt_pca()`) gave identical fits and summaries. Stored data 2.3 MB; the article renders in 46 s without `data/hgdp` (`a681fbb`). `R CMD check --as-cran`: 0 errors, 0 warnings, 3 NOTEs (dev version, local compiler flag, no HTML tidy).
+- **Fix:** `autoplot(with_barplot = TRUE)` dropped a bar whose proportions summed to just over 1 (limits now set in `coord_cartesian()`), with a test (`7fc2e96`).
+- **Decisions (Andrea):** a new article, not part of the benchmark article; HGDP, small subset plus the whole panel; no KING on the HGDP (relatedness across 54 populations is not informative, and the paper used relateAdmix only on its subset); replace the `pop_a` examples.
+
+## 2026-12-08 (laptopX1gen14): the stack against fastmixture2, HGDP K = 10
+
+- **Done:** quick timed comparison on the laptop's 4 P-cores (Andrea asked; laptop timings indicative): 0.3.0, the stack (0.3.0.9004) and fastmixture2 2.3.0, 5 random and 3 SVD starts, alternated, seed 1 repeated.
+- **Result:** random starts, median wall 29.1 / 20.3 / 19.9 s, but fastmixture2 reached the best optimum from 5 of 5 starts against 3 of 5 for both builds, so its expected time to the best is 20.6 s against 44.5 (0.3.0) and 36.5 (stack); SVD starts 18.1 / 17.2 / 12.6 s, all at the best: `gt_radmix()`'s SVD start takes about 9 s against fastmixture2's 4 s, the iterations take the same time.
+- **Docs:** `radmix_stack_bench_2026-12.md` ("Against fastmixture2"), scripts and results in `radmix_stack_bench_2026-12/laptop_fm2/`. Local commit on `radmix_evaladmix`.
+- **Then (Andrea asked why):** both programs fitted from the same 15 starts (fastmixture2's 10 raw random starts, `gt_radmix()`'s 5 after EM priming) end at the same optimum every time, in the same time (B/F 0.98 and 1.02): the 5/5 against 3/5 was the luck of the starts. Section "Why fastmixture2 looked faster", scripts in `laptop_fm2/starts/`.
+
+## 2026-12-08 (laptopX1gen14 + manica01): benchmark of the admixer stack against 0.3.0
+
+- **Done:** 309 whole `gt_radmix()` fits, unattended on manica01 (7 Dec 22:18 to 8 Dec 00:44, none failed): A = `dev` 0.3.0, B = `radmix_evaladmix` 0.3.0.9004, C = `radmix_qn_damp` 0.3.0.9001; HGDP K = 3-20, EUR K = 3-16, the AADR set of the Southern Arc article (5,242 x 379,851) and a 1,000 x 100,000 subset, five simulated likelihood sets (K = 5, depths 0.5-4), CV, `svd_block`, 1 core, 8 P-cores, 8 E-cores, 24 cores.
+- **Result:** B/A 0.71-0.91 at K = 8-20 on 8 P-cores (median of 5 seeds), 0.46-0.53 on fits where 0.3.0 stalls; 1-2% slower at K <= 5 with nothing rejected (the KKT pass); neutral on the simulated likelihoods (geometric mean 1.01), so the 0.49-0.56 of 7 Dec (harder simulations, not kept) is not reproduced; same optima within seed noise, thread-invariant, same memory.
+- **Decisions (Andrea):** our usual cases only, not admixer's benchmark set; keep build C; run overnight.
+- **Also:** manica01's disk: trash emptied; `~/git/christiana_bam` and `~/git/adna-notebooks` moved to `data1` (760 GB free on `/`).
+- **Docs:** new `radmix_stack_bench_2026-12.md` (scripts and results in `radmix_stack_bench_2026-12/`); `radmix_performance.md`. Commit on the local branch `radmix_evaladmix` (not pushed).
+
+## 2026-12-07 (laptopX1gen14 + manica01): Targeted `admixer` speed & diagnostics integration (4 stacked PRs off `dev`)
+
+- **Done:** following explicit author permission from Anders Albrechtsen
+  (`aalbrechtsen/admixer` v0.2.13, MIT), benchmarked QN damping variants,
+  `GL_CURV_FLOOR = 0.0`, `n_em_iter = 0`, and single-precision blocked
+  Hessians on `manica01` (444 `-O2` runs across HGDP, AADR, and 5 simulated
+  `gl_tibble` datasets at 0.5×–4× + mixed coverage, P-cores, E-cores, and
+  mixed P+E), and implemented four cleanly stacked branches off `dev`
+  (`391ec8a`, `0.3.0`):
+  1. `radmix_qn_damp` (`0.3.0.9001`): 2× step-damped QN retries
+     (`scale = 1.0, 0.5, 0.25` from `x1`), `GL_CURV_FLOOR = 0.0` for
+     `gl_curvature = "observed"`, and fused single-pass first-order KKT
+     optimality check (logged in `verbose = TRUE`).
+  2. `radmix_hess_f32` (`0.3.0.9002`): single-precision (`float`) `6x16`
+     AVX2 FMA register-blocked Hessians for called genotypes with `K >= 8`
+     (78 `vfmadd*ps` instructions; gradients, log-likelihoods, QP solves,
+     EM, `grad_q()`/`grad_p()`, and all GL fits stay in `double`).
+  3. `radmix_nconv` (`0.3.0.9003`): early-stopping multi-start convergence
+     testing (`n_conv`, `conv_tol = 0.01`, reusing `n_runs` as cap),
+     `conv_table` + `conv_reached`, standalone `gt_admix_conv()`, and shared
+     Hungarian solver header `src/radmix_lsap.h`.
+  4. `radmix_evaladmix` (`0.3.0.9004`): standalone `gt_evaladmix()`
+     implementing the corrected evalAdmix estimator (Garcia-Erill &
+     Albrechtsen 2020; van Waaij et al. 2023) for diploid, pseudohaploid,
+     mixed ploidy, and genotype likelihoods (`~24 N^2` bytes peak memory,
+     OpenMP row-strip parallelism), with `print()`, `summary()`, `tidy()`,
+     and `autoplot(..., with_barplot = TRUE)`.
+- **Where:** local stacked branches `radmix_qn_damp` → `radmix_hess_f32` →
+  `radmix_nconv` → `radmix_evaladmix` (worktrees in
+  `~/project_temp/claude/tidygenclust/wt_*` on `laptopX1gen14`; ready to
+  push and open PRs to `dev` once Andrea confirms timing with `0.3.0` CRAN).
+- **Result:**
+  - Benchmarks (`manica01`, `-O2` separate libraries, balanced repeats):
+    `scale2` beats `mid1`/`mid2` (`HGDP K=10–15` 0.84–0.95x, `AADR K=8`
+    +45 LL, GLs `complete` K=5 0.563x / +195 mean dLL); `scale2 + GL_CURV_FLOOR=0`
+    on `observed` GLs K=5 is 0.494x (3.28x faster than `complete` baseline,
+    +41 mean dLL); `n_em_iter = 0` regressed LL (-81 on `scale2`), so
+    `n_em_iter = 5` kept. `hess_f32` is 0.91–0.94x/pass at K=8, 0.85–0.93x
+    at K=10, 0.80x at K=15, 0.76–0.82x at K=20 (0.62–0.70x wall time at
+    K=10–20, strictly thread-invariant across 1, 8, 16 threads); stacked
+    with `scale2` on `HGDP K=15`, rejections dropped from 14 to 0/33 (5
+    damped).
+  - Verification on top of stack (`0.3.0.9004`): 0 lints on all touched
+    files, `devtools::test()` 4,190 PASS / 0 FAIL / 0 WARN / 4 pre-existing
+    skips, `R CMD check` clean, and end-to-end `tidypopgl::gl_tbl` check
+    (`gt_radmix(..., n_conv = 2)`, `gt_admix_conv()`, `gt_evaladmix()`,
+    `summary()`, `tidy()`, `autoplot(..., with_barplot = TRUE)`) passed on
+    `manica01`.
+- **Decision:** targeted integration of `admixer`'s best speed and
+  diagnostic features into `gt_radmix()` with MIT attribution (`cph` for
+  Anders Albrechtsen in `DESCRIPTION`, `inst/COPYRIGHTS`, file headers, and
+  roxygen `@references`); keep `n_runs` as the cap for `n_conv` (no
+  separate `max_runs`); defer mini-batch warm-up, split-merge `--search`,
+  and parental/paired ancestry (Andrea, 7 Dec 2026).
+- **Notes changed:** `radmix_performance.md`, `progress.md`, `handover.md`,
+  `summary.md`.
+
 ## 2026-12-06 (laptopX1gen14): Prepare `0.3.0` for CRAN and run remote checks (`cran-fixes-2026-12-06`)
 
 - **Done:** ran all local pre-submission checks on `dev` (`27e5fdb`:

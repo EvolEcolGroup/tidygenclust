@@ -10,11 +10,17 @@ reference:
 - title: ADMIXTURE and clumppling
   desc: >
     Native estimation of ancestry proportions with the ADMIXTURE method,
-    checks of the convergence of repeated runs, and alignment of runs across
-    K with clumppling, with their plotting functions.
+    checks of the convergence of repeated runs and of the fit of the model,
+    and alignment of runs across K with clumppling, with their plotting
+    functions.
 - contents:
   - gt_radmix
   - gt_admix_conv
+  - gt_evaladmix
+  - print.gt_evaladmix
+  - summary.gt_evaladmix
+  - tidy.gt_evaladmix
+  - autoplot.gt_evaladmix
   - gt_clumppling
   - subset_gt_clumppling
   - tidy.gt_clumppling

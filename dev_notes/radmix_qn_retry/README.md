@@ -1,5 +1,12 @@
 # Damped midpoint retry for rejected quasi-Newton steps (`qn3_ret1`)
 
+> **Superseded (2026-12-07):** benchmarked against `scale2` (2× scaled step
+> damping from `x1`, adapted from `admixer`) and `GL_CURV_FLOOR = 0.0` on
+> `manica01`. `scale2` beat `mid1`/`mid2` on both genotypes and GLs and was
+> implemented in `radmix_qn_damp` (`0.3.0.9001`). See
+> `dev_notes/radmix_gl_simulations.md` for the hard GL simulation suite and
+> full results.
+
 Prototype saved on 2026-12-06 from the Anderson Acceleration / ZAL screening on
 `manica01` (base `dev` commit `17b66f5`).
 

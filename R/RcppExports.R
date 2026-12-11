@@ -41,6 +41,10 @@ radmix_q_distance_cpp <- function(a, b) {
     .Call(`_tidygenclust_radmix_q_distance_cpp`, a, b)
 }
 
+radmix_evaladmix_cpp <- function(data, q, p = NULL, n_cores = 1L) {
+    .Call(`_tidygenclust_radmix_evaladmix_cpp`, data, q, p, n_cores)
+}
+
 radmix_loglik_cpp <- function(data, q, p, n_cores) {
     .Call(`_tidygenclust_radmix_loglik_cpp`, data, q, p, n_cores)
 }

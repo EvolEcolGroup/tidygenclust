@@ -141,6 +141,20 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// radmix_evaladmix_cpp
+NumericMatrix radmix_evaladmix_cpp(List data, NumericMatrix q, Nullable<NumericMatrix> p, int n_cores);
+RcppExport SEXP _tidygenclust_radmix_evaladmix_cpp(SEXP dataSEXP, SEXP qSEXP, SEXP pSEXP, SEXP n_coresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< List >::type data(dataSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type q(qSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericMatrix> >::type p(pSEXP);
+    Rcpp::traits::input_parameter< int >::type n_cores(n_coresSEXP);
+    rcpp_result_gen = Rcpp::wrap(radmix_evaladmix_cpp(data, q, p, n_cores));
+    return rcpp_result_gen;
+END_RCPP
+}
 // radmix_loglik_cpp
 double radmix_loglik_cpp(List data, NumericMatrix q, NumericMatrix p, int n_cores);
 RcppExport SEXP _tidygenclust_radmix_loglik_cpp(SEXP dataSEXP, SEXP qSEXP, SEXP pSEXP, SEXP n_coresSEXP) {
@@ -373,6 +387,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_tidygenclust_radmix_dosage_prod_cpp", (DL_FUNC) &_tidygenclust_radmix_dosage_prod_cpp, 5},
     {"_tidygenclust_radmix_svd_lsq_cpp", (DL_FUNC) &_tidygenclust_radmix_svd_lsq_cpp, 4},
     {"_tidygenclust_radmix_q_distance_cpp", (DL_FUNC) &_tidygenclust_radmix_q_distance_cpp, 2},
+    {"_tidygenclust_radmix_evaladmix_cpp", (DL_FUNC) &_tidygenclust_radmix_evaladmix_cpp, 4},
     {"_tidygenclust_radmix_loglik_cpp", (DL_FUNC) &_tidygenclust_radmix_loglik_cpp, 4},
     {"_tidygenclust_radmix_deviance_cpp", (DL_FUNC) &_tidygenclust_radmix_deviance_cpp, 4},
     {"_tidygenclust_radmix_em_cpp", (DL_FUNC) &_tidygenclust_radmix_em_cpp, 5},
