@@ -20,11 +20,11 @@ listed in `README.md`.
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
-| `radmix_qn_damp` | PR 1 (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (`f212f22`, `0.3.0.9000`, #68, merged in as `9d91990`) | yes (11 Dec), no PR | no |
-| `radmix_hess_f32` | PR 2 (`0.3.0.9002`): `6x16` float Hessians for called genotypes (`K >= 8`) | `radmix_qn_damp` | yes (11 Dec), no PR | no |
-| `radmix_nconv` | PR 3 (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h`; also `gt_admix_conv()` in `_pkgdown.yml` and its example on the anolis data (9 Dec) | `radmix_hess_f32` | yes (11 Dec), no PR | no |
-| `radmix_evaladmix` | PR 4 (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot`; examples on the anolis data, `_pkgdown.yml`, a vignette section, the article `vignettes/articles/evaladmix.Rmd` (HGDP), a fix of the bar plot of `autoplot()` (9 Dec); `radmix_nconv` merged in (`0d52e0f`, not rebased); also the stack benchmark notes (`dev_notes/` only) | `radmix_nconv` | yes (11 Dec), no PR | no |
-| `evaladmix_adjusted_ld` | PR 5 (`0.3.0.9005`): the evalAdmix article prunes the HGDP on r^2 adjusted for structure (`loci_ld_clump(pca =)`, tidypopgen PR #284), all its results rerun; a paragraph in the vignette (not run); 11 Dec | `radmix_evaladmix` | yes (11 Dec), no PR (open after tidypopgen #284 merges) | no |
+| `radmix_qn_damp` | PR 1 (#69) (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (`f212f22`, `0.3.0.9000`, #68, merged in as `9d91990`) | yes | PR open | no |
+| `radmix_hess_f32` | PR 2 (#70) (`0.3.0.9002`): `6x16` float Hessians for called genotypes (`K >= 8`) | `radmix_qn_damp` | yes | PR open | no |
+| `radmix_nconv` | PR 3 (#71) (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h`; also `gt_admix_conv()` in `_pkgdown.yml` and its example on the anolis data (9 Dec) | `radmix_hess_f32` | yes | PR open | no |
+| `radmix_evaladmix` | PR 4 (#72) (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot`; examples on the anolis data, `_pkgdown.yml`, a vignette section, the article `vignettes/articles/evaladmix.Rmd` (HGDP), a fix of the bar plot of `autoplot()` (9 Dec); `radmix_nconv` merged in (`0d52e0f`, not rebased); also the stack benchmark notes (`dev_notes/` only) | `radmix_nconv` | yes | PR open | no |
+| `evaladmix_adjusted_ld` | PR 5 (#73) (`0.3.0.9005`): the evalAdmix article prunes the HGDP on r^2 adjusted for structure (`loci_ld_clump(pca =)`, tidypopgen PR #284), all its results rerun; a paragraph in the vignette (not run); 11 Dec | `radmix_evaladmix` | yes | draft PR #73 (merge after tidypopgen #284) | no |
 | `cran_submission_0.3.0` | `0.3.0` commit (`a46d833`) for R-hub run `47696402849` | `dev` (27e5fdb) | yes | delete after CRAN acceptance |
 | `cran_submission` | earlier `0.2.0` R-hub run (`3a3b88c`) | `main` | yes | delete after CRAN acceptance |
 | `benchmark-fastmixture2` | updated HGDP benchmark numbers on `manica01` (`0.2.0.9006`) + `fastmixture2` `2.3.0` | `dev` (27e5fdb) | yes | yes (#64): delete |
@@ -51,9 +51,9 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   `radmix_evaladmix`, versions `0.3.0.9001`–`0.3.0.9004`), either right
   away (since `main` is independent) or after CRAN acceptance. They were
   pushed on 11 Dec with `dev` (`0.3.0.9000`) merged in at the bottom and
-  up through the stack (merges, no rebase). A session opens the PRs on
-  Andrea's OK (each PR based on the one before; cite
-  `radmix_stack_bench_2026-12.md` in PR 1 and PR 2). Once merged,
+  up through the stack (merges, no rebase), and opened as #69-#72 (11
+  Dec, Andrea asked), each based on the one before: merge them in order;
+  GitHub retargets the next PR to `dev` when its base branch is deleted. Once merged,
   remove local worktrees `~/project_temp/claude/tidygenclust/wt_*` and
   `admixer_ref` on `laptopX1gen14`.
 - PR 4 also adds the article `vignettes/articles/evaladmix.Rmd` (9 Dec).
@@ -66,7 +66,7 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   from `vignettes/articles` (7 min on 8 P-cores of manica01;
   `EVALADMIX_CORES` sets the cores). The fits use `n_conv = 3` (up to 20
   runs per K). Check the article in the pkgdown build of the PR.
-- PR 5 (`evaladmix_adjusted_ld`, pushed) goes after PR 4, once tidypopgen
+- PR 5 (`evaladmix_adjusted_ld`, draft #73) goes after PR 4, once tidypopgen
   #284 is merged: its stored results were computed with the #284 build
   (`1.1.0.9028`). The review fixes, pushed to #284 on 11 Dec (8 commits up
   to `a655ceff`), do not change them: on the HGDP the loci kept by the

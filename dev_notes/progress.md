@@ -7,7 +7,7 @@ likelihoods), and in `radmix_performance.md`.
 
 ## 2026-12-11 (laptopX1gen14): stack pushed; review fixes on tidypopgen #284
 
-- **Pushed (Andrea asked):** `dev` (`0.3.0.9000`) merged into `radmix_qn_damp` (`9d91990`; conflicts only on `Version` and the NEWS heading, each branch keeps its version), then each branch into the next (`4a22659`, `263fc32`, `c17dcbe`, `c631ebf`); all five branches pushed with upstream tracking. No PRs opened.
+- **Pushed (Andrea asked):** `dev` (`0.3.0.9000`) merged into `radmix_qn_damp` (`9d91990`; conflicts only on `Version` and the NEWS heading, each branch keeps its version), then each branch into the next (`4a22659`, `263fc32`, `c17dcbe`, `c631ebf`); all five branches pushed with upstream tracking. Then (Andrea asked) opened as stacked PRs #69 → #70 → #71 → #72, each based on the one before, and draft #73 (waits for tidypopgen #284).
 - **tidypopgen #284 (Andrea asked to fix the review's findings directly):** 8 commits on `admix_prune` (`41aeded1`..`b93e0c71`, plus dev_notes `a655ceff`): `int64_t` centring, pseudo-inverse fallback with iterative refinement, unestimable loci remove themselves with `"remove"`, pseudohaploid small-chromosome test, memory claims, where the PCs come from. Verified by a separate agent; HGDP kept loci identical to the PR head; PR description updated. Details in tidypopgen's `dev_notes/progress.md` and claude_jobs#5.
 
 ## 2026-12-11 (laptopX1gen14 + manica01): review of tidypopgen #284, adjusted LD pruning in the article and vignette
