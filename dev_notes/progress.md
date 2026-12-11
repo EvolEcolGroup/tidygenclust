@@ -5,6 +5,12 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-11 (laptopX1gen14): `dev` brought up to date with `main`, `0.3.0.9000`
+
+- **Done (Andrea asked):** PR #68 merges `main` into `dev` (the release merges and the conda snapshot `ctidygenclust_linux_20261201.yml`, the only file that differed) and bumps to `0.3.0.9000` with a development-version NEWS heading. CI green (9 checks); merged with a merge commit (`f212f22`), so `main` is an ancestor of `dev`. Branch `merge_main_0.3.0` deleted.
+- The four stacked `admixer` branches still start from `391ec8a`: merge `dev` into `radmix_qn_damp` before pushing.
+- Watching tidypopgen for Andrea's admixture-aware pruning PR (review it, then switch the vignettes and articles to it, except the benchmark article, which keeps its data for now: Andrea, 10 Dec).
+
 ## 2026-12-10 (laptopX1gen14 + manica01): evalAdmix attribution and good practice
 
 - **Attribution (Andrea asked):** the C++ engine is from admixer (MIT, credited in the source, `inst/COPYRIGHTS` and `DESCRIPTION`); nothing comes from the evalAdmix repository (`autoplot()` follows the design of `plotCorRes()`, credited in its help). The citation of van Waaij et al. (2023) was wrong ("Song S", issue 1; Crossref: Li S, 225(2)) in the help, the vignette and the article: fixed, and the help now asks users to cite both papers (`0ab5b05`).

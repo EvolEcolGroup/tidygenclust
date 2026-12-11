@@ -20,7 +20,7 @@ listed in `README.md`.
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
-| `radmix_qn_damp` | PR 1 (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (391ec8a) | no (ready) | no |
+| `radmix_qn_damp` | PR 1 (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (391ec8a); `dev` is now `f212f22` (`0.3.0.9000`, #68): merge it in before pushing (conflicts only on `Version` and the NEWS heading) | no (ready) | no |
 | `radmix_hess_f32` | PR 2 (`0.3.0.9002`): `6x16` float Hessians for called genotypes (`K >= 8`) | `radmix_qn_damp` | no (ready) | no |
 | `radmix_nconv` | PR 3 (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h`; also `gt_admix_conv()` in `_pkgdown.yml` and its example on the anolis data (9 Dec) | `radmix_hess_f32` | no (ready) | no |
 | `radmix_evaladmix` | PR 4 (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot`; examples on the anolis data, `_pkgdown.yml`, a vignette section, the article `vignettes/articles/evaladmix.Rmd` (HGDP), a fix of the bar plot of `autoplot()` (9 Dec); `radmix_nconv` merged in (`0d52e0f`, not rebased); also the stack benchmark notes (`dev_notes/` only) | `radmix_nconv` | no (ready) | no |
