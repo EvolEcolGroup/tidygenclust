@@ -321,7 +321,7 @@ their results, stored with the article (see
 
 ```{r hgdp-results}
 read_results <- function(file) {
-  as_tibble(read.csv(file.path(results_dir, file)))
+  tibble::as_tibble(read.csv(file.path(results_dir, file)))
 }
 hgdp_fits <- read_results("hgdp_fits.csv")
 hgdp_conv <- read_results("hgdp_conv.csv")
