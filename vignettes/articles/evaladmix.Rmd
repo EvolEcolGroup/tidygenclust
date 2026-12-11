@@ -30,51 +30,55 @@ results_dir <- params$results_dir
 
 # Background
 
-In this vignette, we will learn how to check the fit of admixture models with 
-`gt_evaladmix()`, an option that is not available in ADMIXTURE itself. It 
-uses the method of evalAdmix ([Garcia-Erill & Albrechtsen 2020](https://onlinelibrary.wiley.com/doi/10.1111/1755-0998.13171)), with the 
-correction of [van Waaij et al. (2023)](https://academic.oup.com/genetics/article/225/2/iyad157/7249148).
+In this article, we will learn how to check the fit of admixture models with
+`gt_evaladmix()`, an option that is not available in ADMIXTURE itself. It
+uses the method of evalAdmix ([Garcia-Erill & Albrechtsen 2020](https://doi.org/10.1111/1755-0998.13171)),
+with the correction of [van Waaij et al. (2023)](https://doi.org/10.1093/genetics/iyad157).
 
-The model behind ADMIXTURE and similar programs (in our package 
-accessed through functions as `gt_radmix()` and `gt_fastmixture()`), assumes that 
-1. each individual draws its alleles from a mixture of K homogeneous ancestral 
-populations, 
-2. all of the ancestral populations are represented in the data, and 
-3. nothing happened to the admixed populations after their admixture. 
+The model behind ADMIXTURE and similar programs (in our package accessed
+through functions such as `gt_radmix()` and `gt_fastmixture()`) assumes
+that:
 
-Usually, different values of K are fitted, and cross-validation (that measures how
-well the model predicts genotypes left out of the fit) is usen to choose the best K.
-Under these assumptions, the model return the proportions of each individual's 
-genome that come from each of the K ancestral populations ([Lawson et al. 2018](https://www.nature.com/articles/s41467-018-05257-7) give a tutorial on how 
-not to over-interpret them).
+1. each individual draws its alleles from a mixture of K homogeneous
+   ancestral populations;
+2. all of the ancestral populations are represented in the data;
+3. nothing happened to the admixed populations after their admixture.
 
-Real populations often depart from these assumptions. But despite this, the 
-model will still return ancestry proportions, which can look convincing in a 
-bar plot even when they describe the data poorly; and cross-validation does 
+Under these assumptions, the model returns the proportions of each
+individual's genome that come from each of the K ancestral populations
+([Lawson et al. 2018](https://doi.org/10.1038/s41467-018-05257-7) give a
+tutorial on how not to over-interpret them). The model is usually fitted for
+several values of K, and cross-validation, which measures how well the model
+predicts genotypes left out of the fit, is often used to choose K.
+
+Real populations often depart from these assumptions. But despite this, the
+model will still return ancestry proportions, which can look convincing in a
+bar plot even when they describe the data poorly; and cross-validation does
 not tell whether the model, at that K, describes the individuals well.
 
-evalAdmix (`gt_evaladmix()`) evaluates the fit of a run by calculating the 
-residuals. For each individual, the residuals are the differences between 
-its observed genotype, and the one that would be expected from its estimated 
-ancestry proportions and the estimated allele frequencies of the ancestral 
-populations.
+`gt_evaladmix()` evaluates the fit of a run from its residuals. For each
+individual, the residuals are the differences between its observed genotypes
+and the genotypes expected from its estimated ancestry proportions and the
+estimated allele frequencies of the ancestral populations.
 
 `gt_evaladmix()` computes the correlation of the residuals between each pair
 of individuals, and this is how they should be interpreted:
 
-- 0 or low correlation between residuals: the model works well (i.e. both the 
-  ancestry proportions and the allele frequencies of the ancestral populations 
-  are well estimated). In this case the residuals of different individuals are expected 
-  to be uncorrelated.
-- positively correlated residuals: this happens to individuals that share 
-  ancestry that the model does not capture (for example, because K is too small, 
-  or because their ancestry comes from a population that is not in the data).
-  Please note that close relatives also have positively correlated residuals, 
-  whatever the fit, since they share more alleles than the model expects.
-- negatively correlated residuals: this happens to individuals that share ancestry 
-  that the model does capture, but that is not shared with other individuals in 
-  the same cluster. 
-#TODO revised up to here
+- correlations close to 0: when the model fits, the residuals of different
+  individuals are uncorrelated, and their correlations are close to 0.
+- positively correlated residuals: this happens to individuals that share
+  ancestry that the model does not capture (for example, because K is too
+  small, or because their ancestry comes from a population that is not in
+  the data). Please note that close relatives also have positively
+  correlated residuals, whatever the fit, since they share more alleles than
+  the model expects.
+- negatively correlated residuals: this happens to individuals that the
+  model describes with the same ancestral population, but whose genotypes
+  depart from it in opposite directions (for example, two distinct
+  populations that share one cluster, as the Han and the Maya at K = 3
+  below).
+
+<!-- TODO: text revised up to here -->
 
 In this article, we first follow the example of Garcia-Erill & Albrechtsen
 (2020), who used five populations of the 1000 Genomes Project, with six
