@@ -125,10 +125,16 @@ test_that("KKT optimality check matches R reference and tracks convergence", {
   expect_true(fit_conv$converged)
   expect_lt(fit_conv$kkt["p"], 1e-4)
   expect_lt(fit_conv$kkt["q"], 1e-4)
+  # near the optimum the residual is a small difference between nearly
+  # equal numbers (projected step against Q or P), so the rounding of the
+  # fused kernel and of the separate gradient kernels of the reference,
+  # which sum in different orders, shows in the 11th digit or so (relative
+  # error 7e-12 without the AVX2 clones, e.g. on Windows and macOS); a
+  # wrong formula would be off by orders of magnitude
   expect_equal(
     fit_conv$kkt,
     kkt_reference(dat, fit_conv$q, fit_conv$p, obs_mat),
-    tolerance = 1e-12
+    tolerance = 1e-7
   )
 
   # fixed Q: kkt["q"] == 0, kkt["p"] matches reference

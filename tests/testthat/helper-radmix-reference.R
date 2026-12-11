@@ -125,6 +125,29 @@ radmix_ref_grad_p <- function(g, n, q, p) {
   list(grad = grad, hess = hess)
 }
 
+# exact double-precision Newton steps for every column of q and p, from the
+# reference gradients and Hessians above, solved with the package's QP
+# solver and projected (the reference for the float Hessians at K >= 8)
+radmix_ref_newton_q <- function(inp, q, p) {
+  ref <- radmix_ref_grad_q(inp$g, inp$n, q, p)
+  q_ref <- q
+  for (i in seq_len(ncol(q))) {
+    step <- radmix_qp_solve_cpp(ref$hess[, , i], ref$grad[, i], q[, i], TRUE)
+    q_ref[, i] <- q[, i] + step$delta
+  }
+  radmix_project_cpp(q_ref, TRUE)
+}
+
+radmix_ref_newton_p <- function(inp, q, p) {
+  ref <- radmix_ref_grad_p(inp$g, inp$n, q, p)
+  p_ref <- p
+  for (j in seq_len(ncol(p))) {
+    step <- radmix_qp_solve_cpp(ref$hess[, , j], ref$grad[, j], p[, j], FALSE)
+    p_ref[, j] <- p[, j] + step$delta
+  }
+  radmix_project_cpp(p_ref, FALSE)
+}
+
 # compare every kernel with the pure R reference
 radmix_expect_ref_match <- function(inp, k, tolerance = 1e-10) {
   st <- radmix_ref_start(inp$dat$n_indiv, inp$dat$n_loci, k)
