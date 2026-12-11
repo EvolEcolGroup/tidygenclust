@@ -1,12 +1,13 @@
 tidygenclust is distributed under the GPL (>= 3). It includes code derived
 from the following software: OpenADMIXTURE.jl (MIT licence), ADAMIXTURE
-(BSD 3-clause licence) and admixer (MIT licence), in gt_radmix();
-fastmixture (GPL-3), in gt_fastmixture(); clumppling (MIT licence),
-python-louvain (BSD 3-clause licence), markov_clustering (MIT licence) and
-the Hungarian algorithm of cp-algorithms (CC BY-SA 4.0), in gt_clumppling();
-and ggpubr (GPL (>= 2)), in its plots. Each source file that holds such code
-says so at its top. The sections below give, for each source, the files
-concerned and its licence.
+(BSD 3-clause licence) and admixer (MIT licence), in gt_radmix() and
+gt_admix_conv(); fastmixture (GPL-3), in gt_fastmixture(); clumppling
+(MIT licence), python-louvain (BSD 3-clause licence), markov_clustering
+(MIT licence) and the Hungarian algorithm of cp-algorithms (CC BY-SA 4.0),
+in gt_clumppling(), gt_radmix() and gt_admix_conv(); and ggpubr
+(GPL (>= 2)), in its plots. Each source file that holds such code says so
+at its top. The sections below give, for each source, the files concerned
+and its licence.
 
 OpenADMIXTURE.jl
 ----------------
@@ -101,8 +102,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 admixer
 -------
 
-Four enhancements to gt_radmix() are adapted from admixer, version 0.2.13
-(https://github.com/aalbrechtsen/admixer, commit
+Five enhancements to gt_radmix() and gt_admix_conv() are adapted from
+admixer, version 0.2.13 (https://github.com/aalbrechtsen/admixer, commit
 603dbef8a1ea8848cec8296c75b4fb8aa6bfce27), whose author is Anders
 Albrechtsen:
 
@@ -115,7 +116,12 @@ Albrechtsen:
   likelihoods (adapted from src/beagle.hpp);
 - src/radmix_kernels.cpp: single-precision blocked Hessian accumulation for
   called genotypes with K >= 8 (hess_block_f32(), inspired by --hess-float
-  in src/model.hpp).
+  in src/model.hpp);
+- src/radmix_conv.cpp, R/radmix_conv.R and the convergence loop of
+  R/gt_radmix.R: permutation-invariant Q-matrix distances and multi-start
+  convergence testing (adapted from q_distance() in src/multistart.hpp and
+  the --conv option in src/admixer.cpp, using the shared Hungarian solver in
+  src/radmix_lsap.h).
 
 admixer is distributed under the MIT licence:
 
@@ -166,10 +172,9 @@ Rosenberg 2024), and its R and C++ code (R/gt_clumppling.R,
 R/clumppling_*.R, src/clumppling_assignment.cpp) is ported, with
 modifications, from the python package clumppling, version 2.0.10
 (https://github.com/PopGenClustering/Clumppling), whose author is Xiran Liu.
-The exceptions are the solver of the assignment problems (clumppling_lsap()
-in src/clumppling_assignment.cpp; see "Hungarian algorithm" below), which
-replaces clumppling's integer linear programs, and the community detection
-methods ported from python-louvain and markov_clustering (below). The
+The exceptions are the solver of the assignment problems (radmix::lsap()
+in src/radmix_lsap.h; see "Hungarian algorithm" below), which replaces
+clumppling's integer linear programs, and the community detection methods ported from python-louvain and markov_clustering (below). The
 critical values of its Tracy-Widom test (R/clumppling_community.R) are
 those computed by clumppling, and the example data of gt_clumppling()
 (inst/extdata/capeverde_admix.rds, inst/extdata/chicken_admix.rds and the
@@ -278,11 +283,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Hungarian algorithm (cp-algorithms)
 -----------------------------------
 
-The solver of the linear assignment problems of gt_clumppling()
-(clumppling_lsap() in src/clumppling_assignment.cpp) is adapted from the
-O(n^3) implementation of the Hungarian algorithm "developed by Andrey
-Lopatin", given in the article "Hungarian algorithm for solving the
-assignment problem" of cp-algorithms
+The solver of the linear assignment problems shared by gt_clumppling(),
+gt_radmix() and gt_admix_conv() (radmix::lsap() in src/radmix_lsap.h) is
+adapted from the O(n^3) implementation of the Hungarian algorithm "developed
+by Andrey Lopatin", given in the article "Hungarian algorithm for solving
+the assignment problem" of cp-algorithms
 (https://cp-algorithms.com/graph/hungarian-algorithm.html, translated from
 e-maxx.ru, https://e-maxx.ru/algo/assignment_hungary), with the changes
 listed in that file. The content of cp-algorithms is Copyright (c)
