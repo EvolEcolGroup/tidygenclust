@@ -10,28 +10,6 @@ sim_f32 <- radmix_simulate_admixed(
 gt_f32 <- radmix_test_gt(sim_f32$genotypes)
 inp_f32 <- radmix_ref_inputs(gt_f32)
 
-# Exact double-precision reference Newton steps for Q and P from the R
-# reference gradients and Hessians, solved with the package QP solver.
-ref_newton_q <- function(inp, q, p) {
-  ref <- radmix_ref_grad_q(inp$g, inp$n, q, p)
-  q_ref <- q
-  for (i in seq_len(ncol(q))) {
-    step <- radmix_qp_solve_cpp(ref$hess[, , i], ref$grad[, i], q[, i], TRUE)
-    q_ref[, i] <- q[, i] + step$delta
-  }
-  radmix_project_cpp(q_ref, TRUE)
-}
-
-ref_newton_p <- function(inp, q, p) {
-  ref <- radmix_ref_grad_p(inp$g, inp$n, q, p)
-  p_ref <- p
-  for (j in seq_len(ncol(p))) {
-    step <- radmix_qp_solve_cpp(ref$hess[, , j], ref$grad[, j], p[, j], FALSE)
-    p_ref[, j] <- p[, j] + step$delta
-  }
-  radmix_project_cpp(p_ref, FALSE)
-}
-
 test_that("grad_q and grad_p stay exact double precision at K >= 8", {
   for (k in c(8L, 9L)) {
     st <- radmix_ref_start(70, 201, k, seed = 10 + k)
@@ -56,8 +34,12 @@ test_that("K = 8 and K = 9 fits converge and are thread/stream invariant", {
     # precision, and fused update_q_loglik matches update_q bit-identically.
     q_upd <- radmix_update_q_cpp(inp_f32$geno, st$q, st$p, 1L)
     p_upd <- radmix_update_p_cpp(inp_f32$geno, st$q, st$p, 1L)
-    expect_equal(q_upd, ref_newton_q(inp_f32, st$q, st$p), tolerance = 1e-5)
-    expect_equal(p_upd, ref_newton_p(inp_f32, st$q, st$p), tolerance = 1e-5)
+    expect_equal(q_upd, radmix_ref_newton_q(inp_f32, st$q, st$p),
+      tolerance = 1e-5
+    )
+    expect_equal(p_upd, radmix_ref_newton_p(inp_f32, st$q, st$p),
+      tolerance = 1e-5
+    )
     fused <- radmix_update_q_loglik_cpp(inp_f32$geno, st$q, st$p, 1L)
     expect_identical(fused$q, q_upd)
     expect_equal(
@@ -114,12 +96,12 @@ test_that("K < 8 and genotype likelihoods at K = 8 stay exact double", {
     st <- radmix_ref_start(70, 201, k, seed = 30 + k)
     expect_equal(
       radmix_update_q_cpp(inp_f32$geno, st$q, st$p, 1L),
-      ref_newton_q(inp_f32, st$q, st$p),
+      radmix_ref_newton_q(inp_f32, st$q, st$p),
       tolerance = 1e-10
     )
     expect_equal(
       radmix_update_p_cpp(inp_f32$geno, st$q, st$p, 1L),
-      ref_newton_p(inp_f32, st$q, st$p),
+      radmix_ref_newton_p(inp_f32, st$q, st$p),
       tolerance = 1e-10
     )
   }
@@ -132,8 +114,12 @@ test_that("K < 8 and genotype likelihoods at K = 8 stay exact double", {
   st8 <- radmix_ref_start(70, 201, 8L, seed = 83)
   q_gl1 <- radmix_update_q_cpp(gl_dat, st8$q, st8$p, 1L)
   p_gl1 <- radmix_update_p_cpp(gl_dat, st8$q, st8$p, 1L)
-  expect_equal(q_gl1, ref_newton_q(gl_inp, st8$q, st8$p), tolerance = 1e-10)
-  expect_equal(p_gl1, ref_newton_p(gl_inp, st8$q, st8$p), tolerance = 1e-10)
+  expect_equal(q_gl1, radmix_ref_newton_q(gl_inp, st8$q, st8$p),
+    tolerance = 1e-10
+  )
+  expect_equal(p_gl1, radmix_ref_newton_p(gl_inp, st8$q, st8$p),
+    tolerance = 1e-10
+  )
   expect_identical(radmix_update_q_cpp(gl_dat, st8$q, st8$p, 2L), q_gl1)
   expect_identical(radmix_update_p_cpp(gl_dat, st8$q, st8$p, 2L), p_gl1)
 })
