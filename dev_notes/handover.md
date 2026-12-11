@@ -1,6 +1,6 @@
 # tidygenclust: handover
 
-Updated 2026-12-10. `0.3.0` is prepared and merged to `dev` and `main`
+Updated 2026-12-11. `0.3.0` is prepared and merged to `dev` and `main`
 after passing local `--as-cran`, R-hub (`linux`, `m1-san`, `macos-arm64`,
 `windows`), mac-builder (R 4.6.1 Patched) and win-builder (R-devel) checks
 (`dev_notes/cran_checks_2026-12-06.md`). Ready for Andrea to run
@@ -20,10 +20,11 @@ listed in `README.md`.
 
 | branch | purpose | base | pushed | merged |
 |---|---|---|---|---|
-| `radmix_qn_damp` | PR 1 (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (391ec8a); `dev` is now `f212f22` (`0.3.0.9000`, #68): merge it in before pushing (conflicts only on `Version` and the NEWS heading) | no (ready) | no |
-| `radmix_hess_f32` | PR 2 (`0.3.0.9002`): `6x16` float Hessians for called genotypes (`K >= 8`) | `radmix_qn_damp` | no (ready) | no |
-| `radmix_nconv` | PR 3 (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h`; also `gt_admix_conv()` in `_pkgdown.yml` and its example on the anolis data (9 Dec) | `radmix_hess_f32` | no (ready) | no |
-| `radmix_evaladmix` | PR 4 (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot`; examples on the anolis data, `_pkgdown.yml`, a vignette section, the article `vignettes/articles/evaladmix.Rmd` (HGDP), a fix of the bar plot of `autoplot()` (9 Dec); `radmix_nconv` merged in (`0d52e0f`, not rebased); also the stack benchmark notes (`dev_notes/` only) | `radmix_nconv` | no (ready) | no |
+| `radmix_qn_damp` | PR 1 (#69) (`0.3.0.9001`): 2× damped QN retries, `GL_CURV_FLOOR = 0.0`, KKT check | `dev` (`f212f22`, `0.3.0.9000`, #68, merged in as `9d91990`) | yes | PR open | no |
+| `radmix_hess_f32` | PR 2 (#70) (`0.3.0.9002`): `6x16` float Hessians for called genotypes (`K >= 8`) | `radmix_qn_damp` | yes | PR open | no |
+| `radmix_nconv` | PR 3 (#71) (`0.3.0.9003`): `n_conv`/`conv_tol`, `gt_admix_conv()`, shared `radmix_lsap.h`; also `gt_admix_conv()` in `_pkgdown.yml` and its example on the anolis data (9 Dec) | `radmix_hess_f32` | yes | PR open | no |
+| `radmix_evaladmix` | PR 4 (#72) (`0.3.0.9004`): `gt_evaladmix()` + `print`/`summary`/`tidy`/`autoplot`; examples on the anolis data, `_pkgdown.yml`, a vignette section, the article `vignettes/articles/evaladmix.Rmd` (HGDP), a fix of the bar plot of `autoplot()` (9 Dec); `radmix_nconv` merged in (`0d52e0f`, not rebased); also the stack benchmark notes (`dev_notes/` only) | `radmix_nconv` | yes | PR open | no |
+| `evaladmix_adjusted_ld` | PR 5 (#73) (`0.3.0.9005`): the evalAdmix article prunes the HGDP on r^2 adjusted for structure (`loci_ld_clump(pca =)`, tidypopgen PR #284), all its results rerun; a paragraph in the vignette (not run); 11 Dec | `radmix_evaladmix` | yes | draft PR #73 (merge after tidypopgen #284) | no |
 | `cran_submission_0.3.0` | `0.3.0` commit (`a46d833`) for R-hub run `47696402849` | `dev` (27e5fdb) | yes | delete after CRAN acceptance |
 | `cran_submission` | earlier `0.2.0` R-hub run (`3a3b88c`) | `main` | yes | delete after CRAN acceptance |
 | `benchmark-fastmixture2` | updated HGDP benchmark numbers on `manica01` (`0.2.0.9006`) + `fastmixture2` `2.3.0` | `dev` (27e5fdb) | yes | yes (#64): delete |
@@ -45,23 +46,32 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   `# tidygenclust 0.3.0`, `cran-comments.md` updated), run
   `devtools::submit_cran()` (or `devtools::release()`) and confirm the
   CRAN email.
-- Push and open/merge the 4 stacked post-`0.3.0` branches into `dev` in
+- Open and merge the 4 stacked post-`0.3.0` branches into `dev` in
   order (`radmix_qn_damp` → `radmix_hess_f32` → `radmix_nconv` →
   `radmix_evaladmix`, versions `0.3.0.9001`–`0.3.0.9004`), either right
-  away (since `main` is independent) or after CRAN acceptance. A session
-  pushes them and opens the PRs on Andrea's OK (each PR based on the one
-  before; cite `radmix_stack_bench_2026-12.md` in PR 1 and PR 2). Once merged,
+  away (since `main` is independent) or after CRAN acceptance. They were
+  pushed on 11 Dec with `dev` (`0.3.0.9000`) merged in at the bottom and
+  up through the stack (merges, no rebase), and opened as #69-#72 (11
+  Dec, Andrea asked), each based on the one before: merge them in order;
+  GitHub retargets the next PR to `dev` when its base branch is deleted. Once merged,
   remove local worktrees `~/project_temp/claude/tidygenclust/wt_*` and
   `admixer_ref` on `laptopX1gen14`.
 - PR 4 also adds the article `vignettes/articles/evaladmix.Rmd` (9 Dec).
   Its first part runs live from `data/evaladmix/hgdp_subset.bed` (about
   40 s); its second part reads the stored results in `data/evaladmix/`
   (`hgdp_*.csv`, `hgdp_eval_k5.rds`, `hgdp_eval_k10.rds`). To regenerate
-  them, write `data/hgdp/hgdp_bench.bed` with
-  `code/admixture_benchmark_data.R`, then run `Rscript
-  code/evaladmix_hgdp.R` from `vignettes/articles` (7 min on 8 P-cores of
-  manica01; `EVALADMIX_CORES` sets the cores). The fits use `n_conv = 3`
-  (up to 20 runs per K). Check the article in the pkgdown build of the PR.
+  them (PR 5, `evaladmix_adjusted_ld`), run `Rscript code/evaladmix_data.R`
+  (downloads the HGDP, PCA, adjusted clumping, about 1 min; needs
+  tidypopgen >= 1.1.0.9028, i.e. #284), then `Rscript code/evaladmix_hgdp.R`,
+  from `vignettes/articles` (7 min on 8 P-cores of manica01;
+  `EVALADMIX_CORES` sets the cores). The fits use `n_conv = 3` (up to 20
+  runs per K). Check the article in the pkgdown build of the PR.
+- PR 5 (`evaladmix_adjusted_ld`, draft #73) goes after PR 4, once tidypopgen
+  #284 is merged: its stored results were computed with the #284 build
+  (`1.1.0.9028`). The review fixes, pushed to #284 on 11 Dec (8 commits up
+  to `a655ceff`), do not change them: on the HGDP the loci kept by the
+  article's clumping are identical (144,729), with `"keep"` and
+  `"remove"` alike.
 - After CRAN acceptance: tag the release (`usethis::use_github_release()`),
   delete remote branches `cran_submission` and `cran_submission_0.3.0`.
 
@@ -182,10 +192,12 @@ helpers of the clean-up (`desk.sh`, `run_suite.sh`, `identity_run.R`,
   only for the best run, `NA` for the others) gives "Removed rows"
   warnings; the evalAdmix article draws the plot itself. Fix in tidypopgen
   (drop `NA`s), or decide that the method should show the best run only.
-- Ancestry-aware LD pruning (as PCAone's, which the popgenDK tutorials
-  use for structured data) in tidypopgen: the articles' HGDP data were
-  clumped at r2 0.1 without it. The evalAdmix article only mentions it as
-  an option to explore (Andrea, 10 Dec: not to be stated strongly).
+- The article "Benchmarking gt_radmix()" still uses the HGDP clumped on
+  unadjusted r^2 (`admixture_benchmark_data.R`); switch it to the adjusted
+  pruning later, with all its timings rerun (Andrea, 10 Dec: not now).
+- The vignette shows the adjusted pruning of the anolis SNPs without
+  running it; run it once a tidypopgen release with `pca` is on CRAN
+  (require that version), and update the numbers downstream.
 - Speed leads in `radmix_performance.md` ("Leads not pursued yet"):
   `-march=native` gap (~1–2%), admixer's mini-batch warm-up (benchmark-gated).
 - Genotype likelihoods: an EM-based PCA (PCAngsd's iterations) for the

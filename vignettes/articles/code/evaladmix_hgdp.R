@@ -6,10 +6,10 @@
 # the article also shows the code of the chunks of this script (the sections
 # that start with a "## ---- label" line, read with knitr::read_chunk()).
 #
-# The script analyses the HGDP data of the benchmark of gt_radmix()
-# (data/hgdp/hgdp_bench.bed: 1,043 individuals typed at 130,943 loci,
-# filtered and LD pruned), written by code/admixture_benchmark_data.R, which
-# must be run first. Run this script once, from the directory of the article
+# The script analyses the HGDP data written to data/hgdp/hgdp_evaladmix.bed
+# (1,043 individuals, filtered and LD pruned with r^2 adjusted for
+# population structure) by code/evaladmix_data.R, which must be run first.
+# Run this script once, from the directory of the article
 # (vignettes/articles); the number of cores can be set with the environment
 # variable EVALADMIX_CORES (8 by default):
 #
@@ -32,11 +32,12 @@ timings <- list()
 
 ## ---- hgdp-read ----
 hgdp <- gen_tibble(
-  file.path("data", "hgdp", "hgdp_bench.bed"),
+  file.path("data", "hgdp", "hgdp_evaladmix.bed"),
   backingfile = file.path(gt_dir, "hgdp"),
   quiet = TRUE
 )
-# the population and region of each individual (written by the benchmark);
+# the population and region of each individual (stored with the article
+# "Benchmarking gt_radmix()");
 # the regions are ordered roughly along the routes of the dispersal of
 # modern humans out of Africa, and the populations alphabetically within
 # each region
