@@ -1,5 +1,7 @@
 # Changelog
 
+## tidygenclust (development version)
+
 ## tidygenclust 0.3.0
 
 - [`gt_radmix()`](https://evolecolgroup.github.io/tidygenclust/dev/reference/gt_radmix.md)
