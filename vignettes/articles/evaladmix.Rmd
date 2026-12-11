@@ -83,21 +83,21 @@ of individuals, and this is how they should be interpreted:
 In this article, we first follow the example of Garcia-Erill & Albrechtsen
 (2020), who used five populations of the 1000 Genomes Project, with six
 populations of the Human Genome Diversity Project (HGDP). We then look at
-the whole HGDP, as they did with the whole 1000 Genomes Project. Throughout,
-we follow the workflow recommended by the authors of evalAdmix, in their
-paper and in the tutorials of their group (see
-[Related tutorials](#related-tutorials)):
+the whole HGDP, as they did with the whole 1000 Genomes Project. 
+Throughout, we follow the workflow recommended by the authors of evalAdmix, 
+in their paper and in the tutorials of their group (see
+[Related tutorials](#related-tutorials)), and illustrate five steps:
 
-- prune the loci for linkage disequilibrium with r^2 adjusted for
+1. Prune the loci for linkage disequilibrium with r^2 adjusted for
   population structure (see
   [How the data were prepared](#how-the-data-were-prepared));
-- fit each K from several random starts, and check that the runs reach the
+2. Fit each K from several random starts, and check that the runs reach the
   same solution;
-- compare the best runs at several values of K, with their bar plots and the
+3. Compare the best runs at several values of K, with their bar plots and the
   correlations of their residuals;
-- read the residual correlations together with other analyses, such as a
+4. Read the residual correlations together with other analyses, such as a
   PCA;
-- choose the value of K that is useful for the question, rather than look
+5. Choose the value of K that is useful for the question, rather than look
   for a "true" K, or choose it by cross-validation alone.
 
 ```{r packages, message = FALSE}
@@ -123,6 +123,11 @@ We analyse 162 individuals from six populations of the HGDP:
 - the Maya, Native Americans with some European ancestry, as the Mexicans
   from Los Angeles (MXL) in the example of Garcia-Erill & Albrechtsen (2020).
 
+@TODO can we already say here what we expect from these populations and why where chosen?
+
+## 1. Prune the loci for linkage disequilibrium
+@TODO possibly add here just some more info (ref to [How the data were prepared](#how-the-data-were-prepared))
+
 They are typed at 10,000 loci, sampled at random from the HGDP data after
 filtering and LD pruning, and stored with the article as a PLINK bed file
 (see
@@ -142,15 +147,16 @@ hgdp_subset <- hgdp_subset |>
 hgdp_subset
 ```
 
-## Fitting the admixture model
+
+## 2. Fit each K from several random starts
 
 The likelihood of the admixture model can have several optima, and a run
-can stop at a poor one, more often at larger K. We therefore fit each K from
-several random starts: with `n_conv = 3`, `gt_radmix()` starts new runs (with
-seeds 1, 2, ...) until three of them reach the same solution as the best
-run, or until it has done `n_runs = 10`. With `crossval = TRUE`, it also
-computes the cross-validation error of the best run at each K (this takes a
-few seconds on 4 cores):
+can stop at a poor one, more often at larger K. Here, we test three K (3 to 5),
+and therefore fit each K from several random starts: with `n_conv = 3`,
+`gt_radmix()` starts new runs (with seeds 1, 2, ...) until three of 
+them reach the same solution as the best run, or until it has done 
+`n_runs = 10`. With `crossval = TRUE`, it also computes the cross-validation
+error of the best run at each K (this takes a few seconds on 4 cores):
 
 ```{r six-fit}
 subset_adm <- gt_radmix(
@@ -169,8 +175,8 @@ gt_admix_conv(subset_adm)
 ```
 
 At each K, the first three runs reach the same solution, so `gt_radmix()`
-stops after three runs, and any misfit that we find below is a property of
-the model at that K, not of a run stuck at a poor optimum (with the whole
+stops after three runs. Any misfit that we find in the next step is therefore
+a property of the model at that K, not of a run stuck at a poor optimum (with the whole
 HGDP, below, more starts are needed). The cross-validation error is lowest at
 K = 4; we show it as a diagnostic, but do not use it to choose K (see
 [Which K?](#which-k)):
@@ -188,11 +194,12 @@ tibble(k = subset_adm$k, cv = subset_adm$cv) |>
   theme_minimal()
 ```
 
-## The residual correlations at K = 3
+## 3. Compare the best runs across values of K: The residual correlations at K = 3
 
+We can now ask how well the model describes the individuals at each K. 
 `gt_evaladmix()` takes the data and the `gt_admix` object, and evaluates the
 run at one value of K (the run with the highest log-likelihood, when there
-are several):
+are several). We start at K = 3:
 
 ```{r six-eval-k3}
 subset_eval_k3 <- gt_evaladmix(hgdp_subset, subset_adm, k = 3)
@@ -255,6 +262,8 @@ subset_summary |>
   )
 ```
 
+@TODO a little summary here?
+
 ## Which K? {#which-k}
 
 Cross-validation is lowest at K = 4, where the model still misses the
@@ -292,7 +301,7 @@ interpretation should also draw on other analyses, such as a PCA, and on
 what is known of the populations (Garcia-Erill & Albrechtsen 2020; Lawson et
 al. 2018).
 
-## Close relatives
+## 4. Read the residuals alongside other analyses: close relatives
 
 A few pairs of individuals have residual correlations close to 0.5 at every
 value of K:
