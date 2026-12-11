@@ -36,10 +36,35 @@ struct SecantPairs {
              size_t nq, size_t np);
 };
 
+// Solve the small m x m quasi-Newton linear system
+//   U'(U - V) coef = U'(x0 - x1)
+// from the first m columns of U and V (n_par x m or larger, column-major),
+// where x0 = (q, p), x1 = (q1, p1), and nq is the size of the q block.
+// Writes the m coefficients into coef_out and returns true, or returns false
+// without writing coef_out if the system is singular to machine precision or
+// not finite. n_cores is the number of OpenMP threads; the result does not
+// depend on it.
+bool qn_solve(const double* U, const double* V, size_t n_par, size_t m,
+              const double* q, const double* p, const double* q1,
+              const double* p1, size_t nq, double* coef_out, int n_cores);
+
+// Extrapolate x1 - scale * V coef from the first m columns of V (n_par x m
+// or larger, column-major), project onto the feasible set (q onto the
+// shifted simplex, p onto [1e-5, 1 - 1e-5]), and write into (q_out, p_out).
+// x1 = (q1, p1) has q block K x n_indiv and p block K x n_loci
+// (n_par = K (n_indiv + n_loci)). q_out and p_out must not overlap q1 and
+// p1. n_cores is the number of OpenMP threads; the result does not depend on
+// it.
+void qn_extrapolate(const double* V, size_t n_par, size_t m,
+                    const double* q1, const double* p1, const double* coef,
+                    double scale, int K, size_t n_indiv, size_t n_loci,
+                    double* q_out, double* p_out, int n_cores);
+
 // The quasi-Newton point x1 - V (U'(U - V))^-1 U'(x0 - x1), from the first m
 // columns of U and V (n_par x m or larger, column-major), projected onto the
-// feasible set, written into (q_out, p_out). x0 = (q, p) and x1 = (q1, p1),
-// with q blocks of K x n_indiv values and p blocks of K x n_loci values
+// feasible set, written into (q_out, p_out). Thin wrapper around qn_solve()
+// and qn_extrapolate() with scale = 1.0. x0 = (q, p) and x1 = (q1, p1), with
+// q blocks of K x n_indiv values and p blocks of K x n_loci values
 // (n_par = K (n_indiv + n_loci)); q_out and p_out may be q and p (x0 is
 // only read before the output is written). n_cores is the number of OpenMP
 // threads; the result does not depend on it. Returns false, without writing

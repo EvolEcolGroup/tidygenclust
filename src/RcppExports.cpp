@@ -312,8 +312,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // radmix_fit_cpp
-List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q, Nullable<NumericMatrix> init_p, bool fix_q, bool fix_p, int max_iter, double rtol, double step_tol, int n_em_iter, int n_qn, int n_cores, bool verbose, Nullable<NumericMatrix> sup_q);
-RcppExport SEXP _tidygenclust_radmix_fit_cpp(SEXP dataSEXP, SEXP kSEXP, SEXP init_qSEXP, SEXP init_pSEXP, SEXP fix_qSEXP, SEXP fix_pSEXP, SEXP max_iterSEXP, SEXP rtolSEXP, SEXP step_tolSEXP, SEXP n_em_iterSEXP, SEXP n_qnSEXP, SEXP n_coresSEXP, SEXP verboseSEXP, SEXP sup_qSEXP) {
+List radmix_fit_cpp(List data, int k, Nullable<NumericMatrix> init_q, Nullable<NumericMatrix> init_p, bool fix_q, bool fix_p, int max_iter, double rtol, double step_tol, int n_em_iter, int n_qn, int n_cores, bool verbose, Nullable<NumericMatrix> sup_q, int qn_damp);
+RcppExport SEXP _tidygenclust_radmix_fit_cpp(SEXP dataSEXP, SEXP kSEXP, SEXP init_qSEXP, SEXP init_pSEXP, SEXP fix_qSEXP, SEXP fix_pSEXP, SEXP max_iterSEXP, SEXP rtolSEXP, SEXP step_tolSEXP, SEXP n_em_iterSEXP, SEXP n_qnSEXP, SEXP n_coresSEXP, SEXP verboseSEXP, SEXP sup_qSEXP, SEXP qn_dampSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -331,7 +331,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type n_cores(n_coresSEXP);
     Rcpp::traits::input_parameter< bool >::type verbose(verboseSEXP);
     Rcpp::traits::input_parameter< Nullable<NumericMatrix> >::type sup_q(sup_qSEXP);
-    rcpp_result_gen = Rcpp::wrap(radmix_fit_cpp(data, k, init_q, init_p, fix_q, fix_p, max_iter, rtol, step_tol, n_em_iter, n_qn, n_cores, verbose, sup_q));
+    Rcpp::traits::input_parameter< int >::type qn_damp(qn_dampSEXP);
+    rcpp_result_gen = Rcpp::wrap(radmix_fit_cpp(data, k, init_q, init_p, fix_q, fix_p, max_iter, rtol, step_tol, n_em_iter, n_qn, n_cores, verbose, sup_q, qn_damp));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -372,7 +373,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_tidygenclust_radmix_project_cpp", (DL_FUNC) &_tidygenclust_radmix_project_cpp, 2},
     {"_tidygenclust_radmix_qn_step_cpp", (DL_FUNC) &_tidygenclust_radmix_qn_step_cpp, 7},
     {"_tidygenclust_radmix_decode_cpp", (DL_FUNC) &_tidygenclust_radmix_decode_cpp, 1},
-    {"_tidygenclust_radmix_fit_cpp", (DL_FUNC) &_tidygenclust_radmix_fit_cpp, 14},
+    {"_tidygenclust_radmix_fit_cpp", (DL_FUNC) &_tidygenclust_radmix_fit_cpp, 15},
     {"_tidygenclust_radmix_gl_dense_source_cpp", (DL_FUNC) &_tidygenclust_radmix_gl_dense_source_cpp, 3},
     {NULL, NULL, 0}
 };

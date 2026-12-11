@@ -1,6 +1,6 @@
 Package: tidygenclust
 Title: Clustering for Population Genetics in R
-Version: 0.3.0.9000
+Version: 0.3.0.9001
 Authors@R: c(
     person("Eirlys", "Tysall", role = c("aut")),
     person("Anahit", "Hovhannisyan", role = c("aut")),
@@ -27,6 +27,11 @@ Authors@R: c(
            comment = paste("Copyright holder of ADAMIXTURE, from which the",
                            "alternating least squares of gt_radmix() are",
                            "adapted (see inst/COPYRIGHTS)")),
+    person("Anders", "Albrechtsen", role = "cph",
+           comment = paste("Copyright holder of admixer, from which the",
+                           "damped quasi-Newton retries, zero-clamped",
+                           "observed curvature and KKT optimality check of",
+                           "gt_radmix() are adapted (see inst/COPYRIGHTS)")),
     person("Jonas", "Meisner", role = "cph",
            comment = paste("Author of fastmixture, from which the python",
                            "code of gt_fastmixture() is derived (see",
@@ -63,8 +68,8 @@ URL: https://github.com/EvolEcolGroup/tidygenclust,
     https://evolecolgroup.github.io/tidygenclust/
 BugReports: https://github.com/EvolEcolGroup/tidygenclust/issues
 Copyright: See inst/COPYRIGHTS for the code derived from OpenADMIXTURE.jl,
-    ADAMIXTURE, fastmixture, clumppling, python-louvain, markov_clustering,
-    cp-algorithms and ggpubr.
+    ADAMIXTURE, admixer, fastmixture, clumppling, python-louvain,
+    markov_clustering, cp-algorithms and ggpubr.
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends: 
@@ -103,4 +108,4 @@ Suggests:
 LazyData: true
 VignetteBuilder: knitr
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.2

@@ -187,7 +187,10 @@ The C++ code started as a port of the Julia package
 (Ko et al. 2023), from which its solver of the quadratic programs, its
 projections, its quasi-Newton step and the structure of its fitting
 loop are derived; the alternating least squares of the SVD starts are
-adapted from \href{https://github.com/AI-sandbox/ADAMIXTURE}{ADAMIXTURE}
+adapted from \href{https://github.com/AI-sandbox/ADAMIXTURE}{ADAMIXTURE};
+the damped quasi-Newton retries, zero-clamped observed curvature for
+genotype likelihoods and first-order KKT optimality check are adapted
+from \href{https://github.com/aalbrechtsen/admixer}{admixer}
 (see \code{system.file("COPYRIGHTS", package = "tidygenclust")}).
 \subsection{Algorithm}{
 
@@ -200,8 +203,9 @@ frequencies of each locus given the new Q, each step solved exactly as
 a small quadratic program on its feasible set (Lange 2010). The changes
 made by the block updates of the last \code{n_qn} iterations give a
 quasi-Newton step (Zhou, Alexander and Lange 2011), which is kept only
-if it improves the log-likelihood of the previous iteration (otherwise
-the iteration ends with the plain block updates). All estimates are
+if it improves the log-likelihood of the previous iteration; if
+rejected, the extrapolation step is retried up to twice with the step
+halved before falling back to the plain block updates. All estimates are
 kept within [1e-5, 1 - 1e-5], as in ADMIXTURE.
 
 Iterations stop when the relative change in log-likelihood falls below
@@ -215,7 +219,9 @@ result) gives, for each iteration, the log-likelihood and its relative
 change, the largest change of the first round of block updates
 ("step"), and the log-likelihoods of the quasi-Newton point ("QN") and
 of the plain block updates ("basic", only computed when the
-quasi-Newton point is rejected).
+quasi-Newton point is rejected), followed at the end of the run by the
+quasi-Newton rejection and damping counts and a first-order KKT
+optimality check (maximum projected gradient for P and Q).
 }
 
 \subsection{Fixed Q or P}{
@@ -286,10 +292,10 @@ use the curvature of the expected log-likelihood of the genotypes (that
 of the EM algorithm), which keeps every quadratic program convex, but
 makes the steps short where genotypes are uncertain. With
 \code{gl_curvature = "observed"}, they use the curvature of the
-log-likelihood itself, floored at a quarter of the complete one: on
-simulated data at depths of 1-2 reads per site, fits were then about
-1.5 times faster and reached maxima at least as good, but as each fit
-takes a different path, a given run can reach a different maximum.
+log-likelihood itself, floored at zero: on simulated low-depth data,
+fits are substantially faster and reach maxima at least as good, though
+as each fit takes a different path, a given run can reach a different
+maximum.
 Cross-validation, supervised analyses and the starts from the SVD are
 available; \code{use_imputed} is not.
 }

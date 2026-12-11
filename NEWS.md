@@ -1,5 +1,15 @@
 # tidygenclust (development version)
 
+* `gt_radmix()` now retries rejected quasi-Newton extrapolations up to twice
+  with the step halved, speeding up harder and genotype-likelihood fits
+  while keeping zero-rejection fits unchanged
+* `gt_radmix(gl_curvature = "observed")` now clamps observed curvature at
+  zero rather than a quarter of the complete-data curvature, speeding up
+  genotype-likelihood fits further
+* `gt_radmix()` now logs quasi-Newton rejection and damping counts and a
+  first-order KKT optimality check (maximum projected gradient for P and Q)
+  at the end of each run
+
 # tidygenclust 0.3.0
 
 * `gt_radmix()` is a further 9–14% faster at K = 10–20 on P-cores and mixed

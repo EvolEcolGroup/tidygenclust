@@ -162,8 +162,10 @@ test_that("verbose progress is reported as messages", {
   # max_iter = 0 returns the starting estimates
   adm0 <- gt_radmix(small, k = 2, seed = 1, max_iter = 0)
   expect_false(adm0$converged)
-  # the log ends with "Failed to converge after ..." and "Loglikelihood: ..."
-  expect_match(utils::tail(adm0$log[[1]], 2)[1], "after 0 iterations")
+  # the log ends with "Failed to converge after ...", "Loglikelihood: ..."
+  # and "Optimality check ..."
+  expect_match(utils::tail(adm0$log[[1]], 3)[1], "after 0 iterations")
+  expect_match(utils::tail(adm0$log[[1]], 1), "^Optimality check")
 })
 
 test_that("step_tol adds a threshold on the changes of the estimates", {

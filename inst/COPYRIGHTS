@@ -1,12 +1,12 @@
 tidygenclust is distributed under the GPL (>= 3). It includes code derived
-from the following software: OpenADMIXTURE.jl (MIT licence) and ADAMIXTURE
-(BSD 3-clause licence), in gt_radmix(); fastmixture (GPL-3), in
-gt_fastmixture(); clumppling (MIT licence), python-louvain (BSD 3-clause
-licence), markov_clustering (MIT licence) and the Hungarian algorithm of
-cp-algorithms (CC BY-SA 4.0), in gt_clumppling(); and ggpubr (GPL (>= 2)),
-in its plots. Each source file that holds such code says so at its top.
-The sections below give, for each source, the files concerned and its
-licence.
+from the following software: OpenADMIXTURE.jl (MIT licence), ADAMIXTURE
+(BSD 3-clause licence) and admixer (MIT licence), in gt_radmix();
+fastmixture (GPL-3), in gt_fastmixture(); clumppling (MIT licence),
+python-louvain (BSD 3-clause licence), markov_clustering (MIT licence) and
+the Hungarian algorithm of cp-algorithms (CC BY-SA 4.0), in gt_clumppling();
+and ggpubr (GPL (>= 2)), in its plots. Each source file that holds such code
+says so at its top. The sections below give, for each source, the files
+concerned and its licence.
 
 OpenADMIXTURE.jl
 ----------------
@@ -96,6 +96,47 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+admixer
+-------
+
+Three enhancements to gt_radmix() are adapted from admixer, version 0.2.13
+(https://github.com/aalbrechtsen/admixer, commit
+603dbef8a1ea8848cec8296c75b4fb8aa6bfce27), whose author is Anders
+Albrechtsen:
+
+- src/radmix_quasi_newton.cpp and src/radmix_fit.cpp: step-damped retries of
+  rejected quasi-Newton extrapolations (adapted from src/fit.hpp);
+- src/radmix_kernels.cpp and src/radmix_fit.cpp: the first-order KKT
+  optimality check at the end of a fit (adapted from Model::kkt() in
+  src/model.hpp);
+- src/radmix_kernels.cpp: zero-clamped exact observed curvature for genotype
+  likelihoods (adapted from src/beagle.hpp).
+
+admixer is distributed under the MIT licence:
+
+MIT License
+
+Copyright (c) 2026 aalbrechtsen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 
 fastmixture

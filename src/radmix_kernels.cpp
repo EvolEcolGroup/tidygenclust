@@ -12,7 +12,12 @@
 // access, the layout of the work, the accumulation, the log-likelihood,
 // the deviance and genotype likelihoods below are new. The quadratic
 // programs and the projections that they call are still translations of
-// OpenADMIXTURE.jl (radmix_qp_sweep.cpp, radmix_projections.cpp).
+// OpenADMIXTURE.jl (radmix_qp_sweep.cpp, radmix_projections.cpp). The
+// zero-clamped observed curvature for genotype likelihoods (slice_coef())
+// and the first-order KKT optimality check (kkt_residual()) are adapted
+// from src/beagle.hpp and src/model.hpp of admixer
+// (https://github.com/aalbrechtsen/admixer; Copyright (c) 2026
+// aalbrechtsen, MIT licence, see inst/COPYRIGHTS).
 //
 // Per-genotype quantities
 // -----------------------
@@ -520,9 +525,11 @@ static RADMIX_INLINE void slice_gl(const GenoView& geno, size_t j,
   }
 }
 
-// The floor of the observed curvature of genotype likelihoods, as a
-// fraction of the complete-data curvature (see slice_coef()).
-static const double GL_CURV_FLOOR = 0.25;
+// The floor of the observed curvature of genotype likelihoods: 0.0 clamps
+// the observed negative second derivative at zero (matching admixer's
+// src/beagle.hpp), keeping every per-entry contribution non-negative so
+// Hessians remain positive semi-definite (see slice_coef()).
+static const double GL_CURV_FLOOR = 0.0;
 
 // qp and the decoded genotypes of the slice of locus j and individuals
 // [i0, i1): s.qp, s.g and s.h for ii = i - i0 in [0, i1 - i0). qT is the
@@ -836,15 +843,12 @@ static RADMIX_INLINE void slice_coef(const GenoView& geno,
   // Genotype likelihoods with gl_curvature = "observed": the negative
   // second derivative of log f(x) itself, d1^2 - f''(x) / f(x) with
   // f''(x) = 2 (1 - 2 e1 + e2) (see slice_gl()), instead of the
-  // complete-data d2 above. The observed curvature can be small, or
-  // negative (log f(x) is not concave), where the genotypes are uncertain,
-  // so it is floored at GL_CURV_FLOOR times the complete-data d2, which
-  // keeps the Hessians positive semi-definite and the steps bounded. An
-  // individual without data keeps d2 = 0 (d1 = rf = 0). On simulated data
-  // at depths 1-2 and K = 3-10 (desktop, Nov 2026), fits took about 0.7
-  // times as long (fewer iterations, at the same cost per iteration) and
-  // reached maxima at least as good; without a floor, they were a little
-  // faster but found the best maxima a little less often.
+  // complete-data d2 above. Because log f(x) is not concave where genotypes
+  // are uncertain, obs_curv can be negative; clamping at GL_CURV_FLOOR
+  // (0.0, matching admixer's src/beagle.hpp) keeps every Hessian positive
+  // semi-definite (a zero or rank-deficient Hessian is handled safely by
+  // qp_solve_column_ridge()). An individual without data keeps d2 = 0
+  // (d1 = rf = 0).
   if (NEWTON && GL && geno.observed_curvature()) {
     const double* __restrict e1 = s.e1.data();
     const double* __restrict e2 = s.e2.data();
@@ -853,7 +857,7 @@ static RADMIX_INLINE void slice_coef(const GenoView& geno,
     for (size_t ii = 0; ii < ni; ii++) {
       const double obs_curv =
         d1[ii] * d1[ii] - 2.0 * (1.0 - 2.0 * e1[ii] + e2[ii]) * rf[ii];
-      d2[ii] = std::max(obs_curv, GL_CURV_FLOOR * d2[ii]);
+      d2[ii] = obs_curv > GL_CURV_FLOOR ? obs_curv : GL_CURV_FLOOR;
     }
   }
 }
@@ -2434,6 +2438,313 @@ void update_p(const GenoView& geno, const double* q, const double* p, int K,
       newton_column(H + KK * (j - j0), g + K * (j - j0), p + K * j, K, false,
                     p_new + K * j, work);
   });
+}
+
+// First derivative d1 = l'(qp) of a slice, without second derivatives or
+// Hessians, for kkt_residual(). With genotype likelihoods, computes
+// f'(qp) / f(qp) directly from e1, e2 and rf = obs / f (exact even at
+// qp = 0 or 1); with genotypes, uses the Pair-Montgomery simultaneous
+// inversion of slice_coef().
+template <bool GL, bool HAVE_QP = false>
+static RADMIX_INLINE void slice_d1(const GenoView& geno, const double* qT,
+                                   const double* pj, int K, size_t j,
+                                   size_t i0, size_t i1, Slice& s) {
+  slice_geno<GL, HAVE_QP>(geno, qT, pj, K, j, i0, i1, s);
+  const size_t ni = i1 - i0;
+  const double* __restrict qp = s.qp.data();
+  double* __restrict d1 = s.d1.data();
+  if (GL) {
+    const double* __restrict e1 = s.e1.data();
+    const double* __restrict e2 = s.e2.data();
+    const double* __restrict rf = s.rf.data();
+#pragma omp simd
+    for (size_t ii = 0; ii < ni; ii++) {
+      const double x = qp[ii], y = 1.0 - x;
+      d1[ii] = 2.0 * ((e1[ii] * y + e2[ii] * x) - (y + e1[ii] * x)) * rf[ii];
+    }
+    return;
+  }
+  const double* __restrict g = s.g.data();
+  const double* __restrict h = s.h.data();
+  double min_xy = 1.0;
+#pragma omp simd reduction(min:min_xy)
+  for (size_t ii = 0; ii < ni; ii++) {
+    const double mg = (double) (g[ii] > 0), mh = (double) (h[ii] > 0);
+    const double x = mg * qp[ii] + (1.0 - mg);
+    const double y = mh * (1.0 - qp[ii]) + (1.0 - mh);
+    const double xy = x * y;
+    min_xy = xy < min_xy ? xy : min_xy;
+    const double inv = 1.0 / xy;
+    d1[ii] = g[ii] * (y * inv) - h[ii] * (x * inv);
+  }
+#if defined(__GNUC__) || defined(__clang__)
+  if (__builtin_expect(!(min_xy > 0.0), 0)) {
+#else
+  if (!(min_xy > 0.0)) {
+#endif
+    for (size_t ii = 0; ii < ni; ii++) {
+      const double mg = (double) (g[ii] > 0), mh = (double) (h[ii] > 0);
+      const double x = mg * qp[ii] + (1.0 - mg);
+      const double y = mh * (1.0 - qp[ii]) + (1.0 - mh);
+      d1[ii] = g[ii] / x - h[ii] / y;
+    }
+  }
+}
+
+// Fused gradient pass over one block of loci [j0, j1) for kkt_residual():
+// accumulates g_p for each locus of the block (if need_p) and returns the
+// block's maximum projected gradient entry for P, while adding the block's
+// contribution to g_q into gq_seg (K x I) and recording observed individuals
+// in obs_seg (if need_q). Each genotype is read once.
+template <bool GL>
+RADMIX_MULTIVERSION
+static double kkt_block(const GenoView& geno, const double* qT,
+                        const double* p, int K, size_t j0, size_t j1,
+                        bool need_p, bool need_q, double* gq_seg,
+                        unsigned char* obs_seg, Slice* s, double* gq_tile,
+                        double* gp_block, unsigned char* locus_obs,
+                        unsigned char* obs_tile) {
+  const size_t I = geno.nrow(), nj = j1 - j0;
+  const size_t n_slots = nj + nj % 2;
+  if (need_p) {
+    std::fill(gp_block, gp_block + K * n_slots, 0.0);
+    std::fill(locus_obs, locus_obs + n_slots, 0);
+  }
+  const double* __restrict d11 = s[0].d1.data();
+  const double* __restrict d12 = s[1].d1.data();
+  for (size_t i0 = 0; i0 < I; i0 += TILE_I) {
+    const size_t i1 = std::min(I, i0 + TILE_I), ni = i1 - i0;
+    if (need_q) {
+      std::fill(gq_tile, gq_tile + K * TILE_I, 0.0);
+      std::fill(obs_tile, obs_tile + ni, 0);
+    }
+    for (size_t jj = 0; jj < nj; jj += 2) {
+      const size_t j = j0 + jj;
+      const bool two = jj + 1 < nj;
+      const double* pj1 = p + K * j;
+      const double* pj2 = two ? pj1 + K : pj1;
+      if (two) {
+        slice_qp_pair(qT, pj1, pj2, K, i0, ni, I, s[0].qp.data(),
+                      s[1].qp.data());
+        slice_d1<GL, true>(geno, qT, pj1, K, j, i0, i1, s[0]);
+        slice_d1<GL, true>(geno, qT, pj2, K, j + 1, i0, i1, s[1]);
+      } else {
+        slice_d1<GL>(geno, qT, pj1, K, j, i0, i1, s[0]);
+        s[1].zero_coef(ni);
+      }
+      if (need_p) {
+        if (!locus_obs[jj]) {
+          double o0 = 0.0;
+          const double* __restrict g1 = s[0].g.data();
+          const double* __restrict h1 = s[0].h.data();
+#pragma omp simd reduction(+:o0)
+          for (size_t ii = 0; ii < ni; ii++) o0 += g1[ii] + h1[ii];
+          if (o0 > 0.0) locus_obs[jj] = 1;
+        }
+        if (two && !locus_obs[jj + 1]) {
+          double o1 = 0.0;
+          const double* __restrict g2 = s[1].g.data();
+          const double* __restrict h2 = s[1].h.data();
+#pragma omp simd reduction(+:o1)
+          for (size_t ii = 0; ii < ni; ii++) o1 += g2[ii] + h2[ii];
+          if (o1 > 0.0) locus_obs[jj + 1] = 1;
+        }
+        double* o1 = gp_block + K * jj;
+        for (int k = 0; k < K; k++) {
+          const double* __restrict qk = qT + I * k + i0;
+          double sg1 = 0.0, sg2 = 0.0;
+#pragma omp simd reduction(+:sg1, sg2)
+          for (size_t ii = 0; ii < ni; ii++) {
+            sg1 += d11[ii] * qk[ii];
+            sg2 += d12[ii] * qk[ii];
+          }
+          o1[k] += sg1;
+          o1[K + k] += sg2;
+        }
+      }
+      if (need_q) {
+        const double* __restrict g1 = s[0].g.data();
+        const double* __restrict h1 = s[0].h.data();
+        if (two) {
+          const double* __restrict g2 = s[1].g.data();
+          const double* __restrict h2 = s[1].h.data();
+          for (size_t ii = 0; ii < ni; ii++)
+            obs_tile[ii] |= (unsigned char) ((g1[ii] + h1[ii] > 0.0) ||
+                                             (g2[ii] + h2[ii] > 0.0));
+        } else {
+          for (size_t ii = 0; ii < ni; ii++)
+            obs_tile[ii] |= (unsigned char) (g1[ii] + h1[ii] > 0.0);
+        }
+        for (int k = 0; k < K; k++) {
+          const double pk1 = pj1[k], pk2 = pj2[k];
+          double* __restrict gk = gq_tile + TILE_I * k;
+#pragma omp simd
+          for (size_t ii = 0; ii < ni; ii++)
+            gk[ii] += d11[ii] * pk1 + d12[ii] * pk2;
+        }
+      }
+    }
+    if (need_q) {
+      for (size_t ii = 0; ii < ni; ii++) {
+        double* dst = gq_seg + K * (i0 + ii);
+        for (int k = 0; k < K; k++) dst[k] += gq_tile[TILE_I * k + ii];
+        obs_seg[i0 + ii] |= obs_tile[ii];
+      }
+    }
+  }
+  double vp = 0.0;
+  if (need_p) {
+    const double dI = (double) I;
+    const double pmin = RADMIX_EPS, pmax = 1.0 - RADMIX_EPS;
+    for (size_t jj = 0; jj < nj; jj++) {
+      if (!locus_obs[jj]) continue;
+      const double* pj = p + K * (j0 + jj);
+      const double* gj = gp_block + K * jj;
+      for (int k = 0; k < K; k++) {
+        const double cand =
+          std::min(std::max(pj[k] + gj[k] / dI, pmin), pmax);
+        const double diff = std::fabs(cand - pj[k]);
+        if (std::isnan(diff) || diff > vp) vp = diff;
+      }
+    }
+  }
+  return vp;
+}
+
+// First-order (KKT) optimality residual of (q, p) on the full problem,
+// adapted from admixer's Model::kkt() (src/model.hpp): the maximum
+// projected-gradient step with scaled gradients g_p / I (on [1e-5, 1 - 1e-5])
+// and g_q / J (on the shifted simplex {sum = 1, q >= 1e-5}). Zero at any
+// KKT point and not inflated by active bounds. Computed in a single fused
+// pass over fixed deterministic segments of loci so that results are
+// bit-identical across any n_cores and with or without streaming.
+void kkt_residual(const GenoView& geno, const double* q, const double* p,
+                  int K, bool fix_q, bool fix_p,
+                  const unsigned char* fixed, int n_cores, double* kkt_p,
+                  double* kkt_q) {
+  const size_t I = geno.nrow(), J = geno.ncol();
+  *kkt_p = 0.0;
+  *kkt_q = 0.0;
+  if (I == 0 || J == 0) return;
+  const bool need_p = !fix_p;
+  bool need_q = !fix_q;
+  if (need_q && fixed != nullptr) {
+    bool any_free = false;
+    for (size_t i = 0; i < I; i++) {
+      if (!fixed[i]) {
+        any_free = true;
+        break;
+      }
+    }
+    if (!any_free) need_q = false;
+  }
+  if (!need_p && !need_q) return;
+
+  std::vector<double> qT = transpose(q, K, I);
+  const size_t nb = n_blocks(J, TILE_J);
+  // Deterministic number of locus segments, independent of n_cores. When Q
+  // is fixed no per-segment g_q buffer is needed, so every locus block is
+  // its own segment; otherwise cap per-segment g_q memory at 128 MiB (16M
+  // doubles) and at most 64 segments.
+  size_t n_seg = nb;
+  if (need_q) {
+    const size_t ki = (size_t) K * I;
+    size_t max_seg = ((size_t) 16 << 20) / std::max((size_t) 1, ki);
+    if (max_seg < 1) max_seg = 1;
+    if (max_seg > 64) max_seg = 64;
+    n_seg = std::min(nb, max_seg);
+  }
+  std::vector<double> vp_part(need_p ? n_seg : 0, 0.0);
+  std::vector<double> gq_part(need_q ? n_seg * (size_t) K * I : 0, 0.0);
+  std::vector<unsigned char> obs_part(need_q ? n_seg * I : 0, 0);
+  const auto blk = geno.is_gl() ? kkt_block<true> : kkt_block<false>;
+
+  auto run_segments = [&](size_t s0, size_t s1) {
+#pragma omp parallel num_threads(n_cores)
+{
+    Slice s[2];
+    std::vector<double> gq_tile(need_q ? (size_t) K * TILE_I : 0);
+    std::vector<double> gp_block(need_p ? (size_t) K * TILE_J : 0);
+    std::vector<unsigned char> locus_obs(need_p ? TILE_J : 0);
+    std::vector<unsigned char> obs_tile(need_q ? TILE_I : 0);
+#pragma omp for schedule(RADMIX_OMP_SCHEDULE)
+    for (ptrdiff_t seg = (ptrdiff_t) s0; seg < (ptrdiff_t) s1; seg++) {
+      const size_t b0 = nb * (size_t) seg / n_seg;
+      const size_t b1 = nb * ((size_t) seg + 1) / n_seg;
+      double* gq_seg = need_q ? gq_part.data() + (size_t) seg * K * I : nullptr;
+      unsigned char* obs_seg =
+        need_q ? obs_part.data() + (size_t) seg * I : nullptr;
+      double vp = 0.0;
+      for (size_t bl = b0; bl < b1; bl++) {
+        const size_t j0 = bl * TILE_J, j1 = std::min(J, j0 + TILE_J);
+        const double v = blk(
+          geno, qT.data(), p, K, j0, j1, need_p, need_q, gq_seg, obs_seg, s,
+          need_q ? gq_tile.data() : nullptr,
+          need_p ? gp_block.data() : nullptr,
+          need_p ? locus_obs.data() : nullptr,
+          need_q ? obs_tile.data() : nullptr);
+        if (std::isnan(v) || v > vp) vp = v;
+      }
+      if (need_p) vp_part[seg] = vp;
+    }
+}
+  };
+
+  if (geno.stream()) {
+    geno.direction(true);
+    const size_t cb = chunk_blocks(geno);
+    const size_t per =
+      std::max((size_t) 1, (size_t) std::floor((double) cb * n_seg / nb));
+    const size_t max_prefetch = cb * TILE_J;
+    Prefetcher prefetcher(geno);
+    for (size_t s0 = 0; s0 < n_seg; s0 += per) {
+      const size_t s1 = std::min(n_seg, s0 + per);
+      if (s1 < n_seg) {
+        const size_t pj0 = (nb * s1 / n_seg) * TILE_J;
+        const size_t s2 = std::min(n_seg, s1 + per);
+        const size_t pj1 = std::min(J, (nb * s2 / n_seg) * TILE_J);
+        prefetcher.start(pj0, std::min(pj1, pj0 + max_prefetch));
+      }
+      run_segments(s0, s1);
+    }
+    prefetcher.wait();
+  } else {
+    run_segments(0, n_seg);
+  }
+
+  // deterministic reduction outside the parallel region
+  if (need_p) {
+    double vp = 0.0;
+    for (size_t seg = 0; seg < n_seg; seg++) {
+      if (std::isnan(vp_part[seg]) || vp_part[seg] > vp) vp = vp_part[seg];
+    }
+    *kkt_p = vp;
+  }
+  if (need_q) {
+    const double dJ = (double) J;
+    double vq = 0.0;
+    std::vector<double> z(K);
+    for (size_t i = 0; i < I; i++) {
+      if (fixed != nullptr && fixed[i]) continue;
+      unsigned char any_obs = 0;
+      for (size_t seg = 0; seg < n_seg; seg++)
+        any_obs |= obs_part[seg * I + i];
+      if (!any_obs) continue;
+      const double* qi = q + K * i;
+      for (int k = 0; k < K; k++) {
+        double g = 0.0;
+        for (size_t seg = 0; seg < n_seg; seg++)
+          g += gq_part[(seg * I + i) * K + k];
+        z[k] = qi[k] + g / dJ;
+      }
+      project_q(z.data(), K);
+      for (int k = 0; k < K; k++) {
+        const double diff = std::fabs(z[k] - qi[k]);
+        if (std::isnan(diff) || diff > vq) vq = diff;
+      }
+    }
+    *kkt_q = vq;
+  }
 }
 
 }  // namespace radmix
