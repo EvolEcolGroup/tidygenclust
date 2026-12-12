@@ -28,12 +28,16 @@ knitr::read_chunk("code/evaladmix_hgdp.R")
 results_dir <- params$results_dir
 ```
 
+*@TODO how about perhaps a little bit more informative title "Checking the fit of admixture models and choosing K"?*
+
 # Background
 
 In this article, we will learn how to check the fit of admixture models with
-`gt_evaladmix()`, an option that is not available in ADMIXTURE itself. It
-uses the method of evalAdmix ([Garcia-Erill & Albrechtsen 2020](https://doi.org/10.1111/1755-0998.13171)),
-with the correction of [van Waaij et al. (2023)](https://doi.org/10.1093/genetics/iyad157).
+`gt_evaladmix()`, an option that is not available in ADMIXTURE itself, and
+how to use it to better choose K. It uses the method of evalAdmix
+([Garcia-Erill & Albrechtsen 2020](https://doi.org/10.1111/1755-0998.13171)),
+with the correction of
+[van Waaij et al. (2023)](https://doi.org/10.1093/genetics/iyad157).
 
 The model behind ADMIXTURE and similar programs (in our package accessed
 through functions such as `gt_radmix()` and `gt_fastmixture()`) assumes
@@ -72,23 +76,25 @@ of individuals, and this is how they should be interpreted:
   the data). Please note that close relatives also have positively
   correlated residuals, whatever the fit, since they share more alleles than
   the model expects.
-- negatively correlated residuals: this happens to individuals that the
-  model describes with the same ancestral population, but whose genotypes
-  depart from it in opposite directions (for example, two distinct
-  populations that share one cluster, as the Han and the Maya at K = 3
-  below).
+- negatively correlated residuals: this happens to individuals from two
+  distinct populations that share one ancestral population in the model.
+  The allele frequencies of that ancestral population lie roughly between
+  those of the two populations, so at a locus where one population carries
+  more copies of an allele than the model expects, the other tends to carry
+  fewer.
 
 <!-- TODO: text revised up to here -->
 
 In this article, we first follow the example of Garcia-Erill & Albrechtsen
 (2020), who used five populations of the 1000 Genomes Project, with six
 populations of the Human Genome Diversity Project (HGDP). We then look at
-the whole HGDP, as they did with the whole 1000 Genomes Project. 
-Throughout, we follow the workflow recommended by the authors of evalAdmix, 
-in their paper and in the tutorials of their group (see
-[Related tutorials](#related-tutorials)), and illustrate five steps:
+the whole HGDP, as they did with the whole 1000 Genomes Project.
+Throughout, we follow the workflow recommended by the authors of evalAdmix,
+in their paper and in the
+[tutorials of their group](https://github.com/popgenDK/tutorials-and-visualization),
+and illustrate five steps:
 
-1. Prune the loci for linkage disequilibrium with r^2 adjusted for
+1. Prune the loci for linkage disequilibrium with r^2^ adjusted for
   population structure (see
   [How the data were prepared](#how-the-data-were-prepared));
 2. Fit each K from several random starts, and check that the runs reach the
@@ -125,7 +131,6 @@ We analyse 162 individuals from six populations of the HGDP:
 
 @TODO can we already say here what we expect from these populations and why where chosen?
 
-## 1. Prune the loci for linkage disequilibrium
 @TODO possibly add here just some more info (ref to [How the data were prepared](#how-the-data-were-prepared))
 
 They are typed at 10,000 loci, sampled at random from the HGDP data after
@@ -147,16 +152,15 @@ hgdp_subset <- hgdp_subset |>
 hgdp_subset
 ```
 
-
-## 2. Fit each K from several random starts
+## Fit each K from several random starts
 
 The likelihood of the admixture model can have several optima, and a run
-can stop at a poor one, more often at larger K. Here, we test three K (3 to 5),
-and therefore fit each K from several random starts: with `n_conv = 3`,
-`gt_radmix()` starts new runs (with seeds 1, 2, ...) until three of 
-them reach the same solution as the best run, or until it has done 
-`n_runs = 10`. With `crossval = TRUE`, it also computes the cross-validation
-error of the best run at each K (this takes a few seconds on 4 cores):
+can stop at a poor one, more often at larger K. We therefore fit each of the
+three K (3 to 5) from several random starts: with `n_conv = 3`, `gt_radmix()`
+starts new runs (with seeds 1, 2, ...) until three of them reach the same
+solution as the best run, or until it has done `n_runs = 10`. With
+`crossval = TRUE`, it also computes the cross-validation error of the best
+run at each K (this takes a few seconds on 4 cores):
 
 ```{r six-fit}
 subset_adm <- gt_radmix(
@@ -176,10 +180,10 @@ gt_admix_conv(subset_adm)
 
 At each K, the first three runs reach the same solution, so `gt_radmix()`
 stops after three runs. Any misfit that we find in the next step is therefore
-a property of the model at that K, not of a run stuck at a poor optimum (with the whole
-HGDP, below, more starts are needed). The cross-validation error is lowest at
-K = 4; we show it as a diagnostic, but do not use it to choose K (see
-[Which K?](#which-k)):
+a property of the model at that K, not of a run stuck at a poor optimum
+(with the whole HGDP, below, more starts are needed). The cross-validation
+error is lowest at K = 4; we show it as a diagnostic, but do not use it to
+choose K (see [Which K?](#which-k)):
 
 ```{r six-cv, fig.width = 5, fig.height = 3.5}
 # with n_conv, the cross-validation error is computed only for the best run
@@ -194,9 +198,9 @@ tibble(k = subset_adm$k, cv = subset_adm$cv) |>
   theme_minimal()
 ```
 
-## 3. Compare the best runs across values of K: The residual correlations at K = 3
+## The residual correlations at K = 3
 
-We can now ask how well the model describes the individuals at each K. 
+We can now ask how well the model describes the individuals at each K.
 `gt_evaladmix()` takes the data and the `gt_admix` object, and evaluates the
 run at one value of K (the run with the highest log-likelihood, when there
 are several). We start at K = 3:
@@ -232,11 +236,11 @@ subset_eval_k4 <- gt_evaladmix(hgdp_subset, subset_adm, k = 4)
 autoplot(subset_eval_k4, with_barplot = TRUE)
 ```
 
-The Mozabite, modelled as a mixture of French and Yoruba ancestry, keep
-positively correlated residuals, as do the French, with whom they share their
-cluster: their North African ancestry is not described by any of the four
-clusters. Only at K = 5, when they get their own cluster, do their residuals
-become uncorrelated:
+The Mozabite, who are now modelled as a mixture of French and Yoruba
+ancestry, keep positively correlated residuals, as do the French, with whom
+they share their cluster: their North African ancestry is not described by
+any of the four clusters. Only at K = 5, when they get their own cluster, do
+their residuals become uncorrelated:
 
 ```{r six-plot-k5, fig.width = 7, fig.height = 7.5}
 subset_eval_k5 <- gt_evaladmix(hgdp_subset, subset_adm, k = 5)
@@ -290,18 +294,21 @@ At this scale, the mean correlation within the Uygur stands out, but the
 correlations of single pairs of individuals are dominated by noise, as in
 the example of Garcia-Erill & Albrechtsen (2020).
 
-The means within populations can also hide a poor fit: when the individuals
-of a population lie along a cline, some pairs are positively and others
-negatively correlated, and the mean can be close to 0 although none of the
-individuals fit (Garcia-Erill & Albrechtsen 2020). It is worth looking at
-the correlations of the individuals, above the diagonal of the plot, as well
-as at the means. Finally, a good fit does not prove that the ancestry
+The means within populations can also hide a poor fit. When ancestry changes
+gradually across the individuals of a population, for example along a
+geographic gradient (a cline), those at one end depart from the model in one
+direction and those at the other end in the opposite direction. Pairs from
+the same end are then positively correlated, pairs from opposite ends
+negatively, and the mean can be close to 0 although none of the individuals
+fit (Garcia-Erill & Albrechtsen 2020). It is worth looking at the
+correlations of the individuals, above the diagonal of the plot, as well as
+at the means. Finally, a good fit does not prove that the ancestry
 proportions reflect a history of admixture between discrete populations: the
 interpretation should also draw on other analyses, such as a PCA, and on
 what is known of the populations (Garcia-Erill & Albrechtsen 2020; Lawson et
 al. 2018).
 
-## 4. Read the residuals alongside other analyses: close relatives
+## Close relatives
 
 A few pairs of individuals have residual correlations close to 0.5 at every
 value of K:
@@ -333,7 +340,7 @@ before fitting the model, for example by using the subset H952 of Rosenberg
 
 ## The data and the fits
 
-We now analyse all 1,043 individuals of the HGDP, from 54 populations in
+We now analyse all 1,043 individuals of the HGDP, from 51 populations in
 seven regions, typed at 144,729 loci. The script `code/evaladmix_hgdp.R`
 reads the data, with the population and region of each individual, and the
 populations ordered by region:
@@ -424,7 +431,7 @@ Which K is useful depends on the question. We look at K = 5, which gives one
 cluster per continent, and at K = 10, the largest K that we fitted, which
 also describes some of the structure within continents. The objects
 returned by `gt_evaladmix()` at K = 5 and K = 10 are stored with the
-article. We plot them with smaller labels for the 54 populations
+article. We plot them with smaller labels for the 51 populations
 (`autoplot()` returns a `patchwork` object, whose second element is the
 heatmap):
 
@@ -437,6 +444,10 @@ plot_k5[[2]] <- plot_k5[[2]] +
     axis.text.y = element_text(size = 5)
   )
 plot_k5
+
+# TODO How about we colour the population labels by region (at least
+# continent like africa, asia, europe...) to better orientate? Now a reader
+# outside of field cannot really orientate in where each population is from.
 ```
 
 At K = 5, the clusters correspond to Africa, western Eurasia (Europe, the
@@ -482,6 +493,8 @@ K = 5 have disappeared, but not all:
   Palestinians, small groups of individuals have strongly correlated
   residuals (the darker squares along the diagonal), a sign of structure
   within these populations, or of relatives sampled together.
+
+*TODO - It would be nice to highlight the populations we talk about so that reader can quickly find them in the plot - perhaps by colouring their names both in the figure labels and in text. Also, the population labels in the heatmap are currently hard to read - the figure needs higher resolution for this to be readable.*
 
 ## Misfit across K
 
@@ -601,6 +614,8 @@ the model.
 
 # Practical notes
 
+@TODO not sure if this section is needed at all
+
 - **Memory and time.** `gt_evaladmix()` stores the N × N matrices of the
   correlations, and needs about 24 N² bytes of memory: 26 MB for the 1,043
   individuals of the HGDP, but 9.6 GB for 20,000 individuals. It stops by
@@ -626,7 +641,9 @@ the model.
   likelihoods, it also needs the allele frequencies of the ancestral
   populations (`P`).
 - **Citing.** When using `gt_evaladmix()`, cite Garcia-Erill & Albrechtsen
-  (2020) and van Waaij et al. (2023).
+  (2020) and van Waaij et al. (2023). The original program,
+  [evalAdmix](https://github.com/GenisGE/evalAdmix), with its plotting
+  functions for R, is on GitHub.
 
 # How the data were prepared {#how-the-data-were-prepared}
 
@@ -647,10 +664,9 @@ Population structure gets in the way: loci whose allele frequencies differ
 between populations are correlated even when they are far apart, so
 standard LD pruning removes more of them than it should, and these are the
 loci that carry most of the information on structure (Bercovich et al.
-2025). We therefore prune on r^2 adjusted for population structure, as the
-ADMIXTURE tutorial of popgenDK does with PCAone (see
-[Related tutorials](#related-tutorials)). We first compute a PCA of all the
-filtered loci:
+2025). We therefore prune on r^2^ adjusted for population structure, as the
+[ADMIXTURE tutorial of popgenDK](https://github.com/popgenDK/tutorials-and-visualization/blob/main/admixture/README.md)
+does with PCAone. We first compute a PCA of all the filtered loci:
 
 ```{r data-pca, eval = FALSE}
 ```
@@ -680,8 +696,8 @@ ggplot(pc_pairs, aes(x = x, y = y, colour = region)) +
 ```
 
 We then prune with the thresholds of the manual of ADMIXTURE, with
-`loci_ld_clump()`, but with r^2 adjusted for these 10 components: each locus
-is regressed on the components, and r^2 is computed between the residuals
+`loci_ld_clump()`, but with r^2^ adjusted for these 10 components: each locus
+is regressed on the components, and r^2^ is computed between the residuals
 (Bercovich et al. 2025):
 
 ```{r data-prune, eval = FALSE}
@@ -741,14 +757,6 @@ read.csv(file.path(results_dir, "hgdp_session.csv")) |>
   select(cpu, n_cores, r_version, tidygenclust, tidypopgen, date) |>
   knitr::kable()
 ```
-
-# Related tutorials {#related-tutorials}
-
-- [evalAdmix](https://github.com/GenisGE/evalAdmix), the original program,
-  with its plotting functions for R.
-- The [tutorials of popgenDK](https://github.com/popgenDK/tutorials-and-visualization)
-  on ADMIXTURE, NGSadmix and evalAdmix, by the group of the authors of
-  evalAdmix.
 
 # References
 
