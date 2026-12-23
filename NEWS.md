@@ -5,6 +5,9 @@
   `print()`, `summary()`, `tidy()` and `autoplot()` methods; shown in a new
   section of the vignette and in the new article "Checking the fit of
   admixture models with gt_evaladmix()"
+* the vignette and the article on `gt_evaladmix()` show LD pruning with r^2
+  adjusted for population structure (`loci_ld_clump(pca = )` in the
+  development version of tidypopgen)
 * new `gt_admix_conv()` compares replicate runs of any `gt_admix` object
   against the best run of each `k` after Hungarian cluster matching
 * `gt_radmix()` gains `n_conv` and `conv_tol` for early-stopping
