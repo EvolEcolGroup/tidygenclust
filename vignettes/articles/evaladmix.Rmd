@@ -449,7 +449,8 @@ region_labels <- list(
   scale_colour_manual(values = region_colours),
   labs(x = NULL, y = NULL, colour = "Region"),
   theme(
-    axis.text = element_text(size = 7, colour = region_colours[label_regions$region]),
+    axis.text = element_text(size = 7,
+                             colour = region_colours[label_regions$region]),
     axis.text.x = element_text(angle = 90, vjust = 0.5)
   )
 )
