@@ -83,16 +83,14 @@ of individuals, and this is how they should be interpreted:
   more copies of an allele than the model expects, the other tends to carry
   fewer.
 
-<!-- TODO: text revised up to here -->
-
-In this article, we first follow the example of Garcia-Erill & Albrechtsen
-(2020), who used five populations of the 1000 Genomes Project, with six
-populations of the Human Genome Diversity Project (HGDP). We then look at
-the whole HGDP, as they did with the whole 1000 Genomes Project.
-Throughout, we follow the workflow recommended by the authors of evalAdmix,
-in their paper and in the
+In this article, we first follow the example of Garcia-Erill & Albrechtsen (2020), 
+who introduced evalAdmix with two examples: five
+populations of the 1000 Genomes Project, and then the whole dataset. We do the
+same with the Human Genome Diversity Project (HGDP), starting with six
+populations before moving on to all of them. Along the way, we follow the
+workflow that the authors recommend in their paper and in the
 [tutorials of their group](https://github.com/popgenDK/tutorials-and-visualization),
-and illustrate five steps:
+which has five steps:
 
 1. Prune the loci for linkage disequilibrium with r^2^ adjusted for
   population structure (see
@@ -116,29 +114,28 @@ library(ggplot2)
 
 ## The data
 
-We analyse 162 individuals from six populations of the HGDP:
+We analyse 162 individuals from six populations of the HGDP, chosen so that
+some should fit the model well at K = 3 and others should not:
 
 - three populations, one per continent, that ancestry proportions at K = 3
   should describe well: the Yoruba (Africa), the French (Europe) and the Han
   (East Asia), as YRI, CEU and CHB in the example of Garcia-Erill &
   Albrechtsen (2020);
 - the Uygur, from Central Asia, whose ancestry comes from both western and
-  eastern Eurasia;
-- the Mozabite, from North Africa, whose ancestry is neither European nor
-  sub-Saharan African;
-- the Maya, Native Americans with some European ancestry, as the Mexicans
-  from Los Angeles (MXL) in the example of Garcia-Erill & Albrechtsen (2020).
+  eastern Eurasia. We expect the model to describe them reasonably well as a mixture
+  of the French and Han clusters;
+- the Maya are Native Americans with some European ancestry, like the Mexicans
+  from Los Angeles (MXL) in the original example. No cluster represents Native
+  American ancestry at K = 3, so we expect a poor fit until they get their own;
+- the Mozabite, from North Africa, have ancestry that neither the French nor
+  the Yoruba represent well. We expect them, too, to fit poorly until they get
+  their own cluster.
 
-@TODO can we already say here what we expect from these populations and why where chosen?
-
-@TODO possibly add here just some more info (ref to [How the data were prepared](#how-the-data-were-prepared))
-
-They are typed at 10,000 loci, sampled at random from the HGDP data after
-filtering and LD pruning, and stored with the article as a PLINK bed file
-(see
-[How the data were prepared](#how-the-data-were-prepared)). The population
-of each individual is in the bed file, and we keep the populations in the
-order in which they are stored:
+To keep the example fast, we use 10,000 loci, sampled at random from the HGDP
+data after filtering and LD pruning (see
+[How the data were prepared](#how-the-data-were-prepared)). They are stored
+with the article as a PLINK bed file, together with the population of each
+individual. We keep the populations in the order in which they are stored:
 
 ```{r six-read}
 hgdp_subset <- gen_tibble(
@@ -266,7 +263,13 @@ subset_summary |>
   )
 ```
 
-@TODO a little summary here?
+The table shows the same pattern as the plots: the mean residual correlation of
+a population drops once it gets its own cluster, at K = 4 for the Maya and at
+K = 5 for the Mozabite. The populations that shared a cluster with them, the Han
+and the French, also fit better from then on. Only the Uygur keep a small
+positive correlation at K = 5, which we come back to below.
+
+<!-- TODO: text revised up to here -->
 
 ## Which K? {#which-k}
 
