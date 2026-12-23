@@ -269,13 +269,10 @@ K = 5 for the Mozabite. The populations that shared a cluster with them, the Han
 and the French, also fit better from then on. Only the Uygur keep a small
 positive correlation at K = 5, which we come back to below.
 
-<!-- TODO: text revised up to here -->
-
 ## Which K? {#which-k}
 
-Cross-validation is lowest at K = 4, where the model still misses the
-ancestry of the Mozabite. As Garcia-Erill & Albrechtsen (2020) explain,
-cross-validation guards against overfitting, and so gives an upper bound to
+Here, the two disagree Ks dissagree: cross-validation favours K = 4, but the residual
+correlations show that K = 5 is needed to describe the Mozabite. As Garcia-Erill & Albrechtsen (2020) explain,cross-validation guards against overfitting, and so gives an upper bound to
 the K worth fitting, whereas the residual correlations give a lower bound:
 the smallest K at which the model describes the individuals well enough.
 Here, they show that K = 5 is needed to describe the Mozabite; whether K = 4
@@ -438,20 +435,30 @@ article. We plot them with smaller labels for the 51 populations
 (`autoplot()` returns a `patchwork` object, whose second element is the
 heatmap):
 
-```{r hgdp-plot-k5, fig.width = 9, fig.height = 9.5}
+```{r hgdp-plot-k5, fig.width = 9, fig.height = 9.5, warning = FALSE}
 hgdp_eval_k5 <- readRDS(file.path(results_dir, "hgdp_eval_k5.rds"))
-plot_k5 <- autoplot(hgdp_eval_k5, with_barplot = TRUE)
-plot_k5[[2]] <- plot_k5[[2]] +
-  theme(
-    axis.text.x = element_text(size = 5, angle = 90, hjust = 1, vjust = 0.5),
-    axis.text.y = element_text(size = 5)
-  )
-plot_k5
 
-# TODO How about we colour the population labels by region (at least
-# continent like africa, asia, europe...) to better orientate? Now a reader
-# outside of field cannot really orientate in where each population is from.
+region_colours <- c("#B35900", "#7B3294", "#0072B2", "#C2185B", "#1B7837",
+                    "#5D4037", "#000000")
+label_regions <- population_regions |>
+  arrange(match(population, levels(hgdp_eval_k5$group)))
+
+region_labels <- list(
+  geom_point(aes(NA_real_, NA_real_, colour = region), label_regions,
+             na.rm = TRUE, inherit.aes = FALSE),
+  scale_colour_manual(values = region_colours),
+  labs(x = NULL, y = NULL, colour = "Region"),
+  theme(
+    axis.text = element_text(size = 7, colour = region_colours[label_regions$region]),
+    axis.text.x = element_text(angle = 90, vjust = 0.5)
+  )
+)
+
+plot_k5 <- autoplot(hgdp_eval_k5, with_barplot = TRUE)
+plot_k5[[2]] <- plot_k5[[2]] + region_labels
+plot_k5
 ```
+<!-- TODO: text revised up to here -->
 
 At K = 5, the clusters correspond to Africa, western Eurasia (Europe, the
 Middle East, and Central and South Asia), East Asia, Oceania and America. As
