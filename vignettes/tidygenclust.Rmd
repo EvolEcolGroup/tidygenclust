@@ -172,6 +172,30 @@ populations separate quite clearly. Additionally, whilst the Atlantic forest
 individuals cluster tightly together the Amazonian forest individuals are quite
 spread indicating three major clusters in the anolis.
 
+Admixture models assume that loci are independent, so loci in linkage
+disequilibrium (LD) are usually pruned before fitting them. The anolis SNPs
+come from RAD sequencing, and some of the RAD loci carry several SNPs, which
+are often linked. Population structure gets in the way of pruning: loci
+whose allele frequencies differ between populations are correlated even
+when they are not linked, so standard pruning removes too many of them, and
+these are the loci that carry most of the information on structure
+(Bercovich et al. 2025). The development version of `tidypopgen`
+(1.1.0.9028 or later) can prune on r^2 adjusted for population structure,
+given principal components such as those computed above:
+
+```{r, eval = FALSE}
+anole_gt_pruned <- anole_gt %>%
+  select_loci_if(
+    loci_ld_clump(genotypes, thr_r2 = 0.2, size = 10, pca = anole_pca)
+  )
+```
+
+This keeps 2,584 of the 3,249 SNPs (2,356 without the adjustment). To keep
+this example short, and to run with the version of `tidypopgen` on CRAN, we
+use all the SNPs below. The article "Checking the fit of admixture models
+with `gt_evaladmix()`" (in the Articles section of the website of the
+package) prunes the HGDP this way.
+
 ## Running gt_radmix()
 
 Now we can run `gt_radmix()` on our `gen_tibble` object. Note that,
@@ -640,6 +664,11 @@ in unrelated individuals. Genome Research, 19(9), 1655-1664.
 
 Alexander DH, Lange K (2011) Enhancements to the ADMIXTURE algorithm for
 individual ancestry estimation. BMC Bioinformatics, 12, 246.
+
+Bercovich U, Rasmussen MS, Li Z, Wiuf C, Albrechtsen A (2025) Measuring
+linkage disequilibrium and improvement of pruning and clumping in structured
+populations. Genetics, 229(3), iyaf009.
+https://doi.org/10.1093/genetics/iyaf009
 
 Garcia-Erill G, Albrechtsen A (2020) Evaluation of model fit of inferred
 admixture proportions. Molecular Ecology Resources, 20(4), 936-949.

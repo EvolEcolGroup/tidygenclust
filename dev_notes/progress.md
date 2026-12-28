@@ -5,6 +5,18 @@ correction as a new entry. Earlier history (before 15 Nov 2026) is in the
 comments of dramanica/claude_jobs#3 (radmix) and #12 (genotype
 likelihoods), and in `radmix_performance.md`.
 
+## 2026-12-11 (laptopX1gen14): stack pushed; review fixes on tidypopgen #284
+
+- **Pushed (Andrea asked):** `dev` (`0.3.0.9000`) merged into `radmix_qn_damp` (`9d91990`; conflicts only on `Version` and the NEWS heading, each branch keeps its version), then each branch into the next (`4a22659`, `263fc32`, `c17dcbe`, `c631ebf`); all five branches pushed with upstream tracking. Then (Andrea asked) opened as stacked PRs #69 → #70 → #71 → #72, each based on the one before, and draft #73 (waits for tidypopgen #284).
+- **CI fixes:** the KKT test compared the fused kernel with the R reference to 1e-12, which holds bit for bit only in GCC's AVX2 build on Linux (7e-12 apart without the AVX2 clones, reproduced with `-DRADMIX_NO_MULTIVERSION`): tolerance 1e-7 (`230ff00`); lint: reference Newton steps moved to `helper-radmix-reference.R` (`2562ccc`), `tibble::as_tibble()` in the article (`bd5caec`); merged up the stack. All checks green on #69-#73. Locally `lint_package()` also reports functions new in the stack: an artefact of linting against the installed 0.3.0.
+- **tidypopgen #284 (Andrea asked to fix the review's findings directly):** 8 commits on `admix_prune` (`41aeded1`..`b93e0c71`, plus dev_notes `a655ceff`): `int64_t` centring, pseudo-inverse fallback with iterative refinement, unestimable loci remove themselves with `"remove"`, pseudohaploid small-chromosome test, memory claims, where the PCs come from. Verified by a separate agent; HGDP kept loci identical to the PR head; PR description updated. Details in tidypopgen's `dev_notes/progress.md` and claude_jobs#5.
+
+## 2026-12-11 (laptopX1gen14 + manica01): review of tidypopgen #284, adjusted LD pruning in the article and vignette
+
+- **Review of tidypopgen #284 (Andrea asked; ancestry-adjusted r^2 in `loci_ld_prune()`/`loci_ld_clump()`, `pca`, `n_pca`):** sound. On the HGDP (1,043 x 642,794), the kernel matches `lm.fit` + `cor` to 1e-15 (complete pairs) and 4e-9 (with missing genotypes); r^2 > 0.05 between loci > 5 Mb apart drops from 2.1% to 0; identical on 1 and 16 cores; full test suite passes (10 `gt_admixture` errors are manica01's set-up). To fix in the PR (all confirmed): `insufficient = "remove"` makes an unestimable locus remove its neighbours; no QR fallback (rank-deficient subsets, e.g. near-hard Q with a locus missing in one population, are unestimable); `__int128` gives a `-pedantic` WARNING on CRAN; an untested fix of the `pca = NULL` pseudohaploid clumping on small chromosomes; memory claims. Not posted on the PR yet (Andrea to decide).
+- **Article (PR 5, `evaladmix_adjusted_ld`, `ade1d71`):** `code/evaladmix_data.R` now prepares the whole HGDP: PCA of all filtered loci (10 PCs, all population structure), clumping r^2 0.1 / 50 loci on adjusted r^2: 144,729 loci (130,700 unadjusted), kept evenly across F_ST. All results rerun on manica01 (fits 6.1 min); interpretation holds, numbers updated.
+- **Vignette (`f7910d5`):** a paragraph and a chunk not run (anolis: 2,584 of 3,249 SNPs kept); live pruning waits for tidypopgen on CRAN. Bump `0.3.0.9005` (`cf283a3`).
+
 ## 2026-12-11 (laptopX1gen14): `dev` brought up to date with `main`, `0.3.0.9000`
 
 - **Done (Andrea asked):** PR #68 merges `main` into `dev` (the release merges and the conda snapshot `ctidygenclust_linux_20261201.yml`, the only file that differed) and bumps to `0.3.0.9000` with a development-version NEWS heading. CI green (9 checks); merged with a merge commit (`f212f22`), so `main` is an ancestor of `dev`. Branch `merge_main_0.3.0` deleted.
