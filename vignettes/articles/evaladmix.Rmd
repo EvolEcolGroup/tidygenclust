@@ -28,6 +28,10 @@ knitr::read_chunk("code/evaladmix_hgdp.R")
 results_dir <- params$results_dir
 ```
 
+```{css, echo = FALSE}
+.pop { color: #D55E00; font-weight: bold; }
+```
+
 *@TODO how about perhaps a little bit more informative title "Checking the fit of admixture models and choosing K"?*
 
 # Background
@@ -271,7 +275,7 @@ positive correlation at K = 5, which we come back to below.
 
 ## Which K? {#which-k}
 
-Here, the two disagree Ks dissagree: cross-validation favours K = 4, but the residual
+Here, the two Ks disagree: cross-validation favours K = 4, but the residual
 correlations show that K = 5 is needed to describe the Mozabite. As Garcia-Erill & Albrechtsen (2020) explain,cross-validation guards against overfitting, and so gives an upper bound to
 the K worth fitting, whereas the residual correlations give a lower bound:
 the smallest K at which the model describes the individuals well enough.
@@ -431,7 +435,8 @@ Which K is useful depends on the question. We look at K = 5, which gives one
 cluster per continent, and at K = 10, the largest K that we fitted, which
 also describes some of the structure within continents. The objects
 returned by `gt_evaladmix()` at K = 5 and K = 10 are stored with the
-article. We plot them with smaller labels for the 51 populations
+article. We plot them with smaller labels for the 51 populations and colored 
+for each region.
 (`autoplot()` returns a `patchwork` object, whose second element is the
 heatmap):
 
@@ -459,7 +464,6 @@ plot_k5 <- autoplot(hgdp_eval_k5, with_barplot = TRUE)
 plot_k5[[2]] <- plot_k5[[2]] + region_labels
 plot_k5
 ```
-<!-- TODO: text revised up to here -->
 
 At K = 5, the clusters correspond to Africa, western Eurasia (Europe, the
 Middle East, and Central and South Asia), East Asia, Oceania and America. As
@@ -477,13 +481,26 @@ negatively correlated with each other, as are the Papuans and the
 Melanesians: in both regions, one cluster describes none of the populations
 well.
 
-```{r hgdp-plot-k10, fig.width = 9, fig.height = 9.5}
+```{r hgdp-plot-k10, fig.width = 9, fig.height = 9.5, warning = FALSE}
 hgdp_eval_k10 <- readRDS(file.path(results_dir, "hgdp_eval_k10.rds"))
+
+# highlight the populations discussed below
+in_text <- c(
+  "Papuan", "NAN_Melanesian", "Kalash", "Yakut", "Lahu", "Mbuti_HG", "San",
+  "Bedouin", "Druze", "Palestinian"
+)
+highlighted <- levels(hgdp_eval_k10$group) %in% in_text
+
 plot_k10 <- autoplot(hgdp_eval_k10, with_barplot = TRUE)
 plot_k10[[2]] <- plot_k10[[2]] +
+  labs(x = NULL, y = NULL) +
   theme(
-    axis.text.x = element_text(size = 5, angle = 90, hjust = 1, vjust = 0.5),
-    axis.text.y = element_text(size = 5)
+    axis.text = element_text(
+      face = ifelse(highlighted, "bold", "plain"),
+      colour = ifelse(highlighted, "#D55E00", "grey30"),
+      size = 6
+    ),
+    axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5)
   )
 plot_k10
 ```
@@ -492,20 +509,22 @@ At K = 10, the five additional clusters separate Europe, the Middle East,
 and Central and South Asia, split Africa between hunter-gatherers (Mbuti,
 Biaka and San) and farmers (Mandenka, Yoruba and Bantu), and give the
 Karitiana, the Surui and the Pima clusters of their own, with the Maya and
-the Colombians modelled as mixtures of them. Most of the blocks seen at
-K = 5 have disappeared, but not all:
+the Colombians modelled as mixtures of them. Most of the blocks seen at K = 5 
+have disappeared, but not all (the
+populations below are highlighted in the figure, where the Mbuti are labelled
+`Mbuti_HG` and the Melanesians `NAN_Melanesian`):
 
-- the Papuans and the Melanesians still share a cluster, and their residuals
-  are still positively correlated within each population and negatively
-  between them;
-- the Kalash, the Yakut, the Lahu, the Mbuti and the San have positively
-  correlated residuals, although several other clusters were added;
-- within some populations, such as the Bedouin, the Druze and the
-  Palestinians, small groups of individuals have strongly correlated
-  residuals (the darker squares along the diagonal), a sign of structure
-  within these populations, or of relatives sampled together.
+- the [Papuans]{.pop} and the [Melanesians]{.pop} still share a cluster, and
+  their residuals are still positively correlated within each population and
+  negatively between them;
+- the [Kalash]{.pop}, the [Yakut]{.pop}, the [Lahu]{.pop}, the [Mbuti]{.pop}
+  and the [San]{.pop} have positively correlated residuals, although several
+  other clusters were added;
+- within some populations, such as the [Bedouin]{.pop}, the [Druze]{.pop} and
+  the [Palestinians]{.pop}, small groups of individuals have strongly
+  correlated residuals (the darker squares along the diagonal), a sign of
+  structure within these populations, or of relatives sampled together.
 
-*TODO - It would be nice to highlight the populations we talk about so that reader can quickly find them in the plot - perhaps by colouring their names both in the figure labels and in text. Also, the population labels in the heatmap are currently hard to read - the figure needs higher resolution for this to be readable.*
 
 ## Misfit across K
 
@@ -622,6 +641,8 @@ populations, where relatedness adds to the large misfit of the populations
 themselves. As noted in the first part, in an analysis of the HGDP one would
 usually remove one individual of each pair of close relatives before fitting
 the model.
+
+<!-- TODO: text revised up to here -->
 
 # Practical notes
 
